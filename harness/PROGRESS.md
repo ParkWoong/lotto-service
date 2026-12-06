@@ -80,3 +80,8 @@
 - Next.js 16.5 App Router. 메인(게임별 다음 추첨일 · 최신 번호 · 최근 10회 등수 표), 게임 페이지(랜덤 · 내 생일 · 내 이름 + 1~5 드롭다운, 세트 · 전체 복사, AI 5세트 + 설명, 구매 링크, 확률 · 출처 고지), 채팅(WebSocket, 재연결). `/api` rewrites로 CORS 없음.
 - Claude 실행: Playwright 1/1, 화면 확인, 브라우저 콘솔 오류 0. 3000 · 8080 해제.
 - 같이 고친 것: AI 프롬프트에 "확률을 높인다" 표현 금지 (A§2), 새 프롬프트로 ロト6 전략 재생성 확인.
+
+## T-009 통합 검증 · Phase 1 보고 — DONE (2026-12-06)
+
+- 백엔드 clean build 70/70 + live 1/1, 프론트 lint · tsc · build · Playwright 1/1, 재수집 중복 0, Ollama 연결 불가 실호출 → 기본값 3게임 · AI 알림 1회(웹훅 없어 SKIPPED) → 복구, 실 Ollama 4게임 전략, 하드코딩 grep 0, FLOW mermaid 통과.
+- M§9: 13 DONE · 1 PARTIAL (Slack 실제 전송). 상세 `docs/PHASE1_REPORT.md`.

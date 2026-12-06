@@ -22,3 +22,6 @@
 | 프론트 lint · 타입 · 빌드 | T-008 | 정적 | `npm run lint` · `npx tsc --noEmit` · `npm run build` | 성공 (Codex 샌드박스 + Claude 빌드) | 2026-12-06 |
 | 화면 스모크 (메인 표 · 이름 방식 결정성 · AI 설명 · 고지) | T-008 | e2e | 백엔드 bootRun(local) + `npm run start` + `npm run test:e2e` | 성공. 1/1 | 2026-12-06 |
 | AI 설명 확률 표현 금지 | T-008 | live | 로컬 배치로 ロト6 전략 재생성 | 성공. fallback 0, 확률 표현 없음 | 2026-12-06 |
+| M§9 통합 재검증 (빌드 · live · 프론트 · e2e) | T-009 | 전체 | `./gradlew clean build` · `-PincludeTags=live` · `npm run lint/build` · `npm run test:e2e` | 성공. 70/70 · 1/1 · 통과 · 1/1 | 2026-12-06 |
+| Ollama 없음 실호출 → 기본값 · AI 알림 | T-009 | live | 배치 `OLLAMA_URL=http://127.0.0.1:1` | 성공. 3게임 `fallback=CONNECTION`, 연속 3 → 알림 1회(SKIPPED), 실 Ollama 재실행 시 0 | 2026-12-06 |
+| 하드코딩 grep | T-009 | 정적 | URL · 매핑 경로 · cron · SQL 문자열 grep | 0건 | 2026-12-06 |

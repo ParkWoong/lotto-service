@@ -14,7 +14,7 @@
 | T-006 | 집계 · 보관 · AI 전략 · L1 · 스케줄러 + 판정 · AI 호출 로그(U-04) (STEP 6) | Codex | DONE | T-005 |
 | T-007 | Slack 알림 · 채팅 · 나라별 API · Swagger + `NAME_SEEDED` 엔진 · 생성 API 검증(U-05) (STEP 7) | Codex | DONE | T-006 |
 | T-008 | 프론트엔드 기능 위주 기본 화면 + 방식 선택(랜덤 · 내 생일 · 내 이름) · 입력칸(U-05) (STEP 8) | Codex | DONE | T-007 |
-| T-009 | 통합 검증 · README · FLOW 갱신 · Phase 1 보고 (STEP 9) | Codex 검증 · Claude 보고 | IN_PROGRESS | 전체 |
+| T-009 | 통합 검증 · README · FLOW 갱신 · Phase 1 보고 (STEP 9) | Codex 검증 · Claude 보고 | DONE | 전체 |
 
 ---
 
@@ -193,3 +193,8 @@
   - **금지:** 코드 수정, 비밀값 · 실제 토큰 · IP 외 개인 정보 기재, 커밋.
 - **Claude:** M§9 항목별 실제 실행 — 백엔드 build + live, 프론트 lint · tsc · build · e2e, 재수집 중복 0, Ollama 정상 · 연결 실패 실호출 각 1회, 하드코딩 grep, 실데이터 화면 → `docs/PHASE1_REPORT.md` + `harness` · `memory` 갱신 → 커밋.
 - **완료 조건:** M§9 각 항목이 DONE / PARTIAL / BLOCKED로 근거와 함께 보고서에 있다. 외부 요인(웹훅 없음 등)은 PARTIAL로 적는다.
+
+### T-009 결과 — DONE (2026-12-06)
+
+- Codex: `docs/FLOW.md` 10개 다이어그램을 실제 클래스 · 테이블 · 경로 키로 갱신, README 실행 가이드 보강. 설계와 구현 차이 3건 보고 → `docs/PHASE1_REPORT.md` §3.
+- Claude: M§9 14항목 실행 검증 → 13 DONE · 1 PARTIAL(Slack 실전송, 웹훅 없음). 보고서 `docs/PHASE1_REPORT.md`.

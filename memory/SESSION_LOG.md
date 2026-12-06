@@ -48,3 +48,4 @@
 - **T-007 DONE:** 70/70 + 실호출. 채팅 기록 상한 · 링크 정규식 오탐 직접 수정. Slack 실전송은 웹훅 URL 대기
 - **T-008:** Next.js 16.5 골격 · 의존성 · Playwright 설치(Claude) → 블록 작성 → Codex. AI 프롬프트에 "확률을 높인다" 표현 금지 추가 (A§2 위반 발견)
 - **T-008 DONE:** Playwright 1/1 + 화면 확인. 프롬프트 수정 후 ロト6 전략 재생성(확률 표현 없음)
+- **T-009 DONE · Phase 1 보고:** M§9 13 DONE · 1 PARTIAL(Slack 실전송). FLOW · README 갱신(Codex). 로컬 전략 4게임 새 프롬프트로 재생성

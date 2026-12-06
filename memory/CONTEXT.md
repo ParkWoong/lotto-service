@@ -3,7 +3,7 @@
 > 새 세션은 이 파일부터 읽는다. 최종 갱신: 2026-12-06 (T-005 완료)
 
 - **목적:** 일본 · 미국(→ 한국 · 호주) 복권 당첨 번호 수집 + 번호 1~5세트 생성 + AI(Ollama) 가중치 전략 + 등수 집계 공개. 상세: `docs/ARCHITECTURE.md`
-- **현재 단계:** Phase 1. T-000 ~ T-008 DONE → **T-009 통합 검증 · Phase 1 보고 진행 중** (Codex 문서 · Claude 실행 검증)
+- **현재 단계:** Phase 1. T-000 ~ T-009 DONE → **Phase 1 완료 보고** (`docs/PHASE1_REPORT.md`, 13 DONE · 1 PARTIAL). 사용자 결정 대기: Slack 웹훅 · main 병합 · Push · 다음 단계(T-010 디자인)
 - **데이터:** 로컬 DB에 ロト6 2,160 · ロト7 706 · MM 2,563 · PB 2,034회 (2026-12-06 적재)
 - **주의:** Codex 샌드박스는 네트워크 · Docker가 막혀 Gradle 빌드를 못 한다 → 빌드 · 통합 테스트 · bootRun은 Claude가 실행
 - **설계:** `docs/DATABASE.md` · `docs/API_CONTRACT.md`(+ 게임 규칙 yml 부록 A) · `docs/FLOW.md`
