@@ -51,3 +51,4 @@
 - **T-009 DONE · Phase 1 보고:** M§9 13 DONE · 1 PARTIAL(Slack 실전송). FLOW · README 갱신(Codex). 로컬 전략 4게임 새 프롬프트로 재생성
 - **사용자 승인:** Slack 웹훅을 `.env.secret`에 등록(값 기록 안 함) → 직접 전송 `ok` · 앱 알림 SENT. T-010 디자인 · Push · main 병합 진행 승인
 - **T-010 DONE:** Hallmark redesign(Carnival, 시스템 글꼴), DESIGN.md 작성
+- **Push · 병합 (사용자 승인):** 전체 이력 비밀값 검사 0건 → GitHub `ParkWoong/lotto-service` public 생성, dev · main push, `dev` → `main` --no-ff 병합(`5d9dd10`), 기본 브랜치 main
