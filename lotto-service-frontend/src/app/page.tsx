@@ -2,13 +2,14 @@ import Link from "next/link";
 import { Suspense } from "react";
 import type { DrawStats, Game, LatestDraw } from "@/api-contract";
 import { readBackend } from "@/backend";
+import NumberChips from "@/components/number-chips";
 import { messages } from "@/messages";
 import { apiPaths, rankColumns, routes } from "@/settings";
 
 export default function HomePage() {
   return (
-    <main>
-      <h1>{messages.title}</h1>
+    <main className="shell page">
+      <h1 className="visually-hidden">{messages.title}</h1>
       <Suspense fallback={<p>{messages.loading}</p>}>
         <Games />
       </Suspense>
@@ -23,15 +24,17 @@ async function Games() {
   }
 
   return games.map((game) => (
-    <section key={game.game}>
-      <h2><Link href={routes.game(game)}>{game.name}</Link></h2>
-      <p>{messages.nextDraw} <time dateTime={game.nextDrawAt}>{game.nextDrawDate}</time></p>
+    <section key={game.game} className="panel game-panel">
+      <div className="game-head">
+        <h2><Link href={routes.game(game)}>{game.name}</Link></h2>
+        <p className="meta">{messages.nextDraw} <time dateTime={game.nextDrawAt}>{game.nextDrawDate}</time></p>
+      </div>
       {game.ready ? (
-        <Suspense fallback={<p>{messages.loading}</p>}>
+        <Suspense fallback={<p className="state">{messages.loading}</p>}>
           <GameResults game={game} />
         </Suspense>
-      ) : <p>{messages.readySoon}</p>}
-      <p>{messages.sources[game.country]}</p>
+      ) : <p className="state">{messages.readySoon}</p>}
+      <p className="source">{messages.sources[game.country]}</p>
     </section>
   ));
 }
@@ -44,19 +47,27 @@ async function GameResults({ game }: { game: Game }) {
 
   return (
     <>
-      <h3>{messages.latest}</h3>
-      {latest ? (
-        <p>
-          <time dateTime={latest.drawDate}>{latest.drawDate}</time>
-          {game.country === "japan" && latest.drawNo !== null && ` (${messages.roundNumber(latest.drawNo)})`}
-          {" · "}{messages.mainNumbers} {latest.main.join(", ")}
-          {latest.extra.length > 0 && (
-            <>{" · "}{game.rule.extra.pool === "SAME" ? messages.bonusNumbers : messages.extraNumbers} {latest.extra.join(", ")}</>
-          )}
-        </p>
-      ) : <p>{latest === null ? messages.readySoon : messages.loadFailed}</p>}
+      <div className="latest">
+        <h3>{messages.latest}</h3>
+        {latest ? (
+          <>
+            <p className="meta">
+              <time dateTime={latest.drawDate}>{latest.drawDate}</time>
+              {game.country === "japan" && latest.drawNo !== null && ` (${messages.roundNumber(latest.drawNo)})`}
+            </p>
+            <p>
+              <NumberChips
+                main={latest.main}
+                extra={latest.extra}
+                extraLabel={game.rule.extra.pool === "SAME" ? messages.bonusNumbers : messages.extraNumbers}
+              />
+            </p>
+          </>
+        ) : <p className="state">{latest === null ? messages.readySoon : messages.loadFailed}</p>}
+      </div>
       {stats ? (
-        <table>
+        <div className="table-wrap">
+        <table className="stats">
           <caption>{game.name} {messages.stats}</caption>
           <thead>
             <tr>
@@ -78,11 +89,12 @@ async function GameResults({ game }: { game: Game }) {
               </tr>
             ))}
             {stats.rows.length === 0 && (
-              <tr><td colSpan={rankColumns.length + 4}>{messages.noStats}</td></tr>
+              <tr><td className="empty" colSpan={rankColumns.length + 4}>{messages.noStats}</td></tr>
             )}
           </tbody>
         </table>
-      ) : <p>{messages.loadFailed}</p>}
+        </div>
+      ) : <p className="state">{messages.loadFailed}</p>}
     </>
   );
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Numbers } from "@/api-contract";
 import { messages } from "@/messages";
+import NumberChips from "./number-chips";
 
 function formatNumbers({ main, extra }: Numbers) {
   const mainText = `${messages.mainNumbers} ${main.join(", ")}`;
@@ -24,11 +25,12 @@ export default function NumberSets({ sets }: { sets: Numbers[] }) {
 
   return (
     <>
-      <ol>
+      <ol className="sets">
         {lines.map((line, index) => (
           <li key={index}>
-            <p>{line}</p>
+            <p><NumberChips main={sets[index].main} extra={sets[index].extra} /></p>
             <button
+              className="button button-small"
               type="button"
               aria-label={`${messages.setNumber(index + 1)} ${messages.copy}`}
               onClick={() => void copy(line)}
@@ -38,8 +40,10 @@ export default function NumberSets({ sets }: { sets: Numbers[] }) {
           </li>
         ))}
       </ol>
-      <button type="button" onClick={() => void copy(lines.join("\n"))}>{messages.copyAll}</button>
-      <p role="status">{copyStatus}</p>
+      <div className="sets-actions">
+        <button className="button button-small" type="button" onClick={() => void copy(lines.join("\n"))}>{messages.copyAll}</button>
+        <p className="meta" role="status">{copyStatus}</p>
+      </div>
     </>
   );
 }

@@ -1,0 +1,21 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "carnival",
+  "axes": "light/display-heavy/chromatic-yellow",
+  "nav": "top bar",
+  "footer": "disclaimer band",
+  "signature": "number slip chips",
+  "sections": [
+   "home game panels",
+   "game page form+AI",
+   "chat"
+  ],
+  "waived": [],
+  "prompt": "lottery number generator, Korean",
+  "date": "2026-12-06"
+ }
+]

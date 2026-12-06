@@ -11,7 +11,7 @@ type Params = Promise<{ country: string; game: string }>;
 
 export default function GamePage({ params }: { params: Params }) {
   return (
-    <Suspense fallback={<main><p>{messages.loading}</p></main>}>
+    <Suspense fallback={<main className="shell page"><p className="state">{messages.loading}</p></main>}>
       <GameDetails params={params} />
     </Suspense>
   );
@@ -21,7 +21,7 @@ async function GameDetails({ params }: { params: Params }) {
   const { country, game: gameKey } = await params;
   const games = await readBackend<Game[]>(apiPaths.games).catch(() => null);
   if (!games) {
-    return <main><p>{messages.loadFailed}</p></main>;
+    return <main className="shell page"><p className="state">{messages.loadFailed}</p></main>;
   }
 
   const game = games.find((entry) => entry.country === country && entry.game === gameKey);
@@ -31,11 +31,24 @@ async function GameDetails({ params }: { params: Params }) {
 
   const { main, extra } = game.rule;
   return (
-    <main>
-      <h1>{game.name}</h1>
-      <p>{messages.nextDraw} <time dateTime={game.nextDrawAt}>{game.nextDrawDate}</time></p>
-      {!game.ready && <p>{messages.readySoon}</p>}
-      <section>
+    <main className="shell page">
+      <div className="page-head">
+        <h1>{game.name}</h1>
+        <p className="meta">{messages.nextDraw} <time dateTime={game.nextDrawAt}>{game.nextDrawDate}</time></p>
+        {!game.ready && <p className="state">{messages.readySoon}</p>}
+      </div>
+      <div className="game-layout">
+      <div className="game-main">
+      <PickForm key={game.game} endpoint={apiPaths.picks(game)} timezone={game.timezone} />
+      <section className="panel">
+        <h2>{messages.ai}</h2>
+        <Suspense fallback={<p className="state">{messages.loading}</p>}>
+          <Recommendations game={game} />
+        </Suspense>
+      </section>
+      </div>
+      <aside className="game-side">
+      <section className="side-block">
         <h2>{messages.rules}</h2>
         <p>{messages.ruleRange(messages.mainNumbers, main.min, main.max, main.count)}</p>
         {extra.count > 0 && (
@@ -50,23 +63,18 @@ async function GameDetails({ params }: { params: Params }) {
           </>
         )}
       </section>
-      <PickForm key={game.game} endpoint={apiPaths.picks(game)} timezone={game.timezone} />
-      <section>
-        <h2>{messages.ai}</h2>
-        <Suspense fallback={<p>{messages.loading}</p>}>
-          <Recommendations game={game} />
-        </Suspense>
-      </section>
-      <section>
+      <section className="side-block">
         <h2>{messages.buy}</h2>
-        <p>{messages.buyNotice}</p>
-        <ul>
+        <ul className="notice">{messages.buyNotice.map((line) => <li key={line}>{line}</li>)}</ul>
+        <ul className="links">
           {game.buyLinks.map(({ label, url }) => (
             <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{label}</a></li>
           ))}
         </ul>
       </section>
-      <p>{messages.sources[game.country]}</p>
+      <p className="source">{messages.sources[game.country]}</p>
+      </aside>
+      </div>
     </main>
   );
 }
@@ -74,20 +82,22 @@ async function GameDetails({ params }: { params: Params }) {
 async function Recommendations({ game }: { game: Game }) {
   const recommendation = await readBackend<Recommendation>(apiPaths.recommendations(game)).catch(() => undefined);
   if (!recommendation) {
-    return <p>{recommendation === null ? messages.readySoon : messages.loadFailed}</p>;
+    return <p className="state">{recommendation === null ? messages.readySoon : messages.loadFailed}</p>;
   }
 
   const { drawDate, sets, strategy } = recommendation;
   return (
     <>
-      <p>{messages.targetDraw} <time dateTime={drawDate}>{drawDate}</time></p>
+      <p className="meta">{messages.targetDraw} <time dateTime={drawDate}>{drawDate}</time></p>
       <NumberSets sets={sets} />
+      <div className="reason">
       <h3>{messages.aiReason}</h3>
       <p>{strategy.reason}</p>
-      <p>
+      <p className="meta">
         {messages.model} {strategy.model ?? messages.notApplicable}
-        {strategy.fallback && ` · ${messages.fallback}`}
+        {strategy.fallback && ` (${messages.fallback})`}
       </p>
+      </div>
     </>
   );
 }

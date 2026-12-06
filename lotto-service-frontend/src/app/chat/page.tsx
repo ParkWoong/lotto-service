@@ -107,9 +107,10 @@ export default function ChatPage() {
   }
 
   return (
-    <main>
+    <main className="shell page chat">
+      <div className="page-head">
       <h1>{messages.chat}</h1>
-      <p role="status">
+      <p className="meta" role="status" data-status={status}>
         {{
           connecting: messages.chatConnecting,
           connected: messages.chatConnected,
@@ -117,18 +118,19 @@ export default function ChatPage() {
         }[status]}
       </p>
       {status === "disconnected" && (
-        <button type="button" onClick={reconnect}>{messages.chatReconnect}</button>
+        <button className="button button-small" type="button" onClick={reconnect}>{messages.chatReconnect}</button>
       )}
-      <div role="log" aria-label={messages.chat}>
+      </div>
+      <div className="panel chat-log" role="log" aria-label={messages.chat}>
         <ul>
           {history.map(({ id, nickname, text }) => (
             <li key={id}><strong>{nickname}</strong>{" "}{text}</li>
           ))}
         </ul>
       </div>
-      <form onSubmit={send}>
+      <form className="chat-form" onSubmit={send}>
         <p>
-          <label>
+          <label className="field">
             {messages.chatNickname}{" "}
             <input
               ref={nicknameInput}
@@ -145,14 +147,14 @@ export default function ChatPage() {
           </label>
         </p>
         <p>
-          <label>
+          <label className="field">
             {messages.chatMessage}{" "}
             <textarea required value={text} onChange={(event) => setText(event.target.value)} />
           </label>
         </p>
-        <button type="submit" disabled={status !== "connected"}>{messages.chatSend}</button>
+        <button className="button button-primary" type="submit" disabled={status !== "connected"}>{messages.chatSend}</button>
       </form>
-      {error && <p role="alert">{error}</p>}
+      {error && <p className="alert" role="alert">{error}</p>}
     </main>
   );
 }

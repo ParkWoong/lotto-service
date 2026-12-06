@@ -15,6 +15,7 @@
 | T-007 | Slack 알림 · 채팅 · 나라별 API · Swagger + `NAME_SEEDED` 엔진 · 생성 API 검증(U-05) (STEP 7) | Codex | DONE | T-006 |
 | T-008 | 프론트엔드 기능 위주 기본 화면 + 방식 선택(랜덤 · 내 생일 · 내 이름) · 입력칸(U-05) (STEP 8) | Codex | DONE | T-007 |
 | T-009 | 통합 검증 · README · FLOW 갱신 · Phase 1 보고 (STEP 9) | Codex 검증 · Claude 보고 | DONE | 전체 |
+| T-010 | 화면 디자인 (Hallmark redesign, M§2.1-1) | Claude | DONE | T-008 |
 
 ---
 
@@ -198,3 +199,9 @@
 
 - Codex: `docs/FLOW.md` 10개 다이어그램을 실제 클래스 · 테이블 · 경로 키로 갱신, README 실행 가이드 보강. 설계와 구현 차이 3건 보고 → `docs/PHASE1_REPORT.md` §3.
 - Claude: M§9 14항목 실행 검증 → 13 DONE · 1 PARTIAL(Slack 실전송, 웹훅 없음). 보고서 `docs/PHASE1_REPORT.md`.
+
+## T-010 화면 디자인 — DONE (2026-12-06, Claude)
+
+- Hallmark 2.0 `redesign` full · app scope, 테마 Carnival(cold-snap) 배정 1/3, 글꼴은 시스템 한국어(외부 요청 없음). 시그니처: 번호 쪽지 칩. 기준 문서 `lotto-service-frontend/DESIGN.md`.
+- 유지: 링크 4/4 · 핸들러 11/11 · 접근성 레이블 · 테스트 hook. 바뀐 문구 없음 — 구매 고지(A§9)는 가운뎃점 문자열 대신 같은 세 문구의 목록으로 표시(Floor 10).
+- 검증: sloplint `--kept --scope app` before 2 FAIL · 2 REFLEX → 0 · 0, tsc · lint · build, Playwright 1/1, 1440 · 390 스크린샷 확인. sloplint 렌더 단계는 puppeteer-core가 없어 Playwright 스크린샷으로 대신, finish review(별도 검토)는 생략.

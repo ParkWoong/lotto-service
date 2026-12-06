@@ -53,7 +53,7 @@ export const messages = {
   model: "모델",
   fallback: "기본 전략",
   buy: "구매하러 가기",
-  buyNotice: "외부 사이트 · 거주자만 구매 가능 · 연령 제한",
+  buyNotice: ["외부 사이트", "거주자만 구매 가능", "연령 제한"],
   chat: "채팅",
   chatNickname: `닉네임 (최대 ${chatLimits.nickname}자)`,
   chatMessage: `메시지 (최대 ${chatLimits.message}자)`,

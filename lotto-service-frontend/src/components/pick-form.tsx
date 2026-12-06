@@ -59,12 +59,12 @@ export default function PickForm({ endpoint, timezone }: { endpoint: string; tim
   }
 
   return (
-    <section aria-labelledby="pick-heading">
+    <section className="panel" aria-labelledby="pick-heading">
       <h2 id="pick-heading">{messages.picks}</h2>
-      <form onSubmit={generate}>
-        <fieldset disabled={pending}>
+      <form className="pick-form" onSubmit={generate}>
+        <fieldset className="field-row" disabled={pending}>
           <p>
-            <label>
+            <label className="field">
               {messages.algorithm}{" "}
               <select value={algorithm} onChange={(event) => setAlgorithm(event.target.value as PickRequest["algorithm"])}>
                 <option value="RANDOM">{messages.algorithms.RANDOM}</option>
@@ -75,7 +75,7 @@ export default function PickForm({ endpoint, timezone }: { endpoint: string; tim
           </p>
           {algorithm === "SEEDED" && (
             <p>
-              <label>
+              <label className="field">
                 {messages.birthday}{" "}
                 <input
                   type="date"
@@ -90,27 +90,27 @@ export default function PickForm({ endpoint, timezone }: { endpoint: string; tim
           )}
           {algorithm === "NAME_SEEDED" && (
             <p>
-              <label>
+              <label className="field">
                 {messages.name}{" "}
                 <input required autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />
               </label>
             </p>
           )}
           <p>
-            <label>
+            <label className="field">
               {messages.pickCount}{" "}
               <select value={count} onChange={(event) => setCount(Number(event.target.value))}>
                 {pickCounts.map((count) => <option key={count} value={count}>{count}</option>)}
               </select>
             </label>
           </p>
-          <button type="submit">{pending ? messages.generating : messages.picks}</button>
+          <button className="button button-primary" type="submit">{pending ? messages.generating : messages.picks}</button>
         </fieldset>
       </form>
-      {error && <p role="alert">{error}</p>}
+      {error && <p className="alert" role="alert">{error}</p>}
       {result && (
         <>
-          <p>{messages.targetDraw} <time dateTime={result.drawDate}>{result.drawDate}</time></p>
+          <p className="meta">{messages.targetDraw} <time dateTime={result.drawDate}>{result.drawDate}</time></p>
           <NumberSets sets={result.sets} />
         </>
       )}

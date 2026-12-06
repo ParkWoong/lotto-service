@@ -85,3 +85,7 @@
 
 - 백엔드 clean build 70/70 + live 1/1, 프론트 lint · tsc · build · Playwright 1/1, 재수집 중복 0, Ollama 연결 불가 실호출 → 기본값 3게임 · AI 알림 1회(웹훅 없어 SKIPPED) → 복구, 실 Ollama 4게임 전략, 하드코딩 grep 0, FLOW mermaid 통과.
 - M§9: 13 DONE · 1 PARTIAL (Slack 실제 전송). 상세 `docs/PHASE1_REPORT.md`.
+
+## T-010 화면 디자인 — DONE (2026-12-06, Claude)
+
+- Hallmark Carnival: 메인 게임 패널(최신 번호 칩 + 등수 표), 게임 페이지(번호 만들기 · AI 추천 본문 + 규칙 · 구매 · 출처 옆 칸), 채팅 패널. sloplint 0 FAIL, Playwright 1/1.
