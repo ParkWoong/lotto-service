@@ -61,7 +61,7 @@
 | `draw_date` | DATE NOT NULL | 대상 회차 (추첨 일정으로 계산, A§5-2) |
 | `main_numbers` | VARCHAR(40) NOT NULL | |
 | `extra_numbers` | VARCHAR(20) NULL | 별도 풀 게임만. 같은 풀 게임은 NULL (사용자는 본번호만 고름) |
-| `algorithm` | VARCHAR(20) NOT NULL | `RANDOM` · `SEEDED` · `WEIGHTED_AI` |
+| `algorithm` | VARCHAR(20) NOT NULL | `RANDOM` · `SEEDED` · `NAME_SEEDED` · `WEIGHTED_AI` |
 | `strategy_id` | BIGINT NULL FK → `strategy.id` | `WEIGHTED_AI`만 |
 | `prize_rank` | TINYINT NULL | 판정 전 NULL, 낙첨 0, 당첨 1~n |
 | `matched_main` · `matched_extra` | TINYINT NULL | 판정 전 NULL |
@@ -69,7 +69,7 @@
 
 - `INDEX idx_pick_game_date (game, draw_date)` — 판정 · 추천 조회
 - `INDEX idx_pick_created (created_at)` — 보관 정리
-- 생일 등 입력값은 저장하지 않는다 (A§2-4).
+- 생일 · 이름 등 입력값은 저장하지 않는다 (A§2-4, U-05).
 - **보관 정리 (매일, U-03):** `algorithm <> 'WEIGHTED_AI' AND prize_rank IS NOT NULL AND created_at < 지금 - 21일(설정값)`. 당첨 번호도 예외 없음. 판정 전 번호(회차 수집 실패 등)는 지우지 않는다.
 
 ## 4. `draw_pick_stats` — 회차 × 알고리즘 × 등수 개수 (영구, U-03)
@@ -116,7 +116,7 @@
 ## 7. 저장하지 않는 것
 
 - 채팅 메시지 · 차단 IP: 메모리 (A§11-1, 12시간 만료). 서버 재시작 시 사라진다.
-- 생일 등 SEEDED 입력값.
+- 생일 · 이름 등 SEEDED · NAME_SEEDED 입력값.
 - 공식 당첨금 (Phase 1 화면에 쓰지 않음).
 
 ## 8. Flyway 계획

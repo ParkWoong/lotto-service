@@ -16,7 +16,7 @@
 ```
 | HTTP | code | 언제 |
 |---|---|---|
-| 400 | `INVALID_REQUEST` | 검증 실패 (`count` 범위, 생일 형식, 알 수 없는 algorithm, 번호 범위 등) |
+| 400 | `INVALID_REQUEST` | 검증 실패 (`count` 범위, 생일 형식, 이름 길이, 알 수 없는 algorithm, 번호 범위 등) |
 | 401 | `UNAUTHORIZED` | 관리자 토큰 |
 | 404 | `NOT_FOUND` | 게임 · 회차 · 추천 없음 |
 | 409 | `CONFLICT` | 이미 있는 회차를 다른 번호로 직접 입력 |
@@ -86,12 +86,16 @@ AI vs 랜덤 누적 성적 (A§6-4). 화면은 Phase 2, API는 Phase 1.
 요청:
 ```json
 { "algorithm": "SEEDED", "count": 3, "birthday": "1990-05-17" }
+{ "algorithm": "NAME_SEEDED", "count": 2, "name": "홍길동" }
 ```
 | 필드 | 규칙 |
 |---|---|
-| `algorithm` | `RANDOM` · `SEEDED` (`WEIGHTED_AI`는 배치 전용, 요청하면 400) |
+| `algorithm` | `RANDOM` · `SEEDED` · `NAME_SEEDED` (`WEIGHTED_AI`는 배치 전용, 요청하면 400) |
 | `count` | 1~5 정수 (범위는 설정값), 없으면 400 |
-| `birthday` | `SEEDED`면 필수, `yyyy-MM-dd`, 실제 날짜 · 미래 아님. `RANDOM`이면 무시 · 저장하지 않음 |
+| `birthday` | `SEEDED`면 필수, `yyyy-MM-dd`, 실제 날짜 · 미래 아님. 다른 방식이면 무시. 저장하지 않음 |
+| `name` | `NAME_SEEDED`면 필수. 앞뒤 공백 제거 → NFKC → 소문자로 정규화한 뒤 1~20자(`lotto.pick.name-max-length`). 다른 방식이면 무시. DB · 로그에 남기지 않음 (U-05) |
+
+400 예: `NAME_SEEDED`인데 `name` 없음 · 빈 문자열 · 공백만(`"   "`) · 정규화 후 21자 이상.
 
 응답 200:
 ```json
@@ -104,7 +108,7 @@ AI vs 랜덤 누적 성적 (A§6-4). 화면은 Phase 2, API는 Phase 1.
 ```
 - `drawDate`는 추첨 일정으로 계산한 대상 회차 (A§5-2). 만든 번호는 `pick`에 저장된다.
 - 같은 풀 게임은 `extra: []` (사용자는 본번호만 고름).
-- `SEEDED`는 (게임, 대상 회차, 생일, 세트 번호)가 같으면 항상 같은 번호 (A§6-1).
+- `SEEDED`는 (게임, 대상 회차, 생일, 세트 번호), `NAME_SEEDED`는 (게임, 대상 회차, 정규화한 이름, 세트 번호)가 같으면 항상 같은 번호 (A§6-1). `" 홍길동 "` = `"홍길동"`, `"ABC"` = `"abc"` = `"ＡＢＣ"`.
 
 ### GET `/api/{country}/{game}/recommendations`
 다음 회차 AI 5세트 + 전략. 아직 없으면 404 (`NOT_FOUND`, 화면은 "준비 중").

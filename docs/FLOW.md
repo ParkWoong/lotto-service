@@ -117,7 +117,7 @@ sequenceDiagram
 
 ### 3-2. 방문자 번호 생성 (1~5세트)
 
-방문자 요청은 **AI를 부르지 않는다.** RANDOM은 보안 난수, SEEDED는 SHA-256 시드로 뽑고, 만든 번호는 집계용으로 저장한다.
+방문자 요청은 **AI를 부르지 않는다.** RANDOM은 보안 난수, SEEDED(생일) · NAME_SEEDED(이름, U-05)는 SHA-256 시드로 뽑고, 만든 번호는 집계용으로 저장한다.
 
 ```mermaid
 sequenceDiagram
@@ -127,12 +127,12 @@ sequenceDiagram
     participant P as PickEngine
     participant DB as MySQL
 
-    B->>C: POST /api/{country}/{game}/picks {algorithm, count, birthday?}
-    C->>C: 검증 (count 1~5 · 생일 형식 · algorithm)
+    B->>C: POST /api/{country}/{game}/picks {algorithm, count, birthday?, name?}
+    C->>C: 검증 (count 1~5 · algorithm · SEEDED면 생일 형식 · NAME_SEEDED면 이름 정규화 후 1~20자)
     C->>S: picks(...)
     S->>P: 대상 회차 계산 (추첨 일정, 현지 시각)
     P->>P: 현재 규칙으로 생성 (같은 풀: 본번호만 · 별도 풀: 본 + 추가)
-    P->>DB: pick 저장 (생일은 저장 안 함)
+    P->>DB: pick 저장 (algorithm과 번호만, 생일 · 이름은 저장 · 로깅 안 함)
     P-->>B: {drawDate, sets}
 ```
 
