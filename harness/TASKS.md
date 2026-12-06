@@ -1,0 +1,207 @@
+# TASKS
+
+상태: TODO | IN_PROGRESS | DONE | PARTIAL | BLOCKED | FAILED
+지시 · 보고 형식: M§7. T-003 이후 블록은 선행 Task 결과를 보고 Claude가 쓴다 (확인 전 확정 금지).
+
+| ID | 제목 | 담당 | 상태 | 선행 |
+|---|---|---|---|---|
+| T-000 | 환경 점검 (STEP 0) | Claude | DONE | - |
+| T-001 | 하네스 구성 (STEP 1) | Claude | DONE | T-000 |
+| T-002 | DB · API 계약 · 게임 규칙 · FLOW 설계 (STEP 2) | Claude | DONE | T-001 |
+| T-003 | 백엔드 골격 (STEP 3) | Codex (+ Claude 검증 · 리뷰 수정) | DONE | T-002 |
+| T-004 | 공통 엔진: 생성 · 판정 · 대상 회차 (STEP 4) | Codex (+ Claude 검증) | DONE | T-003 |
+| T-005 | 수집: 일본 · 미국 + 백필 + 관리자 API + 수집 · 저장 로그(U-04) (STEP 5) | Codex (+ Claude 검증 · 수정) | DONE | T-004 |
+| T-006 | 집계 · 보관 · AI 전략 · L1 · 스케줄러 + 판정 · AI 호출 로그(U-04) (STEP 6) | Codex | DONE | T-005 |
+| T-007 | Slack 알림 · 채팅 · 나라별 API · Swagger + `NAME_SEEDED` 엔진 · 생성 API 검증(U-05) (STEP 7) | Codex | DONE | T-006 |
+| T-008 | 프론트엔드 기능 위주 기본 화면 + 방식 선택(랜덤 · 내 생일 · 내 이름) · 입력칸(U-05) (STEP 8) | Codex | DONE | T-007 |
+| T-009 | 통합 검증 · README · FLOW 갱신 · Phase 1 보고 (STEP 9) | Codex 검증 · Claude 보고 | DONE | 전체 |
+| T-010 | 화면 디자인 (Hallmark redesign, M§2.1-1) | Claude | DONE | T-008 |
+
+---
+
+## T-001 하네스 구성
+
+- **작업 목표:** M§6 STEP 1. 저장소 구조(A§4-1)와 에이전트 규칙 · 하네스 · 메모리 문서를 만든다.
+- **담당:** Claude
+- **수정 가능 파일:** 저장소 루트 문서, `docs/` · `harness/` · `memory/`, 하위 프로젝트 `AGENTS.md`, `.gitignore`, `README.md`
+- **완료 조건:** `git init` → `main` 첫 커밋 → `dev` 생성 · 이후 작업은 `dev`. `AGENTS.md` §4 스타일 · §5 설정 규칙. `.env.local` · `.env.secret`가 Git에 올라가지 않음 (`git status`로 확인).
+- **결과:** DONE. U-01(env · 비밀값 분리) 반영. 템플릿(`*.example`) 파일은 만들지 않음 (사용자 요청).
+
+## T-002 설계 (DB · API 계약 · 게임 규칙 · FLOW)
+
+- **작업 목표:** 구현 전에 데이터 구조 · API · 게임 규칙 · 전체 흐름을 확정한다.
+- **담당:** Claude
+- **참조:** A§3 · §5 · §6 · §7 · §8 · §11-2, M§6-1
+- **수정 가능 파일:** `docs/DATABASE.md` · `docs/API_CONTRACT.md` · `docs/FLOW.md` · `docs/DECISIONS.md`, `harness/data-raw/`, 게임 규칙 yml 초안(`docs/` 안 코드 블록 또는 `harness/data-raw/`, T-003에서 `application.yml`로 옮김)
+- **작업 범위:**
+  1. `DATABASE.md`: A§5-3 테이블 상세화 (컬럼 타입 · 키 · 인덱스 · 유니크(게임, 추첨일) · 보관) + `ai_status`(A§6-3-1).
+  2. `API_CONTRACT.md`: A§11-2 요청 · 응답 JSON, 오류 형식, 관리자 토큰 헤더.
+  3. 게임 규칙 yml 초안: ロト6 · ロト7 · Powerball · Mega Millions (규칙 시대 · 등수표 · 추첨 일정 · 구매 링크).
+  4. **Mega Ball 현재 범위 · Powerball 규칙 시대를 NY Open Data 실제 데이터로 확인** (원본은 `harness/data-raw/`).
+  5. `FLOW.md`: M§6-1 다이어그램 전부 + Mermaid 문법 확인.
+- **완료 조건:** 위 4개 문서 작성, 실데이터 확인 결과와 출처 기록, `npx -y @mermaid-js/mermaid-cli -i docs/FLOW.md -o /tmp/flow.md` 오류 없음.
+- **사용자 결정:** U-03 — 당첨 번호 보존 예외 없음, 회차별 1~5등 개수만 영구.
+- **결과:** DONE. `docs/DATABASE.md`(6개 테이블) · `docs/API_CONTRACT.md`(+ 부록 A 게임 규칙 yml) · `docs/FLOW.md`(그림 10개, mermaid-cli 통과). 미국 규칙 시대 · Mega Ball 1~24를 NY Open Data 실데이터(PB 2,033회 · MM 2,563회)와 공식 페이지로 확인 (`harness/data-raw/T-002_rules_check.md`). 결정 D-03 · D-04 · D-05, 미확인 Q-05.
+
+## T-003 백엔드 골격
+
+- **작업 목표:** 이후 Task가 기능만 얹으면 되도록, 빌드 · 설정 · DB 스키마 · 공통 예외가 동작하는 Spring Boot 프로젝트를 만든다.
+- **담당:** Codex (write)
+- **참조:** `AGENTS.md` §4 · §5, `lotto-service-backend/AGENTS.md`, `docs/DATABASE.md`, `docs/API_CONTRACT.md` §0 · 부록 A, A§4-2 · §6-3-1(설정 키) · §12, D-01 · D-02 · U-01
+- **수정 가능 파일:** `lotto-service-backend/` 전체. **단 `.env.local` · `.env.secret`은 읽기만** (수정 · 출력 · 로그 금지)
+- **작업 범위:**
+  1. Gradle Wrapper 9.9.3, Spring Boot 4.2.0, Java toolchain 17, 패키지 루트 `com.lotto`(`LottoApplication`). 의존성은 이 Task에 쓰는 것만: web(MVC) · webflux(WebClient용, 서버는 servlet 유지) · data-jpa · validation · flyway(+ MySQL 모듈) · mysql-connector-j · lombok · actuator · test · Testcontainers(MySQL).
+  2. yml: `application.yml`(공통) + `application-local.yml` · `-dev.yml` · `-prod.yml` · `-test.yml`. 각 프로필은 `optional:file:.env.{profile}[.properties]`와 `optional:file:.env.secret[.properties]`를 import (U-01). `ddl-auto: validate`, `hibernate.jdbc.time_zone: UTC`. `application-local.yml`은 Git 제외 파일이지만 로컬 실행용으로 만든다.
+  3. 바인딩: `common/properties`의 `@ConfigurationProperties` + `PropertiesConfig`(`@ConfigurationPropertiesScan`). 이번엔 **게임 규칙(부록 A 그대로 옮김) · AI(A§6-3-1 키) · API 경로**만. 시작 시 검증: 게임마다 시대 1개 이상, 시대 날짜 오름차순, 현재 시대에 `divisions` 있음, 범위 · 개수 정상 → 틀리면 기동 실패.
+  4. 공통 예외: `ErrorCode` · `ErrorResponse` · `GlobalExceptionHandler`(`@ControllerAdvice`), 문구는 `messages.properties` (API_CONTRACT §0 형식).
+  5. Flyway `V1__init.sql` = DATABASE.md 6개 테이블 + `ai_status` 1행. 엔티티 6개(`common/entity`)와 Spring Data 리포지토리. 번호 문자열 ↔ 정수 목록 변환은 엔티티 한 곳 (D-05).
+  6. WebClient: Boot 자동 구성 `WebClient.Builder`를 쓴다. 공통 타임아웃이 꼭 필요할 때만 `WebClientConfig`를 만든다.
+  7. health: actuator `/actuator/health`만 노출.
+- **완료 조건:** `./gradlew build` 통과. 테스트: ① Testcontainers MySQL 8.4에서 컨텍스트 기동 (Flyway V1 + validate) ② 게임 규칙 바인딩 · 검증 (정상 1 + 잘못된 설정 1) ③ 예외 핸들러 응답 형식. 로컬 `lotto-mysql`로 `bootRun`(local) → `/actuator/health` UP 확인 후 **8080 종료**.
+- **필수 테스트:** `cd lotto-service-backend && GRADLE_USER_HOME="$PWD/.gradle-home" ./gradlew build`, `./gradlew bootRun --args='--spring.profiles.active=local'` + `curl -fsS http://localhost:8080/actuator/health`
+- **금지:** 하드코딩(URL · 경로 · 제한값 · 쿼리), 이번 범위 밖 기능(생성 · 수집 · AI 호출 · 채팅 · Swagger), `@Data` · 필드 `@Autowired` · RestTemplate, 루트 · 다른 폴더 수정, 커밋.
+- **보고:** M§7 형식.
+- **결과:** DONE. Codex 보고는 BLOCKED (샌드박스에서 네트워크 · Docker 소켓 불가 → Gradle 빌드 · Testcontainers · bootRun 미실행). Claude가 같은 명령을 실행해 확인: `./gradlew build` 성공 · 테스트 6개 통과 (Testcontainers `mysql:8.4`에서 Flyway V1 + validate 포함), local bootRun → `/actuator/health` UP, 로컬 `lotto-mysql`에 V1 적용 · `ai_status` 1행, 8080 종료.
+- **Claude 직접 수정 (리뷰 지적의 작은 수정, M§2.1):** ① `GlobalExceptionHandler`가 예상 못 한 예외를 로그 없이 삼킴 → `log.error` 추가 ② 주석뿐인 `.env.dev` · `.env.prod` 삭제 (dev · prod 환경이 생기면 만든다) ③ 테스트에 `.env.secret`를 불러오던 `application-test.yml`과 `@ActiveProfiles("test")` 삭제 ④ 백엔드 README의 env 표 중복 → 루트 README 링크. Codex 지적(`draw.extra_numbers` NULL 문구)은 DATABASE.md §0 문구를 고쳐 해결.
+- **다음 Task 메모:** 도메인 예외(404 · 409 · 필드별 400 문구)는 API를 만드는 Task에서 `ErrorCode`에 붙인다. `*_at`은 UTC `LocalDateTime`으로 넣는다.
+
+## T-004 공통 엔진: 번호 생성 · 판정 · 대상 회차
+
+- **작업 목표:** DB · API 없이 동작하는 순수 엔진을 만들고 단위 테스트로 검증한다. 저장 · 스케줄 · 컨트롤러는 이후 Task.
+- **담당:** Codex (write) → Claude 빌드 재실행 · 리뷰
+- **참조:** A§5-1 · §5-2 · §6-1 · §6-2, `docs/API_CONTRACT.md` 부록 A(등수표 의미) · POST picks 규칙, D-04, `AGENTS.md` §4 · §5
+- **수정 가능 파일:** `lotto-service-backend/src/main/java/com/lotto/common/service/` · `common/properties/` · `src/main/resources/application.yml`(`lotto.pick` 설정 추가만) · `src/test/java/com/lotto/common/`
+- **작업 범위:**
+  1. 규칙 조회: (게임, 날짜) → 그 날짜의 규칙 시대, 현재 규칙. 게임 키가 없으면 예외.
+  2. 대상 회차: 지금 시각 이후 가장 가까운 추첨일 (게임 timezone · draw-days · draw-time). `Clock` 주입으로 테스트.
+  3. `PickEngine` 생성: `RANDOM`(SecureRandom) · `SEEDED`(SHA-256(게임:추첨일:입력:세트번호) → 결정적 난수, JVM이 달라도 같은 결과) · `WEIGHTED`(A§6-2 가중치, 비복원 추첨, 가중치 계산 입력은 과거 회차 목록 + 전략 값). 같은 풀 게임은 본번호만, 별도 풀은 본번호 + 추가 번호를 각자 범위에서. 결과는 오름차순, 중복 없음. 세트 수 1~최대값(설정 `lotto.pick.max-count: 5`).
+  4. 판정(`GradeService`의 순수 메서드): (규칙, 사용자 번호, 당첨 번호) → `prizeRank`(0 = 낙첨) · `matchedMain` · `matchedExtra`. 같은 풀은 사용자 본번호 중 보너스와 같은 수, 별도 풀은 추가 번호끼리. 등수표 의미는 부록 A.
+- **완료 조건:** `./gradlew build` 통과. 단위 테스트: 4게임 모두 생성 결과의 개수 · 범위 · 중복 없음 · 정렬, 같은 풀은 extra 비어 있음 · 별도 풀은 1개 / SEEDED 같은 입력 = 같은 결과, 세트 번호 다르면 다름 / WEIGHTED 가중치 큰 번호가 더 자주 (고정 시드로 결정적) / 판정 표 테스트: ロト6 1~5등 + 낙첨, ロト7 6등(3+1, 3+2), Powerball 9등(0+1) · 1+0 낙첨 / 대상 회차: 추첨 시각 직전 · 직후, 요일 넘김, 미국 서머타임 전환 주간.
+- **필수 테스트:** Codex 샌드박스에서 Gradle이 안 되면 그 사실만 보고 (Claude가 `GRADLE_USER_HOME="$PWD/.gradle-home" ./gradlew build` 실행).
+- **금지:** DB 쓰기 · 컨트롤러 · 스케줄러, 게임별 if 분기(규칙 데이터로만 처리), 하드코딩, 범위 밖 파일, 커밋.
+- **보고:** M§7 형식.
+- **결과:** DONE. Codex 보고 PARTIAL(샌드박스 Gradle 소켓 차단). Claude가 `./gradlew build` 실행 → 전체 35개 통과 (T-004 신규 29개: 규칙 조회 3 · 대상 회차 8(서머타임 포함) · 판정 10 · 생성 8). 클래스: `GameRuleService` · `DrawScheduleService` · `PickEngine`(`random` · `seeded` · `weighted`) · `GradeService.grade` · `Numbers`, 설정 `lotto.pick.max-count`.
+- **Claude 직접 수정:** `ClockConfig`를 `common/service` → `common/config`로 이동 (설정 클래스 위치 통일).
+- **다음 Task 메모:** 엔진은 잘못된 입력에 메시지 없는 `IllegalArgumentException`을 던진다 → API Task(T-007)에서 400(`INVALID_REQUEST`) · 404(알 수 없는 게임)로 바꿔 응답한다. SEEDED는 세트 번호마다 시드가 달라 세트끼리 같은 조합이 나올 확률이 아주 작게 남는다 (허용).
+
+## T-005 수집: 일본 · 미국 + 백필 + 관리자 API
+
+- **작업 목표:** 4게임의 실제 과거 당첨 번호를 검증해서 DB에 넣고, 같은 수집을 반복해도 중복 · 덮어쓰기가 없게 한다. 관리자가 수집 실행 · 직접 입력 · 상태 조회를 할 수 있게 한다.
+- **담당:** Codex (write) → Claude 빌드 · 실제 수집 실행 · 리뷰
+- **참조:** A§8-1 · §8-2 · §8-3(실패 정의만) · §5-2, `docs/DATABASE.md` §1 · §5, `docs/API_CONTRACT.md` §0 · §2(관리자 API 3개), `harness/data-raw/T-002_rules_check.md`, `AGENTS.md` §4.1(U-04 로그) · §5, D-04 · D-05
+- **원본 샘플 (네트워크 없이 형식 확인용):** `harness/data-raw/chaosworld/*.js` (Shift_JIS, 2026-12-06 받음), `harness/data-raw/T-002_nyopendata_*.json`
+- **수정 가능 파일:** `lotto-service-backend/src/` 아래 `common/` · `japan/` · `usa/` 패키지, `application.yml`, `messages.properties`, `src/test/` (+ `src/test/resources/`), `build.gradle`(테스트 의존성 MockWebServer 추가만)
+- **작업 범위:**
+  1. 설정 `lotto.collector`: 일본 `base-url`(`https://www.ne.jp/asahi/chaosworld/loto6/`) · 게임별 번호 · 날짜 파일 이름 · 인코딩(Shift_JIS) · 최소 요청 간격(하루 1회, A§8-2), 미국 `base-url`(`https://data.ny.gov/resource/`) · 게임별 데이터셋 ID(`d6yy-54nr` · `5xaw-6ayf`) · 쿼리 파라미터(`$limit` · `$order`), 공통 타임아웃. 어떤 수집기가 어떤 게임을 맡는지도 설정으로.
+  2. 수집기 (나라 패키지 `collector/`): `ChaosWorldClient` + `ChaosWorldParser`(번호 파일 · 날짜 파일 결합, n번째 날짜 = n회차), `NyOpenDataClient`(Powerball은 `winning_numbers` 마지막 숫자, Mega Millions는 `mega_ball`). 결과는 공통 형식 (게임, 추첨일, 회차 번호?, 본번호, 추가 번호). 전체 파일 · 전체 데이터셋을 받는다 (첫 실행 = 백필).
+  3. `CollectService` (common): 받기(트랜잭션 밖) → 검증 → 짧은 트랜잭션으로 저장. 검증: 그 날짜의 규칙 시대로 개수 · 범위 · 중복 · 같은 풀이면 본번호와 추가 번호 겹침 없음, 일본은 회차 연속성(1부터 빠짐 없음), 날짜 중복 없음. **하나라도 실패하면 이번 결과 전체를 버리고 실패**. 이미 있는 회차가 다른 번호로 오면 덮어쓰지 않고 실패 (`last_error`에 기록, Slack은 T-007). 새 회차만 넣는다. 새 회차가 없으면 실패 아님(`NO_NEW`).
+  4. `collect_status` 갱신: 성공 → 실패 수 0 · `last_success_at`, 실패 → 실패 수 +1 · `last_failure_at` · `last_error`(비밀값 · URL 쿼리 없이 짧게). 행이 없으면 만든다. 알림 상태 전이는 T-007.
+  5. 관리자 API (API_CONTRACT §2): `POST /api/admin/collect` · `POST /api/admin/draws` · `GET /api/admin/collect/status`. 토큰 헤더 검사는 `/api/admin/**` 공통 한 곳, 상수 시간 비교, `ADMIN_TOKEN`이 비어 있으면 모두 401. 도메인 예외(`ErrorCode`를 담은 예외 1개) → 400 · 401 · 404 · 409 응답. T-004 엔진의 `IllegalArgumentException`도 400으로.
+  6. 로그 (U-04, AGENTS.md §4.1): `[COLLECT]` 시작 · 원본 받음(건수 · 바이트 · 소요) · 검증 실패(이유) · 저장 결과(새 회차 · 건너뜀 · 최신 회차 · 소요)를 여러 줄 블록으로. 회차별 로그는 `debug` 한 줄.
+- **완료 조건:** `./gradlew build` 통과. 테스트: ① 파서 — 잘라낸 실제 샘플(테스트 리소스, 앞 몇 회차만), 칸 수 틀림 · 회차 빠짐 · 범위 밖 → 실패 ② 클라이언트 — MockWebServer로 정상 · HTTP 403 · 타임아웃 ③ `CollectService` 통합(Testcontainers) — 같은 수집 2회 → 행 수 그대로, 기존 회차 번호 다름 → 덮어쓰지 않고 실패 · 실패 수 증가, 검증 실패 → 저장 0건 ④ 관리자 API — 토큰 없음 401, 직접 입력 201 · 같은 값 200 · 다른 값 409 · 범위 밖 400.
+- **필수 테스트:** 샌드박스에서 Gradle이 안 되면 한 번만 시도하고 보고만 한다. Claude가 `./gradlew build`와 **실제 수집(로컬 `lotto-mysql`, 4게임) · 2회 실행 중복 확인**을 한다.
+- **금지:** 스케줄러 · 판정 연결 · Slack(다음 Task), User-Agent 위장 · 차단 우회, 원본 파일 전체를 테스트 리소스로 복사, 하드코딩, `@Query` 문자열(쿼리는 파생 메서드 또는 `jpa-named-queries.properties`), 커밋.
+- **보고:** M§7 형식.
+- **결과:** DONE. Codex 보고 PARTIAL(샌드박스 Gradle 차단). Claude 실행: `./gradlew build` 48/48. **실제 수집**(로컬 `lotto-mysql`, `POST /api/admin/collect`): ロト6 2,160회(~2026-12-03) · ロト7 706회(~2026-12-04) · Mega Millions 2,563회(~2026-12-04) · Powerball 2,034회(~2026-12-05). 2차 실행 → 4게임 `NO_NEW`, 행 수 그대로, 날짜 중복 0. 단 일본 2차는 요청 간격으로 원본을 다시 받지 않음 → 일본 재수집 중복 방지는 통합 테스트로 확인. 토큰 없이 401.
+- **Claude 직접 수정:** ① 일본 요청 간격 `24h` → `20h` (매일 같은 시각 실행이 몇 ms 일러도 건너뛰는 버그) ② `ChaosWorldClient`의 메모리 간격 검사 삭제 (DB 기준 검사와 중복, 재시작 시 사라짐) ③ 간격으로 건너뛸 때 로그 추가 ④ Jackson 3 deprecated `isTextual` · `asText` → `isString` · `stringValue` ⑤ **시각 9시간 밀림 버그**: `hibernate.jdbc.time_zone: UTC`가 이미 UTC인 `LocalDateTime`을 한 번 더 변환 → 설정 삭제 + 회귀 테스트 추가(수정 전 실패 확인) + 로컬 DB 값 보정 (D-06).
+- **Codex 결정 (승인):** MockWebServer가 Boot 4.2.0 BOM에 없어 JDK `HttpServer`로 정상 · 403 · 타임아웃 테스트. IllegalArgumentException은 전역 400.
+
+## T-006 판정 · 집계 · 보관 · AI 전략 · L1 · 스케줄러
+
+- **작업 목표:** 새 회차가 들어오면 판정 → 집계 → AI 성적 기록 → 다음 회차 AI 전략(Ollama) → AI 5세트 저장까지 자동으로 돌고, 21일 지난 번호를 정리한다. Ollama가 없거나 틀리면 기본값으로 계속 돈다.
+- **담당:** Codex (write) → Claude 빌드 · Ollama 실호출 · 로컬 파이프라인 실행 · 리뷰
+- **참조:** A§6-1 ~ §6-4(L1만) · §6-3-1 전체 · §7, `docs/DATABASE.md` §1 ~ §4 · §6, `docs/FLOW.md` §3-1 · §3-4 · §3-6, `AGENTS.md` §4.1(U-04 로그) · §5, D-03 · D-04 · D-06, U-03, `harness/data-raw/T-000_ollama_chat.txt`(실제 응답 예)
+- **수정 가능 파일:** `lotto-service-backend/src/main/java/com/lotto/common/`(`service` · `ai` · `config` · `properties` · `entity` · `repository`), `src/main/resources/`(`application.yml` · `messages.properties` · `prompts/strategy.txt` · `META-INF/jpa-named-queries.properties`), `src/test/`
+- **작업 범위:**
+  1. **판정 · 집계 (`GradeService` · `StatsService`):** `draw.graded_at IS NULL`인 회차마다 그 회차 대상 `pick`을 `GradeService.grade`로 판정 → `draw_pick_stats`를 (알고리즘 × 등수, 낙첨 0 포함, 일치 수 합계) 다시 쓰기 → 그 회차 `strategy`의 `score_*` 기록 → `graded_at`. 회차 하나 = 트랜잭션 하나. 과거 백필 회차(번호 없음)도 같은 흐름으로 `graded_at`만 찍힌다.
+  2. **보관 정리 (`StatsService.cleanup`):** DATABASE.md §3 조건 그대로 (AI 제외, 판정 끝난 것만, 일수는 설정 `lotto.retention.pick-days: 21`). 날짜는 주입된 `Clock` 기준.
+  3. **`OllamaClient` (common/ai):** WebClient. `GET {url}{health-path}`로 서버 · 모델 존재 확인 → `POST {url}{path}` (`stream:false` · `think` · `keep_alive` · `options.temperature` · `format` JSON 스키마, A§6-3-1 요청 예와 같은 모양). 연결 실패 · 타임아웃만 `retry.max-attempts` · `backoff`로 재시도, 4xx · JSON 오류는 재시도 안 함. 응답 DTO는 필요한 필드만(`message.content` · `done` · `total_duration` · `load_duration` · `eval_count`). 동시 1건(순서대로 호출, 별도 스레드 풀 없음).
+  4. **`StrategyService`:** 다음 회차(`DrawScheduleService`)에 `strategy`가 없으면 → 현재 규칙 시대 회차로 요약(자주 나온 번호 · 오래 안 나온 번호 상위 N, 회차 수) + **L1 요약**(최근 10회(설정) 내 전략 · 성적 · 같은 회차 RANDOM 평균 일치 수) → `prompts/strategy.txt` 템플릿 → Ollama → `message.content` JSON 파싱 · **범위 재검증**(cold · hot 0~1, window 5~50, reason ≤200자) → 저장. `lotto.ai.enabled=false` · 서버 없음 · 타임아웃 · 연결 실패 · 형식 오류면 기본값 `(0.5, 0.5, 10)`(설정) + `fallback=true` + `fallback_reason` + 기본 설명(`messages.properties`). 소요 시간 · 토큰 수 저장(ns → ms). `ai_status` 갱신 (성공 → 0, 실패 → +1 · `last_error`). Slack 알림은 T-007 (연속 실패 수만 남긴다). 그 다음 `PickEngine.weighted`로 AI 5세트 → `pick`(`WEIGHTED_AI`, `strategy_id`). 이미 있으면 다시 만들지 않는다. **Ollama 호출 중에는 트랜잭션을 열지 않는다.**
+  5. **배치 · 스케줄러:** `LottoBatchService`(이름 자유) = 수집(T-005 `CollectService`) → 판정 · 집계 → 게임마다 순서대로 전략 · AI 5세트. 매일 보관 정리. `@Scheduled(cron = "${...}", zone = "${...}")`, 스케줄러 전체는 `@ConditionalOnProperty(lotto.scheduler.enabled)` **기본 false**. 수동 실행은 관리자 API가 아니라 테스트 · 로컬에서 서비스 직접 호출로 충분 (새 API 만들지 않음).
+  6. **로그 (U-04):** `[GRADE]` · `[STATS]` · `[CLEANUP]`(회차 · 건수 · 소요), `[AI]`(health 결과 · 요청: 게임 · 대상 회차 · 모델 · 프롬프트 길이 / 응답: 소요 · 토큰 · 전략 값 · fallback 여부와 이유 / 재시도 횟수), `[SCHEDULER]`(시작 · 끝 · 전체 소요) — 여러 줄 블록. AI 원문은 `debug`로 앞부분만(길이 설정값).
+- **완료 조건:** `./gradlew build` 통과. 테스트: ① Ollama 5가지 — 정상 JSON / 범위 밖 값 / 깨진 JSON / 타임아웃 / 연결 거부 → 뒤 넷은 기본값 + `fallback=true` + 이유, 타임아웃 · 연결 거부는 재시도 횟수 확인, 범위 밖 · 깨진 JSON은 재시도 없음 (MockWebServer가 BOM에 없으므로 T-005처럼 JDK `HttpServer`) ② `@Tag("live")` 실호출 1개 (기본 빌드 제외) ③ Testcontainers: 회차 판정 → 집계 행(낙첨 0 포함, 합계 일치) → AI 성적 → 재실행해도 결과 같음, `Clock`을 22일 뒤로 → RANDOM · SEEDED 삭제 · WEIGHTED_AI 남음 · 판정 전 번호 남음 ④ 전략이 이미 있으면 Ollama를 다시 부르지 않음 ⑤ 스케줄러 기본 비활성(빈 없음).
+- **필수 테스트:** 샌드박스에서 Gradle이 안 되면 한 번만 시도하고 보고만. Claude가 `./gradlew build`, `./gradlew test -PincludeTags=live`(Tailscale), 로컬 DB로 배치 1회(`AI_ENABLED=true`) 실행 후 4게임 전략 · AI 5세트 저장을 확인한다.
+- **금지:** Slack · 채팅 · 나라별 controller(T-007), 새 관리자 API, 트랜잭션 안 외부 호출, 프롬프트 · 수치 하드코딩, Java 안 `@Query` 문자열, 커밋.
+- **보고:** M§7 형식.
+
+### T-006 결과 — DONE (2026-12-06)
+
+- Codex: 구현 · 테스트 작성 (샌드박스에서 Gradle 실행 불가 → PARTIAL 보고). Claude가 빌드 · live · 로컬 배치 실행.
+- **Claude 직접 수정 (리뷰 지적의 작은 수정):** ① `StatsService` — 번호 없는 회차(첫 실행 7,463회)마다 info 블록이 찍혀 로그가 넘침 → 해당 회차는 debug 한 줄, 전체는 `[GRADE] 판정 · 집계 완료` 요약 블록 ② `LottoBatchService` — 한 게임 전략 실패가 나머지 게임을 막지 않게 게임별 예외 격리 + `log.error`.
+- **발견:** `.env.local` `DB_URL`의 `serverTimezone=UTC`가 UTC 시각을 9시간 앞당김 (D-06 추가). URL에서 제거, README 예시 수정, 이번 배치가 쓴 행 +9시간 보정.
+
+## T-007 Slack 알림 · 채팅 · 공개 API · Swagger + NAME_SEEDED (U-05)
+
+- **작업 목표:** 방문자가 쓰는 공개 API(게임 목록 · 메인 표 · AI 성적 · 최신 번호 · 번호 생성 · AI 추천)와 채팅이 동작하고, 수집 · AI가 연속 실패하면 Slack으로 알림이 간다. 번호 생성에 `NAME_SEEDED`(U-05)를 더한다.
+- **담당:** Codex (write) → Claude 빌드 · bootRun 실호출 · 리뷰
+- **참조:** A§2 · §4-2 · §6-1 · §6-3-1(ai_status 알림) · §7 · §8-3 · §11-1 · §11-2, `docs/API_CONTRACT.md` 전체, `docs/FLOW.md` §3-2 · §3-3 · 채팅 · 알림 흐름, `docs/DATABASE.md` §5 · §6, `memory/USER_REQUIREMENTS.md` U-03 · U-04 · U-05, `AGENTS.md` §4 · §5
+- **수정 가능 파일:** `lotto-service-backend/build.gradle`(의존성 2개만: `spring-boot-starter-websocket`, `org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1`), `src/main/java/com/lotto/`(common · japan · usa 아래), `src/main/resources/`(`application*.yml` 중 커밋되는 것 · `messages.properties` · `META-INF/jpa-named-queries.properties`), `src/test/`. T-004 ~ T-006 파일은 아래 연결에 필요한 만큼만 고친다 (다시 설계하지 않음).
+- **작업 범위:**
+  1. **NAME_SEEDED (U-05):** `PickEngine.nameSeeded(game, drawDate, name, count)` — 정규화(앞뒤 공백 제거 → `Normalizer.Form.NFKC` → `toLowerCase(Locale.ROOT)`) 후 길이(코드 포인트) 1 ~ `lotto.pick.name-max-length: 20`, 밖이면 `IllegalArgumentException`. 시드 문자열 `game:drawDate:정규화한 이름:세트번호` → **기존 `seededRandom` · `uniformPick`을 그대로** 쓴다 (생일 방식과 공통 부분을 private 메서드 하나로 묶어 둘 다 호출. 복사 금지). 이름은 로그 · DB · 예외 메시지에 넣지 않는다.
+  2. **공개 API (API_CONTRACT §1):** `GET games` · `GET stats/draws`(limit 기본 10 · 최대 50, 설정값) · `GET stats/ai` · 나라별 `GET draws/latest` · `POST picks` · `GET recommendations`. 경로는 기존 `lotto.api.path.*`. 공통 로직은 `common/service`(예: 조회 · 번호 생성 서비스) 한 곳, 나라별 `japan/controller/JapanLottoController` · `usa/controller/UsaLottoController`는 얇게 (경로의 `{country}`가 컨트롤러 나라와 다르거나 게임의 country와 다르면 404). `picks`: `algorithm` `RANDOM` · `SEEDED` · `NAME_SEEDED`, `WEIGHTED_AI`·그 밖은 400, 방식별 필수 입력 검증, 만든 번호 `pick` 저장(입력값 저장 안 함), 대상 회차는 `DrawScheduleService`. `games.ready`: 그 게임에 `draw`가 있고 `collect_status.alert_state`가 `NONE`이면 true. 오류: 검증 400(`INVALID_REQUEST`), 없는 게임 · 추천 없음 404(`NOT_FOUND`) — `ErrorCode` · `GlobalExceptionHandler` 재사용. 시각 응답은 UTC `…Z`.
+  3. **관리자 상태 API 보강:** `GET admin/collect/status`에 API_CONTRACT의 `ai` 블록이 없으면 추가.
+  4. **채팅 (A§11-1, API_CONTRACT §3):** 일반 WebSocket `/ws/chat`(STOMP 없음, 경로 yml), 메모리 저장. 설정 `lotto.chat.*`: 메시지 간격 5s(IP당), 본문 200자, 닉네임 12자, 보관 12h, 기록 전송 최대 개수, 차단 시간, 링크 패턴, 금칙어 목록, 허용 Origin. 위반은 그 사람에게만 `ERROR`(코드 `RATE_LIMITED` · `TOO_LONG` · `BLOCKED_WORD` · `LINK_NOT_ALLOWED` · `BANNED` · `INVALID_MESSAGE`, 문구 `messages.properties`). 관리자 `DELETE admin/chat/messages/{id}`(204/404, `DELETED` 방송) · `POST admin/chat/bans`(204, IP 형식 검증). IP는 접속 원격 주소 (프록시 헤더는 신뢰하지 않음 — `shortcut:` 주석). IP는 다른 사용자에게 보내지 않고 로그엔 마스킹. 만료 정리는 접속 · 전송 때 하거나 단순 스케줄 (스케줄러 꺼져 있어도 동작해야 함).
+  5. **Slack (A§8-3 · §6-3-1):** `common/notify/SlackWebhookClient` — 참고 프로젝트 로직(아래)을 WebClient로: 웹훅 URL이 비면 보내지 않고 `[NOTIFY]` 건너뜀 로그, `https` + 호스트 `hooks.slack.com` · `hooks.slack-gov.com`(또는 테스트용 `http` localhost · 127.0.0.1)만, userInfo · fragment 있으면 거부, `{"text": …}` POST, 응답 2xx + 본문 `ok`면 성공. URL은 로그 · 예외 메시지에 넣지 않는다. 설정 `lotto.notify.slack.webhook-url: ${SLACK_WEBHOOK_URL:}`. **알림 규칙:** 수집 게임별 연속 실패 `lotto.notify.failure-threshold: 3` 도달 시 1회(`alert_state=FAILURE`), 지연(최근 예정 추첨 시각 + `lotto.notify.delay-grace` 지났는데 그 회차 없음) 1회(`DELAY`), 복구 시 1회 후 `NONE`. AI는 `ai_status` 연속 실패 3회(같은 설정) 시 1회(`alerted_at`), 성공 시 `alerted_at` NULL. 문구는 `messages.properties`(A§8-3 예 형식). **알림 실패는 수집 · 배치를 멈추지 않는다** (예외 잡고 `[NOTIFY]` 로그). 수집 충돌(덮어쓰기 거부)도 실패로 세어 같은 규칙. 지연 확인은 배치(`LottoBatchService`) 수집 직후.
+  6. **Swagger:** springdoc. 공개 · 관리자 API가 보이고 관리자 API에 `X-Admin-Token` 헤더 표시. `application-prod.yml`에서 `springdoc.api-docs.enabled: false` · `swagger-ui.enabled: false`. 관리자 토큰 필터가 Swagger 경로를 막지 않는지 확인.
+  7. **로그 (U-04):** `[NOTIFY]`(종류 · 게임 · 결과, URL 없음), 채팅은 연결 · 차단 · 삭제만 한 줄(본문 · 닉네임 · 이름 · 생일 없음, IP 마스킹).
+- **참고 코드 (읽기만):** `~/Documents/ChatGPT/깃-개인 프로젝트/technology-projects/spring-slack-notification-test/src/main/java/io/github/parkwoong/slack/SlackWebhookClient.java` · `SlackProperties.java` — 이 두 파일만. 그 프로젝트의 `.env*` · 설정 파일은 열지 않는다. Controller는 가져오지 않는다.
+- **완료 조건 · 필수 테스트:** `./gradlew build` 통과 (Claude가 실행). ① U-05: 같은 입력 → 같은 번호, `" 홍길동 "`=`"홍길동"`, `"ABC"`=`"abc"`=`"ＡＢＣ"`(전각), 회차가 다르면 다른 번호, 0자 · 공백만 · 21자 → API 400, 별도 풀 게임(Powerball) 정상 · 범위 안, 생일 방식 결과는 기존과 같음(회귀) ② 공개 API Testcontainers: games(ready) · stats/draws(판정된 회차만 · limit 상한) · stats/ai · latest · picks 3방식 저장 행(algorithm만, 이름 없음) · recommendations 200/404 · 잘못된 country 404 · `WEIGHTED_AI` 요청 400 ③ Slack: JDK `HttpServer`로 `ok` 성공 · 비-ok 실패 · 잘못된 URL 거부 · URL 비면 미전송, 연속 3회 → 1회만 · 복구 1회 · 알림 실패해도 수집 결과 정상, AI 3회 연속 실패 1회 ④ 채팅: 실제 WebSocket 클라이언트로 HISTORY · MESSAGE 방송 · 간격 위반 · 길이 · 링크 · 금칙어 · 차단 · 관리자 삭제 방송 ⑤ Swagger `/v3/api-docs` 200(관리자 토큰 없이), prod 프로필에선 비활성.
+- **금지:** 화면(T-008), 새 Flyway 마이그레이션(필요하면 "발견된 문제"에 보고), 하드코딩(경로 · 수치 · 정규식 · 금칙어 · 문구), Java 안 `@Query`, 이름 · 생일 · IP 원문 · 웹훅 URL 로깅, 커밋.
+- **보고:** M§7 형식.
+
+### T-007 결과 — DONE (2026-12-06)
+
+- Codex: 구현 · 테스트 작성 (샌드박스 Gradle 불가 → PARTIAL 보고). Claude가 의존성 받기 · 빌드 · bootRun 실호출.
+- **Claude 직접 수정 (리뷰 지적의 작은 수정):** ① `ChatHandler` — 기록이 12시간 동안 무제한으로 쌓임 → `history-limit`(100)개만 보관 ② 링크 정규식 — `좋아요.감사합니다`처럼 마침표 뒤 한글을 링크로 막음 → 최상위 도메인은 영문만 (테스트 추가) ③ API_CONTRACT 채팅 오류 코드를 구현과 맞춤 (`INVALID_NICKNAME` · `BANNED_WORD` → `INVALID_MESSAGE` · `BLOCKED_WORD`, 화면 구현 전이라 영향 없음).
+- 공개 경로는 계약 그대로, yml에서 나라 접두사(`/api/{country:japan}/{game}`) + 엔드포인트로 나눔.
+
+## T-008 프론트엔드 기능 위주 기본 화면 (+ U-05 방식 선택)
+
+- **작업 목표:** 방문자가 메인에서 게임별 최신 번호 · 회차별 등수 표를 보고, 게임 페이지에서 번호를 만들고(랜덤 · 내 생일 · 내 이름, 1~5세트) AI 추천 5세트와 이유를 보고, 번호를 복사해 구매처로 가고, 채팅할 수 있다. **디자인은 하지 않는다** (T-010, Claude). 기능 · 연동 · 문구만.
+- **담당:** Codex (write) → Claude 백엔드 + 프론트 실행 · Playwright · 리뷰
+- **선행 준비 (Claude 완료):** `create-next-app@16.5.0`(App Router · TS · Tailwind · `src/`) 골격, `npm install`, `@playwright/test` + chromium. **Next.js 16은 학습 데이터와 다를 수 있다 — `node_modules/next/dist/docs/`에서 쓰는 API를 먼저 확인한다** (`lotto-service-frontend/AGENTS.md`).
+- **참조:** A§2(확률 고지) · §8-2(출처 문구) · §9(구매하러 가기) · §11-1 · §11-3 1단계, `docs/API_CONTRACT.md` §0 · §1 · §3, `docs/FLOW.md` §3-2 · §3-3, U-05, `lotto-service-frontend/AGENTS.md`
+- **수정 가능 파일:** `lotto-service-frontend/` 아래 (`package.json`은 `scripts`만 — 새 의존성 금지, `node_modules` · `AGENTS.md` 제외)
+- **작업 범위:**
+  1. **연동 방식:** 서버 컴포넌트는 `BACKEND_URL`(서버 전용 env, 기본 `http://localhost:8080`)로 직접 조회. 브라우저 요청(번호 생성)은 `next.config.ts` rewrites로 `/api/:path*` → 백엔드 (CORS 없이). 채팅은 `NEXT_PUBLIC_CHAT_WS_URL`(기본 `ws://localhost:8080/ws/chat`)로 직접 WebSocket. API 타입은 API_CONTRACT 그대로 한 파일에.
+  2. **메인 `/`:** `GET /api/games` → 게임마다 이름 · 다음 추첨일 · 최신 당첨 번호(`draws/latest`, 일본은 회차 번호 표시) · 회차별 등수 표(`stats/draws`, 최근 10회: 날짜 · 회차 · 총 번호 수 · 1~5등 개수 · 6등 이하) · 게임 페이지 링크. `ready=false`면 "준비 중".
+  3. **게임 페이지 `/[country]/[game]`:** 규칙 요약(본번호 범위 · 개수, 추가 번호), 다음 추첨일.
+     - **번호 만들기 (U-05):** 방식 선택 **랜덤 / 내 생일 / 내 이름** → 선택에 따라 생일(`type="date"`, 미래 날짜 막기) 또는 이름 입력칸(최대 20자 표시) + **세트 수 드롭다운 1~5 (기본 1)** + 만들기 버튼. `POST picks`(`RANDOM` · `SEEDED` · `NAME_SEEDED`). 결과: 세트별 번호(별도 풀은 추가 번호 구분), 세트 복사 · 전체 복사 버튼. 400이면 백엔드 `message` 표시. 생일 · 이름은 저장하지 않는다 (localStorage · URL · 콘솔 로그 금지).
+     - **AI 추천:** `recommendations` → 5세트 + "AI 설명"(`reason`) + 모델 · 기본값 여부(`fallback=true`면 "기본 전략" 표시). 404면 "준비 중". 생성 버튼과 같은 페이지 (위치 변경 없음).
+     - **구매하러 가기:** 게임의 `buyLinks`, 새 탭 `rel="noopener noreferrer"`, 문구 "외부 사이트 · 거주자만 구매 가능 · 연령 제한".
+     - **고지 (모든 게임 화면):** "추첨은 무작위이며 어떤 방식도 당첨 확률을 바꾸지 않습니다." + 출처: 일본 "출처: 비공식 집계 사이트, 공식 결과는 みずほ銀行에서 확인", 미국 "출처: NY Open Data". 문구는 한 파일(`src/` 아래 messages 모듈)에 모은다.
+  4. **채팅 `/chat`** (메인 · 게임 페이지에서 링크): 닉네임(12자) · 메시지(200자) 입력, `HISTORY` · `MESSAGE` · `DELETED` 반영, `ERROR`는 `message` 표시, 끊기면 "연결 끊김" + 재연결 버튼. 닉네임은 이 탭에서만 유지(sessionStorage 허용).
+  5. **폰트:** `next/font/google` 제거하고 시스템 폰트 (빌드 때 외부 요청 없음).
+  6. **Playwright 스모크 1개** (`npm run test:e2e`, `playwright.config.ts`, 서버는 이미 떠 있다고 가정 · `baseURL` env): 메인에 4게임 표 → Powerball 페이지 → 내 이름 `"홍길동"` 2세트 생성 → 다시 `" 홍길동 "` 생성 시 같은 번호 → AI 설명 보임 → 고지 문구 보임.
+- **완료 조건:** `npm run lint` · `npx tsc --noEmit` · `npm run build` 통과 (샌드박스에서 가능하면 실행, 안 되면 보고). Claude가 백엔드(local) + `npm run dev`로 화면 확인 · Playwright 실행.
+- **금지:** 디자인 작업(색 · 레이아웃 꾸미기 · 아이콘 · 애니메이션 — 기본 HTML 구조와 최소 간격만), 새 npm 의존성, Ollama 직접 호출, 백엔드 수정, "확률 UP" 류 문구, 비밀값 `NEXT_PUBLIC_*`, 커밋.
+- **보고:** M§7 형식.
+
+### T-008 결과 — DONE (2026-12-06)
+
+- Codex: 화면 3개(`/` · `/[country]/[game]` · `/chat`) + 스모크, 샌드박스에서 lint · tsc · build 통과.
+- Claude: 골격 · 의존성 설치(샌드박스 네트워크 없음), 백엔드(local) + `next start`로 Playwright 1/1, 스크린샷으로 메인 4게임 표 · 이름 방식 3세트 · AI 추천 · 구매 링크 · 고지 · 채팅 연결 확인. 코드 수정 없음.
+- 남은 것: 기존 로컬 전략 3개의 AI 설명에 "확률을 높였습니다"가 남아 있음 (프롬프트 수정 전 생성, 다음 회차부터 새 프롬프트). 빌드 경고 "홈 폴더의 package-lock.json 무시"는 저장소 밖 파일이라 무해.
+
+## T-009 통합 검증 · README · FLOW 갱신 · Phase 1 보고
+
+- **작업 목표:** M§9 Definition of Done 전 항목을 실제로 실행해 확인하고, 문서를 실제 코드와 맞춘 뒤 `docs/PHASE1_REPORT.md`로 보고한다.
+- **분담:** Codex 샌드박스는 네트워크 · Docker가 없어 실행 검증을 못 하므로 **문서 갱신(정적 대조)은 Codex, 실행 검증 · 보고서는 Claude**. 서로 다른 파일만 수정한다.
+- **Codex (write):**
+  - **수정 가능 파일:** `docs/FLOW.md`, `README.md`(루트), `lotto-service-backend/README.md`
+  - `docs/FLOW.md`: 모든 다이어그램의 이름을 실제 구현과 맞춘다 — 클래스(`CollectService` · `ChaosWorldClient` · `NyOpenDataClient` · `StatsService` · `StrategyService` · `OllamaClient` · `LottoBatchService` · `LottoScheduler` · `PublicLottoService` · 나라별 컨트롤러 · `ChatHandler` · `CollectAlertService` · `SlackWebhookClient` 등, 코드에서 확인), 테이블 · 컬럼, API 경로 키(`lotto.api.path.*`) · 설정 키. 구현에 없는 단계는 지우거나 "Phase 2"로 표시, 구현에 있는데 빠진 흐름(배치 지연 확인 · 알림 전송 시점 · NAME_SEEDED)은 추가. Mermaid 문법 유지.
+  - 루트 `README.md`: 한국어 전체 실행 가이드 — 준비물(JDK 17 · Docker · Node · Tailscale), MySQL 컨테이너 실행, env 파일 표(키 목록만, 값 · 비밀값 금지), 백엔드 실행 · 테스트(`-PincludeTags=live` 포함), 프론트 실행 · 스모크, 스케줄러 · AI 켜는 env, 관리자 API 호출 예(토큰은 `.env.secret`에서 읽는다고만), Swagger 주소, `docs/FLOW.md` 링크. 기존 내용은 유지 · 보강.
+  - **금지:** 코드 수정, 비밀값 · 실제 토큰 · IP 외 개인 정보 기재, 커밋.
+- **Claude:** M§9 항목별 실제 실행 — 백엔드 build + live, 프론트 lint · tsc · build · e2e, 재수집 중복 0, Ollama 정상 · 연결 실패 실호출 각 1회, 하드코딩 grep, 실데이터 화면 → `docs/PHASE1_REPORT.md` + `harness` · `memory` 갱신 → 커밋.
+- **완료 조건:** M§9 각 항목이 DONE / PARTIAL / BLOCKED로 근거와 함께 보고서에 있다. 외부 요인(웹훅 없음 등)은 PARTIAL로 적는다.
+
+### T-009 결과 — DONE (2026-12-06)
+
+- Codex: `docs/FLOW.md` 10개 다이어그램을 실제 클래스 · 테이블 · 경로 키로 갱신, README 실행 가이드 보강. 설계와 구현 차이 3건 보고 → `docs/PHASE1_REPORT.md` §3.
+- Claude: M§9 14항목 실행 검증 → 13 DONE · 1 PARTIAL(Slack 실전송, 웹훅 없음). 보고서 `docs/PHASE1_REPORT.md`.
+
+## T-010 화면 디자인 — DONE (2026-12-06, Claude)
+
+- Hallmark 2.0 `redesign` full · app scope, 테마 Carnival(cold-snap) 배정 1/3, 글꼴은 시스템 한국어(외부 요청 없음). 시그니처: 번호 쪽지 칩. 기준 문서 `lotto-service-frontend/DESIGN.md`.
+- 유지: 링크 4/4 · 핸들러 11/11 · 접근성 레이블 · 테스트 hook. 바뀐 문구 없음 — 구매 고지(A§9)는 가운뎃점 문자열 대신 같은 세 문구의 목록으로 표시(Floor 10).
+- 검증: sloplint `--kept --scope app` before 2 FAIL · 2 REFLEX → 0 · 0, tsc · lint · build, Playwright 1/1, 1440 · 390 스크린샷 확인. sloplint 렌더 단계는 puppeteer-core가 없어 Playwright 스크린샷으로 대신, finish review(별도 검토)는 생략.

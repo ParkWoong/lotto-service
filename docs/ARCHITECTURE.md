@@ -12,7 +12,7 @@
 1. **AI는 전략과 설명만, 추첨은 코드.** AI 출력은 검증하고, 실패하면 기본값으로 대체한다. AI가 없어도 서비스는 돈다.
 2. **확률은 바뀌지 않는다.** 모든 화면에 고지한다. "당첨 확률 UP" 같은 문구는 쓰지 않는다. AI 성적도 랜덤과 나란히 정직하게 보여준다.
 3. **게임은 데이터로 정의한다.** 새 복권 = 규칙 설정 + 수집기 1개. 생성 · 판정 · 집계 엔진 코드는 건드리지 않는다.
-4. **개인정보는 저장하지 않는다.** 생일 같은 입력은 시드로만 쓰고 버린다.
+4. **개인정보는 저장하지 않는다.** 생일 · 이름 같은 입력은 시드로만 쓰고 버린다 (DB · 로그 모두).
 5. **공개 출처만, 정상 요청만.** 접근 제한을 우회하지 않는다. 막히면 그 게임은 "준비 중"으로 두고 Slack으로 알린다.
 6. **하드코딩 금지.** URL · 경로 · cron · 제한값 · 쿼리 · AI 프롬프트 · 메시지는 yml / properties / 리소스 파일에 둔다 (§12).
 
@@ -27,7 +27,7 @@
 | 일본 | ロト6 | 1~43 중 6 | 보너스 1 · 같은 풀 | 월 · 목 | 5 | ちゃおすワールド | 1 |
 | 일본 | ロト7 | 1~37 중 7 | 보너스 2 · 같은 풀 | 금 | 6 | ちゃおすワールド | 1 |
 | 미국 | Powerball | 1~69 중 5 | Powerball 1~26 · 별도 풀 | 월 · 수 · 토 | 9 | NY Open Data | 1 |
-| 미국 | Mega Millions | 1~70 중 5 | Mega Ball · 별도 풀 | 화 · 금 | 9 | NY Open Data | 1 |
+| 미국 | Mega Millions | 1~70 중 5 | Mega Ball 1~24 · 별도 풀 | 화 · 금 | 9 | NY Open Data | 1 |
 | 한국 | 로또 6/45 | 1~45 중 6 | 보너스 1 · 같은 풀 | 토 | 5 | 동행복권 JSON | 2 |
 | 호주 | Saturday Lotto | 1~45 중 6 | 보조 2 · 같은 풀 | 토 | 6 | Lotterywest | 2 |
 | 호주 | Oz Lotto | 1~47 중 7 | 보조 3 · 같은 풀 | 화 | 7 | Lotterywest | 2 |
@@ -36,7 +36,7 @@
 | 호주 | 평일 게임 (§14-1) | 1~45 중 6 | 보조 2 · 같은 풀 | 월 · 수 · 금 | 6 | 확인 필요 | 2 |
 
 - 1단계는 **일본(같은 풀)과 미국(별도 풀 · 날짜 기준 회차)**으로 두 가지 번호 구조를 모두 검증해요. 한국 · 호주는 같은 엔진에 수집기만 붙이는 2단계 작업입니다.
-- 범위는 **현재 규칙 기준**이에요. Mega Ball 범위는 2025년 규칙 변경 후 값을 구현 전에 다시 확인합니다.
+- 범위는 **현재 규칙 기준**이에요. Mega Ball 1~24(2025-04-08~)는 NY Open Data와 공식 페이지로 확인했어요 (T-002, `harness/data-raw/T-002_rules_check.md`).
 - Monday & Wednesday Lotto는 2024년 5월 이후 결과가 없어요 (Weekday Windfall로 바뀐 것으로 보임). 서호주(WA)에는 Millionaire Medley가 있어요.
 - Super66, Cash 3, Lotto Strike처럼 숫자 자리를 맞히는 게임은 형태가 달라서 제외합니다.
 
@@ -122,7 +122,7 @@ lotto:
           divisions: [[6,0],[5,1],[5,0],[4,0],[3,0]]
       buy-links: [...]
 ```
-- 등수표 `divisions`는 `[본번호 일치 수, 추가 번호 일치 수]`의 목록이고, 1등부터 순서대로예요.
+- 등수표 `divisions`는 `[본번호 일치 수(정확히), 추가 번호 일치 수(이상)]`의 목록이고, 1등부터 순서대로 처음 맞는 것이 등수예요. 과거 규칙 시대는 검증용 범위만 둡니다 (D-04). 전체 초안: `docs/API_CONTRACT.md` 부록 A.
 - **규칙 시대:** 판정은 그 회차 날짜의 규칙으로 하고, 통계와 AI는 **현재 규칙 시대의 회차만** 씁니다.
 
 ### 5-2. 회차 식별
@@ -135,8 +135,11 @@ lotto:
 | `draw` | game, draw_date, draw_no(선택), main, extra, source | 영구 |
 | `pick` | game, draw_date(대상), main, extra, algorithm, strategy_id, prize_rank, matched_main, matched_extra, created_at | **3주** (AI 추천은 영구, §6-4) |
 | `strategy` | game, draw_date, cold_w, hot_w, window, reason, model, fallback, score(사후) | 영구 |
-| `draw_pick_stats` | game, draw_date, algorithm, rank, count, total_picks | 영구 |
-| `collect_status` | game, consecutive_failures, last_success_at, last_error, alerted_at | 게임당 1행 |
+| `draw_pick_stats` | game, draw_date, algorithm, prize_rank, pick_count, matched_main_sum, matched_extra_sum (D-03) | 영구 |
+| `collect_status` | game, consecutive_failures, last_success_at, last_error, alert_state, alerted_at | 게임당 1행 |
+| `ai_status` | consecutive_failures, last_success_at, last_error, alerted_at | 1행 |
+
+상세: [`DATABASE.md`](DATABASE.md)
 
 ## 6. 번호 생성과 AI
 
@@ -144,9 +147,11 @@ lotto:
 | 알고리즘 | 입력 | 방식 | 같은 회차에 다시 요청하면 |
 |---|---|---|---|
 | `RANDOM` | 없음 | 보안 난수로 균등 추첨 | 매번 다름 |
-| `SEEDED` | 생일 (나중에 행운의 단어 등) | SHA-256(게임:추첨일:입력:세트번호)을 시드로 추첨 | 항상 같음 |
+| `SEEDED` | 생일 | SHA-256(게임:추첨일:생일:세트번호)을 시드로 추첨 | 항상 같음 |
+| `NAME_SEEDED` | 이름 (U-05) | SHA-256(게임:추첨일:정규화한 이름:세트번호)을 시드로 추첨. 정규화 = 앞뒤 공백 제거 → NFKC → 소문자, 정규화 후 1~20자(yml) | 항상 같음 |
 | `WEIGHTED_AI` | AI 전략 | 번호별 가중치로 비복원 추첨 | 배치에서 회차당 5세트 고정 |
 
+- `SEEDED` · `NAME_SEEDED`는 같은 시드 → 추첨 코드(`PickEngine.seededRandom`)를 쓰고 입력만 다르다.
 - 별도 풀 게임은 본번호와 추가 번호를 각자의 범위에서 따로 뽑습니다.
 - **개수 선택:** 화면의 **드롭다운 1~5** (기본 1) → API `count`(1~5, 범위 밖이면 400). AI 추천은 항상 5세트.
 
@@ -336,6 +341,8 @@ sequenceDiagram
 ### 8-2. 일본 출처 상세 (ちゃおすワールド)
 みずほ銀行은 CSV와 HTML 모두 프로그램 요청에 403을 줘서(우회하지 않음), 개인 사이트를 씁니다. 사용자 결정으로 진행 (2026-12-06).
 
+- **기본 주소 (yml `lotto.collector.japan.base-url`):** `https://www.ne.jp/asahi/chaosworld/loto6/` — 아래 파일 이름을 이 뒤에 붙인다 (예: `…/loto6/data7_basic.js`). ロト7 파일도 같은 `loto6/` 경로에 있다. 2026-12-06 네 파일 모두 HTTP 200 확인.
+
 | 게임 | 번호 파일 | 날짜 · 당첨금 파일 | 확인 결과 |
 |---|---|---|---|
 | ロト6 | `data_basic.js` | `data_prize.js` | 1~2160회, 빠짐 없음 |
@@ -391,7 +398,7 @@ sequenceDiagram
 | GET | `/api/stats/draws?game=&limit=` | 회차별 등수 개수 (메인 표) |
 | GET | `/api/stats/ai?game=` | AI vs 랜덤 누적 성적 |
 | GET | `/api/{country}/{game}/draws/latest` | 최신 당첨 번호 |
-| POST | `/api/{country}/{game}/picks` | `{algorithm, count(1~5), birthday?}` → 번호 세트 목록 |
+| POST | `/api/{country}/{game}/picks` | `{algorithm, count(1~5), birthday?, name?}` → 번호 세트 목록 |
 | GET | `/api/{country}/{game}/recommendations` | 다음 회차 AI 5세트 + 전략 이유 |
 | POST | `/api/admin/collect` · `/api/admin/draws` | 수집 즉시 실행 · 직접 입력 |
 | GET | `/api/admin/collect/status` | 게임별 수집 상태 |
@@ -399,7 +406,7 @@ sequenceDiagram
 
 ### 11-3. 화면 (Next.js)
 - **디자인은 Claude 담당**, 기능 · 연동은 Codex. 디자인 기준은 `lotto-service-frontend/DESIGN.md`. 도구: Hallmark · unslop (**설치됨**), 21st.dev Magic MCP · Astryx (미설치, Astryx는 StyleX 기반이라 Tailwind와 택일).
-- **1단계 (간단한 사이트):** 한국어. 메인(게임별 최신 번호 + 회차별 등수 표), 게임 페이지(번호 만들기 + 1~5 드롭다운, AI 추천 + 이유, 번호 복사 · 구매하러 가기), 채팅.
+- **1단계 (간단한 사이트):** 한국어. 메인(게임별 최신 번호 + 회차별 등수 표), 게임 페이지(번호 만들기: 방식 선택 랜덤 · 내 생일 · 내 이름 + 입력칸 + 1~5 드롭다운, AI 추천 + 이유, 번호 복사 · 구매하러 가기), 채팅.
 - **2단계:** 다국어(ja · ko · en, URL로 구분), SEO(메타 태그 · sitemap · 회차별 페이지), 광고, AI 성적 페이지.
 
 ## 12. 설정 · 코드 규칙 (요약, 상세는 AGENTS.md)
@@ -408,6 +415,7 @@ sequenceDiagram
 - **API 경로:** `@GetMapping("${lotto.api.path.xxx}")` 처럼 yml에서 읽는다.
 - **쿼리:** 파생 메서드(`findBy…`) 우선. 직접 쓰는 JPQL은 `META-INF/jpa-named-queries.properties`에 둔다. Java 코드 안 `@Query` 문자열 금지.
 - **문구:** 오류 메시지는 `messages.properties`, AI 프롬프트는 `resources/prompts/`.
+- **로그 (U-04):** 수집 · 저장 · 판정 · AI 호출 · 알림은 SLF4J 여러 줄 블록으로 남긴다. 형식은 `AGENTS.md` §4.1.
 - **스키마:** Flyway `V{n}__{설명}.sql`, `ddl-auto: validate`.
 - **스타일:** retro-japan `AGENTS.md` §4와 같은 규칙 (Lombok `@Getter`/`@Builder`/`@RequiredArgsConstructor`/`@Slf4j`, `final` 지역 변수, `@ControllerAdvice` + `ErrorResponse`, `@Data` 금지 등).
 
@@ -426,9 +434,8 @@ sequenceDiagram
 
 ## 14. 결정이 필요한 것
 1. **호주 평일 게임:** Weekday Windfall(전국)과 Millionaire Medley(WA) 중 무엇을 넣을지 (2단계 전까지)
-2. **1~2등 당첨 번호 보존 예외:** 3주가 지나도 남길지. 안 남기면 "실제로 당첨된 번호"는 3주 뒤 볼 수 없음
 
-해결됨: AI 추천 영구 보존 (§6-4 학습에 필요) · 일본 출처 ちゃおすワールド (사용자 결정) · 호주는 최근 10회부터 쌓기.
+해결됨: 1~2등 당첨 번호도 3주 뒤 정리, 회차별 등수 개수만 영구 (U-03) · AI 추천 영구 보존 (§6-4 학습에 필요) · 일본 출처 ちゃおすワールド (사용자 결정) · 호주는 최근 10회부터 쌓기.
 
 ## 15. 단계
 
@@ -448,3 +455,9 @@ sequenceDiagram
 | 2026-12-06 | – | §6-3-1 · §6-4-1 · §13 | Ollama 서버를 사용자 미니 PC(N100, Tailscale)로 확정하고 실측 반영. L3 학습은 무료 클라우드 GPU(Kaggle/Colab)에서 하고 미니 PC는 실행만 |
 | 2026-12-06 | – | §6-3-2 · §6-4-1 · §15 | 4B vs 9B 비교를 Phase 2에 추가. L3를 Kaggle CLI로 자동화(미니 PC 스크립트), 사람은 승격 승인만. `docs/FLOW.md`(전체 흐름 다이어그램) 작성을 T-002에 추가 |
 | 2026-12-06 | U-01 | §12 | 설정 · env 파일을 local · dev · prod 프로필 이름으로 나누고, 비밀값은 `.env.secret`으로 분리. local · secret만 Git 제외 |
+| 2026-12-06 | U-03 | §14 | 1~2등 당첨 번호 보존 예외 없음. 회차별 1~5등 개수(`draw_pick_stats`)만 영구 |
+| 2026-12-06 | D-03 · D-04 · D-05 | §3 · §5-1 · §5-3 | Mega Ball 1~24 확인, 등수표 의미 확정 · 과거 시대는 범위만, `draw_pick_stats`에 일치 수 합계, `ai_status` 테이블 추가 (T-002) |
+| 2026-12-06 | U-04 | §12 | 수집 · 저장 · AI 호출 과정을 SLF4J 여러 줄 블록으로 로깅 (`AGENTS.md` §4.1) |
+| 2026-12-06 | D-06 | §5-3 | JDBC URL에 `serverTimezone` 쓰지 않음 (UTC 시각 9시간 밀림, T-006에서 발견) |
+| 2026-12-06 | U-05 | §2 · §6-1 · §11-3 | 번호 생성 `NAME_SEEDED`(내 이름 + 추첨일) 추가, 이름은 저장 · 로깅 안 함 |
+| 2026-12-06 | – | §8-2 | ちゃおすワールド 기본 주소 `https://www.ne.jp/asahi/chaosworld/loto6/` 추가 (yml `lotto.collector.japan.base-url`, 사용자 제공) |

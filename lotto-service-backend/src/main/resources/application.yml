@@ -1,0 +1,191 @@
+spring:
+  application:
+    name: lotto-service-backend
+  main:
+    web-application-type: servlet
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  messages:
+    fallback-to-system-locale: false
+
+server:
+  forward-headers-strategy: none
+
+logging:
+  level:
+    # WebClient 전송 로그에는 웹훅 URL의 비밀 경로가 들어갈 수 있다.
+    org.springframework.web.reactive.function.client.ExchangeFunctions: 'OFF'
+    org.springframework.web.HttpLogging: 'OFF'
+    reactor.netty.http.client: 'INFO'
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+lotto:
+  pick:
+    max-count: 5
+    name-max-length: 20
+  retention:
+    pick-days: 21
+  scheduler:
+    enabled: ${SCHEDULER_ENABLED:false}
+    zone: ${SCHEDULER_ZONE:Asia/Seoul}
+    batch-cron: "${SCHEDULER_BATCH_CRON:0 0 21 * * *}"
+    cleanup-cron: "${SCHEDULER_CLEANUP_CRON:0 0 4 * * *}"
+  games:
+    loto6:
+      country: japan
+      name: ロト6
+      timezone: Asia/Tokyo
+      draw-days: [MONDAY, THURSDAY]
+      draw-time: "18:45"
+      rules:
+        - valid-from: 2000-10-05
+          main:  { min: 1, max: 43, count: 6 }
+          extra: { min: 1, max: 43, count: 1, pool: SAME }
+          divisions: [[6,0],[5,1],[5,0],[4,0],[3,0]]
+      buy-links:
+        - { label: 宝くじ公式サイト, url: "https://www.takarakuji-official.jp/brand/loto/loto6/" }
+    loto7:
+      country: japan
+      name: ロト7
+      timezone: Asia/Tokyo
+      draw-days: [FRIDAY]
+      draw-time: "18:45"
+      rules:
+        - valid-from: 2013-04-05
+          main:  { min: 1, max: 37, count: 7 }
+          extra: { min: 1, max: 37, count: 2, pool: SAME }
+          divisions: [[7,0],[6,1],[6,0],[5,0],[4,0],[3,1]]
+      buy-links:
+        - { label: 宝くじ公式サイト, url: "https://www.takarakuji-official.jp/brand/loto/loto7/" }
+    powerball:
+      country: usa
+      name: Powerball
+      timezone: America/New_York
+      draw-days: [MONDAY, WEDNESDAY, SATURDAY]
+      draw-time: "22:59"            # Q-05: 공식 원문 미확인
+      rules:
+        - valid-from: 2010-01-01    # 데이터 첫 회차 2010-02-03
+          main:  { min: 1, max: 59, count: 5 }
+          extra: { min: 1, max: 39, count: 1, pool: SEPARATE }
+        - valid-from: 2012-01-15
+          main:  { min: 1, max: 59, count: 5 }
+          extra: { min: 1, max: 35, count: 1, pool: SEPARATE }
+        - valid-from: 2015-10-07
+          main:  { min: 1, max: 69, count: 5 }
+          extra: { min: 1, max: 26, count: 1, pool: SEPARATE }
+          divisions: [[5,1],[5,0],[4,1],[4,0],[3,1],[3,0],[2,1],[1,1],[0,1]]   # Q-05: 공식 원문 미확인
+      buy-links:
+        - { label: Powerball 공식 사이트, url: "https://www.powerball.com/" }
+    megamillions:
+      country: usa
+      name: Mega Millions
+      timezone: America/New_York
+      draw-days: [TUESDAY, FRIDAY]
+      draw-time: "23:00"            # 공식: "Next Drawing @ 11 p.m. ET"
+      rules:
+        - valid-from: 2002-05-15
+          main:  { min: 1, max: 52, count: 5 }
+          extra: { min: 1, max: 52, count: 1, pool: SEPARATE }
+        - valid-from: 2005-06-22
+          main:  { min: 1, max: 56, count: 5 }
+          extra: { min: 1, max: 46, count: 1, pool: SEPARATE }
+        - valid-from: 2013-10-22
+          main:  { min: 1, max: 75, count: 5 }
+          extra: { min: 1, max: 15, count: 1, pool: SEPARATE }
+        - valid-from: 2017-10-31
+          main:  { min: 1, max: 70, count: 5 }
+          extra: { min: 1, max: 25, count: 1, pool: SEPARATE }
+        - valid-from: 2025-04-08
+          main:  { min: 1, max: 70, count: 5 }
+          extra: { min: 1, max: 24, count: 1, pool: SEPARATE }
+          divisions: [[5,1],[5,0],[4,1],[4,0],[3,1],[3,0],[2,1],[1,1],[0,1]]
+      buy-links:
+        - { label: Mega Millions 공식 사이트, url: "https://www.megamillions.com/" }
+  ai:
+    enabled: ${AI_ENABLED:false}
+    url: ${OLLAMA_URL:http://localhost:11434}
+    model: ${OLLAMA_MODEL:qwen3.5:4b}
+    path: /api/chat
+    health-path: /api/tags
+    temperature: 0.2
+    think: false
+    connect-timeout: 5s
+    read-timeout: 180s
+    keep-alive: 30m
+    concurrency: 1
+    retry: { max-attempts: 2, backoff: 30s }
+    prompt: classpath:prompts/strategy.txt
+    summary-top-numbers: 5
+    feedback-draws: 10
+    debug-response-chars: 300
+    bounds: { min-weight: 0, max-weight: 1, min-window: 5, max-window: 50, max-reason-chars: 200 }
+    defaults: { cold-weight: 0.5, hot-weight: 0.5, recent-window: 10, model: fallback }
+  collector:
+    timeout: 15s
+    max-response-size: 8MB
+    japan:
+      base-url: https://www.ne.jp/asahi/chaosworld/loto6/
+      file-path: "{file}"
+      encoding: Shift_JIS
+      minimum-request-interval: 20h   # 하루 1회 (A§8-2). 매일 같은 시각 실행이 조금 일러도 건너뛰지 않게 24h보다 짧게
+      games:
+        loto6: { numbers-file: data_basic.js, dates-file: data_prize.js, prize-columns: 5 }
+        loto7: { numbers-file: data7_basic.js, dates-file: data7_prize.js, prize-columns: 6 }
+    usa:
+      base-url: https://data.ny.gov/resource/
+      dataset-path: "{dataset}.json"
+      limit-parameter: "$limit"
+      order-parameter: "$order"
+      offset-parameter: "$offset"
+      order: draw_date
+      page-size: 50000
+      games:
+        powerball: { dataset-id: d6yy-54nr, extra-number: LAST_IN_WINNING_NUMBERS }
+        megamillions: { dataset-id: 5xaw-6ayf, extra-number: MEGA_BALL }
+  notify:
+    failure-threshold: 3
+    delay-grace: 2h
+    slack:
+      webhook-url: ${SLACK_WEBHOOK_URL:}
+      timeout: 5s
+  chat:
+    path: /ws/chat
+    message-interval: 5s
+    max-message-length: 200
+    max-nickname-length: 12
+    retention: 12h
+    history-limit: 100
+    ban-duration: 24h
+    link-pattern: '(?iu)(?:[a-z][a-z0-9+.-]*://|www\.|\b[\p{L}\p{N}][\p{L}\p{N}-]*(?:\.[\p{L}\p{N}][\p{L}\p{N}-]*)*\.[a-z]{2,}\b)'
+    blocked-words: [시발, 씨발, 병신]
+    allowed-origins: '${CHAT_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}'
+  api:
+    admin-token-header: X-Admin-Token
+    admin-token: ${ADMIN_TOKEN:}
+    draw-stats-default-limit: 10
+    draw-stats-max-limit: 50
+    admin-path-pattern: /api/admin/*
+    path:
+      games: /api/games
+      draw-stats: /api/stats/draws
+      ai-stats: /api/stats/ai
+      japan: '/api/{country:japan}/{game}'
+      usa: '/api/{country:usa}/{game}'
+      latest-draw: /draws/latest
+      picks: /picks
+      recommendations: /recommendations
+      admin-chat-message: '/api/admin/chat/messages/{id}'
+      admin-chat-bans: /api/admin/chat/bans
+      admin-collect: /api/admin/collect
+      admin-draws: /api/admin/draws
+      admin-collect-status: /api/admin/collect/status
