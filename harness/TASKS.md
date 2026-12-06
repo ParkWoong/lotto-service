@@ -11,7 +11,7 @@
 | T-003 | 백엔드 골격 (STEP 3) | Codex (+ Claude 검증 · 리뷰 수정) | DONE | T-002 |
 | T-004 | 공통 엔진: 생성 · 판정 · 대상 회차 (STEP 4) | Codex (+ Claude 검증) | DONE | T-003 |
 | T-005 | 수집: 일본 · 미국 + 백필 + 관리자 API + 수집 · 저장 로그(U-04) (STEP 5) | Codex (+ Claude 검증 · 수정) | DONE | T-004 |
-| T-006 | 집계 · 보관 · AI 전략 · L1 · 스케줄러 + 판정 · AI 호출 로그(U-04) (STEP 6) | Codex | TODO | T-005 |
+| T-006 | 집계 · 보관 · AI 전략 · L1 · 스케줄러 + 판정 · AI 호출 로그(U-04) (STEP 6) | Codex | IN_PROGRESS | T-005 |
 | T-007 | Slack 알림 · 채팅 · 나라별 API · Swagger (STEP 7) | Codex | TODO | T-006 |
 | T-008 | 프론트엔드 기능 위주 기본 화면 (STEP 8) | Codex | TODO | T-007 |
 | T-009 | 통합 검증 · README · FLOW 갱신 · Phase 1 보고 (STEP 9) | Codex 검증 · Claude 보고 | TODO | 전체 |
@@ -104,3 +104,21 @@
 - **결과:** DONE. Codex 보고 PARTIAL(샌드박스 Gradle 차단). Claude 실행: `./gradlew build` 48/48. **실제 수집**(로컬 `lotto-mysql`, `POST /api/admin/collect`): ロト6 2,160회(~2026-12-03) · ロト7 706회(~2026-12-04) · Mega Millions 2,563회(~2026-12-04) · Powerball 2,034회(~2026-12-05). 2차 실행 → 4게임 `NO_NEW`, 행 수 그대로, 날짜 중복 0. 단 일본 2차는 요청 간격으로 원본을 다시 받지 않음 → 일본 재수집 중복 방지는 통합 테스트로 확인. 토큰 없이 401.
 - **Claude 직접 수정:** ① 일본 요청 간격 `24h` → `20h` (매일 같은 시각 실행이 몇 ms 일러도 건너뛰는 버그) ② `ChaosWorldClient`의 메모리 간격 검사 삭제 (DB 기준 검사와 중복, 재시작 시 사라짐) ③ 간격으로 건너뛸 때 로그 추가 ④ Jackson 3 deprecated `isTextual` · `asText` → `isString` · `stringValue` ⑤ **시각 9시간 밀림 버그**: `hibernate.jdbc.time_zone: UTC`가 이미 UTC인 `LocalDateTime`을 한 번 더 변환 → 설정 삭제 + 회귀 테스트 추가(수정 전 실패 확인) + 로컬 DB 값 보정 (D-06).
 - **Codex 결정 (승인):** MockWebServer가 Boot 4.2.0 BOM에 없어 JDK `HttpServer`로 정상 · 403 · 타임아웃 테스트. IllegalArgumentException은 전역 400.
+
+## T-006 판정 · 집계 · 보관 · AI 전략 · L1 · 스케줄러
+
+- **작업 목표:** 새 회차가 들어오면 판정 → 집계 → AI 성적 기록 → 다음 회차 AI 전략(Ollama) → AI 5세트 저장까지 자동으로 돌고, 21일 지난 번호를 정리한다. Ollama가 없거나 틀리면 기본값으로 계속 돈다.
+- **담당:** Codex (write) → Claude 빌드 · Ollama 실호출 · 로컬 파이프라인 실행 · 리뷰
+- **참조:** A§6-1 ~ §6-4(L1만) · §6-3-1 전체 · §7, `docs/DATABASE.md` §1 ~ §4 · §6, `docs/FLOW.md` §3-1 · §3-4 · §3-6, `AGENTS.md` §4.1(U-04 로그) · §5, D-03 · D-04 · D-06, U-03, `harness/data-raw/T-000_ollama_chat.txt`(실제 응답 예)
+- **수정 가능 파일:** `lotto-service-backend/src/main/java/com/lotto/common/`(`service` · `ai` · `config` · `properties` · `entity` · `repository`), `src/main/resources/`(`application.yml` · `messages.properties` · `prompts/strategy.txt` · `META-INF/jpa-named-queries.properties`), `src/test/`
+- **작업 범위:**
+  1. **판정 · 집계 (`GradeService` · `StatsService`):** `draw.graded_at IS NULL`인 회차마다 그 회차 대상 `pick`을 `GradeService.grade`로 판정 → `draw_pick_stats`를 (알고리즘 × 등수, 낙첨 0 포함, 일치 수 합계) 다시 쓰기 → 그 회차 `strategy`의 `score_*` 기록 → `graded_at`. 회차 하나 = 트랜잭션 하나. 과거 백필 회차(번호 없음)도 같은 흐름으로 `graded_at`만 찍힌다.
+  2. **보관 정리 (`StatsService.cleanup`):** DATABASE.md §3 조건 그대로 (AI 제외, 판정 끝난 것만, 일수는 설정 `lotto.retention.pick-days: 21`). 날짜는 주입된 `Clock` 기준.
+  3. **`OllamaClient` (common/ai):** WebClient. `GET {url}{health-path}`로 서버 · 모델 존재 확인 → `POST {url}{path}` (`stream:false` · `think` · `keep_alive` · `options.temperature` · `format` JSON 스키마, A§6-3-1 요청 예와 같은 모양). 연결 실패 · 타임아웃만 `retry.max-attempts` · `backoff`로 재시도, 4xx · JSON 오류는 재시도 안 함. 응답 DTO는 필요한 필드만(`message.content` · `done` · `total_duration` · `load_duration` · `eval_count`). 동시 1건(순서대로 호출, 별도 스레드 풀 없음).
+  4. **`StrategyService`:** 다음 회차(`DrawScheduleService`)에 `strategy`가 없으면 → 현재 규칙 시대 회차로 요약(자주 나온 번호 · 오래 안 나온 번호 상위 N, 회차 수) + **L1 요약**(최근 10회(설정) 내 전략 · 성적 · 같은 회차 RANDOM 평균 일치 수) → `prompts/strategy.txt` 템플릿 → Ollama → `message.content` JSON 파싱 · **범위 재검증**(cold · hot 0~1, window 5~50, reason ≤200자) → 저장. `lotto.ai.enabled=false` · 서버 없음 · 타임아웃 · 연결 실패 · 형식 오류면 기본값 `(0.5, 0.5, 10)`(설정) + `fallback=true` + `fallback_reason` + 기본 설명(`messages.properties`). 소요 시간 · 토큰 수 저장(ns → ms). `ai_status` 갱신 (성공 → 0, 실패 → +1 · `last_error`). Slack 알림은 T-007 (연속 실패 수만 남긴다). 그 다음 `PickEngine.weighted`로 AI 5세트 → `pick`(`WEIGHTED_AI`, `strategy_id`). 이미 있으면 다시 만들지 않는다. **Ollama 호출 중에는 트랜잭션을 열지 않는다.**
+  5. **배치 · 스케줄러:** `LottoBatchService`(이름 자유) = 수집(T-005 `CollectService`) → 판정 · 집계 → 게임마다 순서대로 전략 · AI 5세트. 매일 보관 정리. `@Scheduled(cron = "${...}", zone = "${...}")`, 스케줄러 전체는 `@ConditionalOnProperty(lotto.scheduler.enabled)` **기본 false**. 수동 실행은 관리자 API가 아니라 테스트 · 로컬에서 서비스 직접 호출로 충분 (새 API 만들지 않음).
+  6. **로그 (U-04):** `[GRADE]` · `[STATS]` · `[CLEANUP]`(회차 · 건수 · 소요), `[AI]`(health 결과 · 요청: 게임 · 대상 회차 · 모델 · 프롬프트 길이 / 응답: 소요 · 토큰 · 전략 값 · fallback 여부와 이유 / 재시도 횟수), `[SCHEDULER]`(시작 · 끝 · 전체 소요) — 여러 줄 블록. AI 원문은 `debug`로 앞부분만(길이 설정값).
+- **완료 조건:** `./gradlew build` 통과. 테스트: ① Ollama 5가지 — 정상 JSON / 범위 밖 값 / 깨진 JSON / 타임아웃 / 연결 거부 → 뒤 넷은 기본값 + `fallback=true` + 이유, 타임아웃 · 연결 거부는 재시도 횟수 확인, 범위 밖 · 깨진 JSON은 재시도 없음 (MockWebServer가 BOM에 없으므로 T-005처럼 JDK `HttpServer`) ② `@Tag("live")` 실호출 1개 (기본 빌드 제외) ③ Testcontainers: 회차 판정 → 집계 행(낙첨 0 포함, 합계 일치) → AI 성적 → 재실행해도 결과 같음, `Clock`을 22일 뒤로 → RANDOM · SEEDED 삭제 · WEIGHTED_AI 남음 · 판정 전 번호 남음 ④ 전략이 이미 있으면 Ollama를 다시 부르지 않음 ⑤ 스케줄러 기본 비활성(빈 없음).
+- **필수 테스트:** 샌드박스에서 Gradle이 안 되면 한 번만 시도하고 보고만. Claude가 `./gradlew build`, `./gradlew test -PincludeTags=live`(Tailscale), 로컬 DB로 배치 1회(`AI_ENABLED=true`) 실행 후 4게임 전략 · AI 5세트 저장을 확인한다.
+- **금지:** Slack · 채팅 · 나라별 controller(T-007), 새 관리자 API, 트랜잭션 안 외부 호출, 프롬프트 · 수치 하드코딩, Java 안 `@Query` 문자열, 커밋.
+- **보고:** M§7 형식.
