@@ -18,7 +18,7 @@
 | 로컬 배치 1회 (수집 → 판정 → 전략 · AI 5세트) | T-006 | live | `bootRun`(local, `SCHEDULER_ENABLED=true` · 매분 cron · `AI_ENABLED=true`) | 성공. 4게임 fallback 0, 전략 4 · AI 번호 20, 미판정 0, 2차 실행 Ollama 호출 0 · 시각 UTC 정상 | 2026-12-06 |
 | NAME_SEEDED 정규화 · 결정성 · 400 / 공개 API / Slack 규칙 / 채팅 WebSocket / Swagger · prod 꺼짐 | T-007 | unit/mock/e2e | `./gradlew build` | 성공. 70/70 | 2026-12-06 |
 | 공개 API · 채팅 실호출 | T-007 | live | `bootRun`(local) + curl · Node WebSocket | 성공. 3방식 생성 · 400/404 · 방송 · 간격 제한 · Origin 거부, 로그에 개인정보 0건 | 2026-12-06 |
-| Slack 실제 채널 전송 | T-007 | live | – | 미실행 (`SLACK_WEBHOOK_URL` 비어 있음) | – |
+| Slack 실제 채널 전송 | T-009 | live | 웹훅 직접 POST + 배치(`OLLAMA_URL` 연결 불가)로 AI 연속 실패 알림 | 성공. 직접 `ok`, 앱 `[NOTIFY] result: SENT`, 로그에 URL 0건 | 2026-12-06 |
 | 프론트 lint · 타입 · 빌드 | T-008 | 정적 | `npm run lint` · `npx tsc --noEmit` · `npm run build` | 성공 (Codex 샌드박스 + Claude 빌드) | 2026-12-06 |
 | 화면 스모크 (메인 표 · 이름 방식 결정성 · AI 설명 · 고지) | T-008 | e2e | 백엔드 bootRun(local) + `npm run start` + `npm run test:e2e` | 성공. 1/1 | 2026-12-06 |
 | AI 설명 확률 표현 금지 | T-008 | live | 로컬 배치로 ロト6 전략 재생성 | 성공. fallback 0, 확률 표현 없음 | 2026-12-06 |

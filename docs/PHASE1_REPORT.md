@@ -14,14 +14,14 @@
 | 6 | 1~5세트(RANDOM · SEEDED, + NAME_SEEDED U-05) · AI 5세트 · 같은 풀 / 별도 풀 | DONE | 단위 · 통합 테스트, 실호출(공백 · 전각 · 대소문자 동일, 400 사례), 4게임 AI 5세트씩 20개 |
 | 7 | 판정 → 집계 → 21일 보관 정리 | DONE | Testcontainers에서 `Clock` 22일 뒤: RANDOM · SEEDED 삭제, WEIGHTED_AI · 판정 전 번호 유지, 집계 행 유지 |
 | 8 | Ollama 있으면 실제 전략, 없거나 틀리면 기본값 | DONE | 실호출 4게임 fallback 0 / 연결 불가 주소로 3게임 `fallback=CONNECTION` · 연속 실패 3 · 알림 1회 → 복구 시 0. 범위 밖 · 깨진 JSON · 타임아웃은 가짜 서버 테스트 |
-| 9 | 수집 실패 3회 · 지연 · 복구 Slack 알림 | **PARTIAL** | 가짜 서버(JDK HttpServer) 테스트 통과. **실제 웹훅 전송은 미실행** — `SLACK_WEBHOOK_URL` 비어 있음 (실행 로그 `result: SKIPPED`) |
+| 9 | 수집 실패 3회 · 지연 · 복구 Slack 알림 | DONE | 가짜 서버(JDK HttpServer) 테스트 통과 + **실제 웹훅 전송** (사용자 웹훅 등록 후, 앱 배치에서 AI 연속 3회 실패 알림 `result: SENT`, 로그에 URL 0건) |
 | 10 | 채팅 제한 테스트 | DONE | 실제 WebSocket 테스트: 간격 · 길이 · 링크 · 금칙어 · 차단 · 관리자 삭제 방송, 12시간 만료 · Origin 거부 |
 | 11 | 하드코딩 없음 (grep) | DONE | Java 안 URL · 매핑 경로 · cron · SQL 문자열 0건 (`@Query(name=…)`은 named query 참조만), 프론트 0건 |
 | 12 | 한국어 사이트에서 실데이터로 메인 표 · 생성 · AI 추천 · 구매 · 채팅 | DONE | 로컬 DB + `next start`에서 화면 확인 · 스모크. 디자인은 T-010 |
 | 13 | README 실행 방법 · FLOW가 코드와 일치 | DONE | README 전체 실행 가이드, `docs/FLOW.md` 10개 다이어그램 실제 이름으로 갱신 · mermaid-cli 통과 |
 | 14 | Task마다 커밋 · Memory 최신 | DONE | `dev`에 Task별 커밋 (아래 §4), `memory/CONTEXT.md` · `SESSION_LOG.md` 갱신 |
 
-**결론:** 14개 중 13개 DONE, 1개 PARTIAL(Slack 실제 전송, 외부 요인). Phase 1 기능은 모두 동작한다.
+**결론:** 14개 모두 DONE (Slack 실제 전송은 웹훅 등록 후 추가 확인). Phase 1 기능은 모두 동작한다.
 
 ## 2. 적재 데이터 (로컬 `lotto-mysql`)
 
@@ -51,7 +51,7 @@
 
 ## 5. 사용자 결정이 필요한 것
 
-1. **Slack 웹훅 URL** — `.env.secret`에 넣으면 실제 전송 1회로 #9를 DONE으로 바꾼다.
+1. ~~Slack 웹훅 URL~~ — 등록 · 실제 전송 완료.
 2. **`main` 병합** — Phase 1 완료 기준을 받아들이면 `dev` → `main` 병합 (M§5, 승인 필요).
 3. **원격 저장소 생성 · Push** — public 저장소 이름과 시점 (Q-04, 승인 필요).
 4. **다음 단계** — T-010 화면 디자인(Claude, Hallmark · unslop) 또는 Phase 2.
