@@ -8,3 +8,5 @@
 | MySQL 8.4 접속 | T-000 | live | `mysql -h127.0.0.1 -P3307 -ulotto lotto -e "select version()"` | 성공. 8.4.10 | 2026-12-06 |
 | FLOW.md Mermaid 문법 | T-002 | 정적 검사 | `npx -y @mermaid-js/mermaid-cli -i docs/FLOW.md -o /tmp/flowcheck/flow.md` | 성공. 10개 그림 모두 ✅ | 2026-12-06 |
 | NY Open Data 실데이터 규칙 확인 | T-002 | live | `curl data.ny.gov/resource/{d6yy-54nr,5xaw-6ayf}.json` + 시대별 범위 계산 | 성공. 형식 오류 · 날짜 중복 0 (`harness/data-raw/T-002_rules_check.md`) | 2026-12-06 |
+| MySQL + Flyway + `ddl-auto: validate` | T-003 | e2e | `GRADLE_USER_HOME="$PWD/.gradle-home" ./gradlew build` | 성공. 6/6 통과. Testcontainers `mysql:8.4`에 V1 적용 + validate, 규칙 바인딩 정상 · 잘못된 범위 기동 실패, 오류 응답 형식 2건, 번호 변환 | 2026-12-06 |
+| local 기동 · health | T-003 | live | `./gradlew bootRun --args='--spring.profiles.active=local'` + `curl /actuator/health` | 성공. `{"status":"UP"}`, `lotto-mysql`에 V1 적용, 이후 8080 해제 확인 | 2026-12-06 |

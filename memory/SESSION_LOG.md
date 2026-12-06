@@ -17,3 +17,9 @@
 - **Task:** T-002 DONE, T-003 블록 작성
 - **테스트:** mermaid-cli 10개 통과, NY Open Data 실데이터 확인
 - **다음:** T-003 Codex 위임
+
+## 2026-12-06 (계속) — T-003 백엔드 골격
+
+- **Task:** T-003 DONE (Codex 구현 → BLOCKED 보고 → Claude가 빌드 · 통합 테스트 · bootRun 실행, 리뷰 수정 4건 직접)
+- **테스트:** build 6/6, health UP
+- **다음:** T-004 Codex 위임

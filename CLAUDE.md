@@ -13,6 +13,7 @@ Technical Lead · Reviewer. 하네스 · Task 정의 · Codex 지시 · 코드 �
 - `codex:codex-rescue` 에이전트(또는 `/codex:rescue`), 파일 수정은 write 모드.
 - 지시는 M§7 형식. `harness/TASKS.md`의 Task 블록을 참조시키고 요구사항 전체를 다시 보내지 않는다.
 - 추론 강도: 기본 medium, 어려운 디버깅 · 설계 검토만 high.
+- Codex 샌드박스는 네트워크 · Docker 소켓이 막혀 있다 (T-003). Gradle 빌드 · Testcontainers · bootRun은 **Claude가 실행해 확인**하고, Codex에는 "못 하면 보고만" 하라고 지시한다.
 
 ## 리뷰 (M§8)
 

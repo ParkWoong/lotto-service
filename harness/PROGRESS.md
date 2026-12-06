@@ -43,3 +43,10 @@
 - `docs/FLOW.md`: 구성도 · 패키지 · 시퀀스 8개 · 데이터 흐름표. `npx -y @mermaid-js/mermaid-cli -i docs/FLOW.md -o /tmp/flowcheck/flow.md` → 10개 모두 ✅.
 - 실데이터 확인: NY Open Data Powerball 2,033회(2010-02-03~2026-12-02) · Mega Millions 2,563회(2002-05-17~2026-12-04), 규칙 시대 5+3개. Mega Ball 1~24는 데이터 + 공식 페이지로 확인. 원본 `harness/data-raw/T-002_*`.
 - 미확인(Q-05): Powerball 추첨 시각 · 등수 원문, 일본 등급 조건 원문, 楽天銀行 링크(403). ちゃおすワールド 파일 기본 URL은 A§8-2에 없어 T-005에서 확인.
+
+## T-003 백엔드 골격 — DONE (2026-12-06, Codex 구현 · Claude 검증)
+
+- Spring Boot 4.2.0 · Gradle 9.9.3 · Java 17. starter: webmvc · webclient · data-jpa · validation · flyway · actuator, MySQL 드라이버, Lombok, Testcontainers.
+- 설정 바인딩(게임 규칙 · AI · API 경로) + 시작 시 규칙 검증, 공통 예외, Flyway V1(6테이블), 엔티티 6 · 리포지토리 6, 번호 변환기.
+- Codex 샌드박스: 네트워크(services.gradle.org DNS)와 Docker 소켓이 막혀 빌드 · 통합 테스트를 못 함 → **이후 Task도 빌드 · 통합 테스트 · bootRun은 Claude가 실행**.
+- Claude 실행: `./gradlew build` 성공, 테스트 6/6 (실패 · 건너뜀 0), local bootRun health UP, 8080 종료. 하드코딩 · 금지 패턴 grep 0건.

@@ -9,7 +9,7 @@
 - 시각(`*_at`)은 `DATETIME(3)`, **UTC**로 저장 (`hibernate.jdbc.time_zone: UTC`).
 - 추첨일(`draw_date`)은 `DATE`, **게임 현지 날짜** (ロト6 = 일본 날짜, Powerball = 미국 동부 날짜). 회차는 (game, draw_date)로 식별한다 (A§5-2).
 - `game`은 yml의 게임 키: `loto6` · `loto7` · `powerball` · `megamillions` (`VARCHAR(20)`).
-- 번호는 **오름차순 쉼표 구분 문자열** (`"3,11,19,25,38,42"`). 추가 번호가 없으면 `NULL`. 변환은 엔티티 한 곳에서만 한다.
+- 번호는 **오름차순 쉼표 구분 문자열** (`"3,11,19,25,38,42"`). `pick`의 같은 풀 게임처럼 추가 번호가 없으면 `NULL` (`draw.extra_numbers`는 항상 있음). 변환은 엔티티 한 곳에서만 한다.
 - 게임 목록은 yml이 원본이다. SQL에 게임 키를 넣지 않는다 (`collect_status` 행은 처음 수집할 때 만든다).
 
 ## 1. `draw` — 공식 당첨 번호 (영구)

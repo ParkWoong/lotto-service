@@ -1,9 +1,10 @@
 # CONTEXT — 현재 프로젝트 상태
 
-> 새 세션은 이 파일부터 읽는다. 최종 갱신: 2026-12-06 (T-002 완료)
+> 새 세션은 이 파일부터 읽는다. 최종 갱신: 2026-12-06 (T-003 완료)
 
 - **목적:** 일본 · 미국(→ 한국 · 호주) 복권 당첨 번호 수집 + 번호 1~5세트 생성 + AI(Ollama) 가중치 전략 + 등수 집계 공개. 상세: `docs/ARCHITECTURE.md`
-- **현재 단계:** Phase 1. T-000 ~ T-002 DONE → **다음 T-003 백엔드 골격** (Codex, 블록은 `harness/TASKS.md`)
+- **현재 단계:** Phase 1. T-000 ~ T-003 DONE → **다음 T-004 공통 엔진** (Codex, 블록은 `harness/TASKS.md`)
+- **주의:** Codex 샌드박스는 네트워크 · Docker가 막혀 Gradle 빌드를 못 한다 → 빌드 · 통합 테스트 · bootRun은 Claude가 실행
 - **설계:** `docs/DATABASE.md` · `docs/API_CONTRACT.md`(+ 게임 규칙 yml 부록 A) · `docs/FLOW.md`
 - **환경:** Java 17.0.15 · Node 25.5 · Docker 29.6 · MySQL 8.4.10 컨테이너 `lotto-mysql`(127.0.0.1:3307) · Ollama 미니 PC 정상 (23초) · Codex 0.173 · 포니테일 · hallmark · unslop (`harness/PROGRESS.md`)
 - **결정:** D-01 Spring Boot 4.2.0, D-02 전용 MySQL 컨테이너, D-03 통계 일치 수 합계, D-04 과거 시대는 범위만, D-05 번호 문자열 저장 (`docs/DECISIONS.md`)
