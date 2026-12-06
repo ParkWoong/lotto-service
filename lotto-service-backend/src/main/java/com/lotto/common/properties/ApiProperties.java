@@ -3,7 +3,13 @@ package com.lotto.common.properties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("lotto.api")
-public record ApiProperties(String adminTokenHeader, Path path) {
+public record ApiProperties(String adminTokenHeader, String adminToken, String adminPathPattern, Path path) {
+
+    @Override
+    public String toString() {
+        return "ApiProperties[adminTokenHeader=" + adminTokenHeader + ", adminPathPattern=" + adminPathPattern
+                + ", path=" + path + "]";
+    }
 
     public record Path(
             String games,

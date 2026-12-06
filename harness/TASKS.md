@@ -10,7 +10,7 @@
 | T-002 | DB · API 계약 · 게임 규칙 · FLOW 설계 (STEP 2) | Claude | DONE | T-001 |
 | T-003 | 백엔드 골격 (STEP 3) | Codex (+ Claude 검증 · 리뷰 수정) | DONE | T-002 |
 | T-004 | 공통 엔진: 생성 · 판정 · 대상 회차 (STEP 4) | Codex (+ Claude 검증) | DONE | T-003 |
-| T-005 | 수집: 일본 · 미국 + 백필 + 관리자 API + 수집 · 저장 로그(U-04) (STEP 5) | Codex | IN_PROGRESS | T-004 |
+| T-005 | 수집: 일본 · 미국 + 백필 + 관리자 API + 수집 · 저장 로그(U-04) (STEP 5) | Codex (+ Claude 검증 · 수정) | DONE | T-004 |
 | T-006 | 집계 · 보관 · AI 전략 · L1 · 스케줄러 + 판정 · AI 호출 로그(U-04) (STEP 6) | Codex | TODO | T-005 |
 | T-007 | Slack 알림 · 채팅 · 나라별 API · Swagger (STEP 7) | Codex | TODO | T-006 |
 | T-008 | 프론트엔드 기능 위주 기본 화면 (STEP 8) | Codex | TODO | T-007 |
@@ -101,3 +101,6 @@
 - **필수 테스트:** 샌드박스에서 Gradle이 안 되면 한 번만 시도하고 보고만 한다. Claude가 `./gradlew build`와 **실제 수집(로컬 `lotto-mysql`, 4게임) · 2회 실행 중복 확인**을 한다.
 - **금지:** 스케줄러 · 판정 연결 · Slack(다음 Task), User-Agent 위장 · 차단 우회, 원본 파일 전체를 테스트 리소스로 복사, 하드코딩, `@Query` 문자열(쿼리는 파생 메서드 또는 `jpa-named-queries.properties`), 커밋.
 - **보고:** M§7 형식.
+- **결과:** DONE. Codex 보고 PARTIAL(샌드박스 Gradle 차단). Claude 실행: `./gradlew build` 48/48. **실제 수집**(로컬 `lotto-mysql`, `POST /api/admin/collect`): ロト6 2,160회(~2026-12-03) · ロト7 706회(~2026-12-04) · Mega Millions 2,563회(~2026-12-04) · Powerball 2,034회(~2026-12-05). 2차 실행 → 4게임 `NO_NEW`, 행 수 그대로, 날짜 중복 0. 단 일본 2차는 요청 간격으로 원본을 다시 받지 않음 → 일본 재수집 중복 방지는 통합 테스트로 확인. 토큰 없이 401.
+- **Claude 직접 수정:** ① 일본 요청 간격 `24h` → `20h` (매일 같은 시각 실행이 몇 ms 일러도 건너뛰는 버그) ② `ChaosWorldClient`의 메모리 간격 검사 삭제 (DB 기준 검사와 중복, 재시작 시 사라짐) ③ 간격으로 건너뛸 때 로그 추가 ④ Jackson 3 deprecated `isTextual` · `asText` → `isString` · `stringValue` ⑤ **시각 9시간 밀림 버그**: `hibernate.jdbc.time_zone: UTC`가 이미 UTC인 `LocalDateTime`을 한 번 더 변환 → 설정 삭제 + 회귀 테스트 추가(수정 전 실패 확인) + 로컬 DB 값 보정 (D-06).
+- **Codex 결정 (승인):** MockWebServer가 Boot 4.2.0 BOM에 없어 JDK `HttpServer`로 정상 · 403 · 타임아웃 테스트. IllegalArgumentException은 전역 400.

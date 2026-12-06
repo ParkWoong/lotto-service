@@ -3,12 +3,13 @@ spring:
     name: lotto-service-backend
   main:
     web-application-type: servlet
+  jackson:
+    deserialization:
+      accept-float-as-int: false
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate
-    properties:
-      hibernate.jdbc.time_zone: UTC
   messages:
     fallback-to-system-locale: false
 
@@ -106,8 +107,32 @@ lotto:
     concurrency: 1
     retry: { max-attempts: 2, backoff: 30s }
     prompt: classpath:prompts/strategy.txt
+  collector:
+    timeout: 15s
+    max-response-size: 8MB
+    japan:
+      base-url: https://www.ne.jp/asahi/chaosworld/loto6/
+      file-path: "{file}"
+      encoding: Shift_JIS
+      minimum-request-interval: 20h   # 하루 1회 (A§8-2). 매일 같은 시각 실행이 조금 일러도 건너뛰지 않게 24h보다 짧게
+      games:
+        loto6: { numbers-file: data_basic.js, dates-file: data_prize.js, prize-columns: 5 }
+        loto7: { numbers-file: data7_basic.js, dates-file: data7_prize.js, prize-columns: 6 }
+    usa:
+      base-url: https://data.ny.gov/resource/
+      dataset-path: "{dataset}.json"
+      limit-parameter: "$limit"
+      order-parameter: "$order"
+      offset-parameter: "$offset"
+      order: draw_date
+      page-size: 50000
+      games:
+        powerball: { dataset-id: d6yy-54nr, extra-number: LAST_IN_WINNING_NUMBERS }
+        megamillions: { dataset-id: 5xaw-6ayf, extra-number: MEGA_BALL }
   api:
     admin-token-header: X-Admin-Token
+    admin-token: ${ADMIN_TOKEN:}
+    admin-path-pattern: /api/admin/*
     path:
       games: /api/games
       draw-stats: /api/stats/draws

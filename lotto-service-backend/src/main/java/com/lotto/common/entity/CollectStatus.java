@@ -41,4 +41,23 @@ public class CollectStatus {
 
     @Column(name = "updated_at", nullable = false, secondPrecision = 3)
     private LocalDateTime updatedAt;
+
+    public CollectStatus(final String game) {
+        this.game = game;
+        this.alertState = "NONE";
+    }
+
+    public void recordSuccess(final LocalDateTime at) {
+        consecutiveFailures = 0;
+        lastSuccessAt = at;
+        lastError = null;
+        updatedAt = at;
+    }
+
+    public void recordFailure(final LocalDateTime at, final String error) {
+        consecutiveFailures++;
+        lastFailureAt = at;
+        lastError = error;
+        updatedAt = at;
+    }
 }

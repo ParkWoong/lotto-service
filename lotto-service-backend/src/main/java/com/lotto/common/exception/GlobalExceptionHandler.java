@@ -23,9 +23,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private final MessageSource messages;
 
-    @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<ErrorResponse> handleConstraintViolation() {
+    @ExceptionHandler({ConstraintViolationException.class, IllegalArgumentException.class})
+    public ResponseEntity<ErrorResponse> handleInvalidRequest() {
         return response(ErrorCode.INVALID_REQUEST);
+    }
+
+    @ExceptionHandler(LottoException.class)
+    public ResponseEntity<ErrorResponse> handleLottoException(final LottoException exception) {
+        final String message = messages.getMessage(
+                exception.getMessageKey(), exception.getMessageArguments(), Locale.KOREAN);
+        return ResponseEntity.status(exception.getCode().getStatus())
+                .body(new ErrorResponse(exception.getCode(), message));
     }
 
     @ExceptionHandler(Exception.class)

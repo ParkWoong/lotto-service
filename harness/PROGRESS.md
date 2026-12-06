@@ -55,3 +55,10 @@
 
 - 생성(RANDOM · SEEDED · WEIGHTED), 판정(등수표 첫 일치), 대상 회차(Clock 주입, 현지 시각), 규칙 시대 조회. 게임별 분기 없음.
 - Claude 실행: `./gradlew build` 성공, 35/35 (실패 · 건너뜀 0). `ClockConfig` 위치만 직접 수정.
+
+## T-005 수집 — DONE (2026-12-06, Codex 구현 · Claude 검증 · 수정)
+
+- 수집기: `ChaosWorldClient` + `ChaosWorldParser`(Shift_JIS 두 파일 결합) · `NyOpenDataClient`(페이지 단위), 공통 `CollectorHttpClient`(WebClient, 404 = 새 회차 없음), `CollectService`(받기 → 검증 → 짧은 트랜잭션 저장 · 충돌 시 전체 거부), 관리자 API 3개 + 토큰 필터(SHA-256 상수 시간 비교).
+- 실제 적재: ロト6 2,160 · ロト7 706 · Mega Millions 2,563 · Powerball 2,034 (최신 2026-12-03 / 12-04 / 12-04 / 12-05). 재실행 중복 0. 로그는 U-04 여러 줄 블록으로 확인.
+- 일본 출처 요청: 2026-12-06 2회 (형식 확인 1 + 실제 수집 1).
+- 발견 · 수정: 요청 간격 경계 버그, 시각 9시간 밀림(D-06).
