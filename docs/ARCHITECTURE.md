@@ -339,6 +339,8 @@ sequenceDiagram
 ### 8-2. 일본 출처 상세 (ちゃおすワールド)
 みずほ銀行은 CSV와 HTML 모두 프로그램 요청에 403을 줘서(우회하지 않음), 개인 사이트를 씁니다. 사용자 결정으로 진행 (2026-12-06).
 
+- **기본 주소 (yml `lotto.collector.japan.base-url`):** `https://www.ne.jp/asahi/chaosworld/loto6/` — 아래 파일 이름을 이 뒤에 붙인다 (예: `…/loto6/data7_basic.js`). ロト7 파일도 같은 `loto6/` 경로에 있다. 2026-12-06 네 파일 모두 HTTP 200 확인.
+
 | 게임 | 번호 파일 | 날짜 · 당첨금 파일 | 확인 결과 |
 |---|---|---|---|
 | ロト6 | `data_basic.js` | `data_prize.js` | 1~2160회, 빠짐 없음 |
@@ -454,3 +456,4 @@ sequenceDiagram
 | 2026-12-06 | U-03 | §14 | 1~2등 당첨 번호 보존 예외 없음. 회차별 1~5등 개수(`draw_pick_stats`)만 영구 |
 | 2026-12-06 | D-03 · D-04 · D-05 | §3 · §5-1 · §5-3 | Mega Ball 1~24 확인, 등수표 의미 확정 · 과거 시대는 범위만, `draw_pick_stats`에 일치 수 합계, `ai_status` 테이블 추가 (T-002) |
 | 2026-12-06 | U-04 | §12 | 수집 · 저장 · AI 호출 과정을 SLF4J 여러 줄 블록으로 로깅 (`AGENTS.md` §4.1) |
+| 2026-12-06 | – | §8-2 | ちゃおすワールド 기본 주소 `https://www.ne.jp/asahi/chaosworld/loto6/` 추가 (yml `lotto.collector.japan.base-url`, 사용자 제공) |

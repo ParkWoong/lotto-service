@@ -10,7 +10,7 @@
 | T-002 | DB · API 계약 · 게임 규칙 · FLOW 설계 (STEP 2) | Claude | DONE | T-001 |
 | T-003 | 백엔드 골격 (STEP 3) | Codex (+ Claude 검증 · 리뷰 수정) | DONE | T-002 |
 | T-004 | 공통 엔진: 생성 · 판정 · 대상 회차 (STEP 4) | Codex (+ Claude 검증) | DONE | T-003 |
-| T-005 | 수집: 일본 · 미국 + 백필 + 관리자 API + 수집 · 저장 로그(U-04) (STEP 5) | Codex | TODO | T-004 |
+| T-005 | 수집: 일본 · 미국 + 백필 + 관리자 API + 수집 · 저장 로그(U-04) (STEP 5) | Codex | IN_PROGRESS | T-004 |
 | T-006 | 집계 · 보관 · AI 전략 · L1 · 스케줄러 + 판정 · AI 호출 로그(U-04) (STEP 6) | Codex | TODO | T-005 |
 | T-007 | Slack 알림 · 채팅 · 나라별 API · Swagger (STEP 7) | Codex | TODO | T-006 |
 | T-008 | 프론트엔드 기능 위주 기본 화면 (STEP 8) | Codex | TODO | T-007 |
@@ -82,3 +82,22 @@
 - **결과:** DONE. Codex 보고 PARTIAL(샌드박스 Gradle 소켓 차단). Claude가 `./gradlew build` 실행 → 전체 35개 통과 (T-004 신규 29개: 규칙 조회 3 · 대상 회차 8(서머타임 포함) · 판정 10 · 생성 8). 클래스: `GameRuleService` · `DrawScheduleService` · `PickEngine`(`random` · `seeded` · `weighted`) · `GradeService.grade` · `Numbers`, 설정 `lotto.pick.max-count`.
 - **Claude 직접 수정:** `ClockConfig`를 `common/service` → `common/config`로 이동 (설정 클래스 위치 통일).
 - **다음 Task 메모:** 엔진은 잘못된 입력에 메시지 없는 `IllegalArgumentException`을 던진다 → API Task(T-007)에서 400(`INVALID_REQUEST`) · 404(알 수 없는 게임)로 바꿔 응답한다. SEEDED는 세트 번호마다 시드가 달라 세트끼리 같은 조합이 나올 확률이 아주 작게 남는다 (허용).
+
+## T-005 수집: 일본 · 미국 + 백필 + 관리자 API
+
+- **작업 목표:** 4게임의 실제 과거 당첨 번호를 검증해서 DB에 넣고, 같은 수집을 반복해도 중복 · 덮어쓰기가 없게 한다. 관리자가 수집 실행 · 직접 입력 · 상태 조회를 할 수 있게 한다.
+- **담당:** Codex (write) → Claude 빌드 · 실제 수집 실행 · 리뷰
+- **참조:** A§8-1 · §8-2 · §8-3(실패 정의만) · §5-2, `docs/DATABASE.md` §1 · §5, `docs/API_CONTRACT.md` §0 · §2(관리자 API 3개), `harness/data-raw/T-002_rules_check.md`, `AGENTS.md` §4.1(U-04 로그) · §5, D-04 · D-05
+- **원본 샘플 (네트워크 없이 형식 확인용):** `harness/data-raw/chaosworld/*.js` (Shift_JIS, 2026-12-06 받음), `harness/data-raw/T-002_nyopendata_*.json`
+- **수정 가능 파일:** `lotto-service-backend/src/` 아래 `common/` · `japan/` · `usa/` 패키지, `application.yml`, `messages.properties`, `src/test/` (+ `src/test/resources/`), `build.gradle`(테스트 의존성 MockWebServer 추가만)
+- **작업 범위:**
+  1. 설정 `lotto.collector`: 일본 `base-url`(`https://www.ne.jp/asahi/chaosworld/loto6/`) · 게임별 번호 · 날짜 파일 이름 · 인코딩(Shift_JIS) · 최소 요청 간격(하루 1회, A§8-2), 미국 `base-url`(`https://data.ny.gov/resource/`) · 게임별 데이터셋 ID(`d6yy-54nr` · `5xaw-6ayf`) · 쿼리 파라미터(`$limit` · `$order`), 공통 타임아웃. 어떤 수집기가 어떤 게임을 맡는지도 설정으로.
+  2. 수집기 (나라 패키지 `collector/`): `ChaosWorldClient` + `ChaosWorldParser`(번호 파일 · 날짜 파일 결합, n번째 날짜 = n회차), `NyOpenDataClient`(Powerball은 `winning_numbers` 마지막 숫자, Mega Millions는 `mega_ball`). 결과는 공통 형식 (게임, 추첨일, 회차 번호?, 본번호, 추가 번호). 전체 파일 · 전체 데이터셋을 받는다 (첫 실행 = 백필).
+  3. `CollectService` (common): 받기(트랜잭션 밖) → 검증 → 짧은 트랜잭션으로 저장. 검증: 그 날짜의 규칙 시대로 개수 · 범위 · 중복 · 같은 풀이면 본번호와 추가 번호 겹침 없음, 일본은 회차 연속성(1부터 빠짐 없음), 날짜 중복 없음. **하나라도 실패하면 이번 결과 전체를 버리고 실패**. 이미 있는 회차가 다른 번호로 오면 덮어쓰지 않고 실패 (`last_error`에 기록, Slack은 T-007). 새 회차만 넣는다. 새 회차가 없으면 실패 아님(`NO_NEW`).
+  4. `collect_status` 갱신: 성공 → 실패 수 0 · `last_success_at`, 실패 → 실패 수 +1 · `last_failure_at` · `last_error`(비밀값 · URL 쿼리 없이 짧게). 행이 없으면 만든다. 알림 상태 전이는 T-007.
+  5. 관리자 API (API_CONTRACT §2): `POST /api/admin/collect` · `POST /api/admin/draws` · `GET /api/admin/collect/status`. 토큰 헤더 검사는 `/api/admin/**` 공통 한 곳, 상수 시간 비교, `ADMIN_TOKEN`이 비어 있으면 모두 401. 도메인 예외(`ErrorCode`를 담은 예외 1개) → 400 · 401 · 404 · 409 응답. T-004 엔진의 `IllegalArgumentException`도 400으로.
+  6. 로그 (U-04, AGENTS.md §4.1): `[COLLECT]` 시작 · 원본 받음(건수 · 바이트 · 소요) · 검증 실패(이유) · 저장 결과(새 회차 · 건너뜀 · 최신 회차 · 소요)를 여러 줄 블록으로. 회차별 로그는 `debug` 한 줄.
+- **완료 조건:** `./gradlew build` 통과. 테스트: ① 파서 — 잘라낸 실제 샘플(테스트 리소스, 앞 몇 회차만), 칸 수 틀림 · 회차 빠짐 · 범위 밖 → 실패 ② 클라이언트 — MockWebServer로 정상 · HTTP 403 · 타임아웃 ③ `CollectService` 통합(Testcontainers) — 같은 수집 2회 → 행 수 그대로, 기존 회차 번호 다름 → 덮어쓰지 않고 실패 · 실패 수 증가, 검증 실패 → 저장 0건 ④ 관리자 API — 토큰 없음 401, 직접 입력 201 · 같은 값 200 · 다른 값 409 · 범위 밖 400.
+- **필수 테스트:** 샌드박스에서 Gradle이 안 되면 한 번만 시도하고 보고만 한다. Claude가 `./gradlew build`와 **실제 수집(로컬 `lotto-mysql`, 4게임) · 2회 실행 중복 확인**을 한다.
+- **금지:** 스케줄러 · 판정 연결 · Slack(다음 Task), User-Agent 위장 · 차단 우회, 원본 파일 전체를 테스트 리소스로 복사, 하드코딩, `@Query` 문자열(쿼리는 파생 메서드 또는 `jpa-named-queries.properties`), 커밋.
+- **보고:** M§7 형식.
