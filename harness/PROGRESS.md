@@ -74,3 +74,9 @@
 - 공개 API 6개(`PublicLottoService` + 나라별 얇은 컨트롤러), `PickEngine.nameSeeded`(정규화 후 기존 시드 추첨 재사용), 채팅(`/ws/chat`, 메모리, 간격 · 길이 · 링크 · 금칙어 · 차단 · Origin), Slack(`SlackWebhookClient` WebClient + 수집 실패 · 지연 · 복구 · AI 연속 실패 1회 알림, 커밋 뒤 전송 · 실패해도 진행), Swagger(prod 꺼짐).
 - Claude 실행: `./gradlew build` 70/70. bootRun 실호출: 4게임 games(ready) · stats · latest · recommendations, picks 3방식(" 홍길동 "="홍길동", "ＡＢＣ"="abc"), 400 4종 · 404 2종, Swagger 200, WebSocket 방송 · 간격 제한 · 잘못된 Origin 거부, 로그에 이름 · 생일 · 토큰 0건. 8080 해제.
 - Slack 실제 전송은 웹훅 URL이 비어 있어 미확인 (가짜 서버 테스트만).
+
+## T-008 프론트엔드 기능 화면 + 방식 선택(U-05) — DONE (2026-12-06, Codex 구현 · Claude 검증)
+
+- Next.js 16.5 App Router. 메인(게임별 다음 추첨일 · 최신 번호 · 최근 10회 등수 표), 게임 페이지(랜덤 · 내 생일 · 내 이름 + 1~5 드롭다운, 세트 · 전체 복사, AI 5세트 + 설명, 구매 링크, 확률 · 출처 고지), 채팅(WebSocket, 재연결). `/api` rewrites로 CORS 없음.
+- Claude 실행: Playwright 1/1, 화면 확인, 브라우저 콘솔 오류 0. 3000 · 8080 해제.
+- 같이 고친 것: AI 프롬프트에 "확률을 높인다" 표현 금지 (A§2), 새 프롬프트로 ロト6 전략 재생성 확인.

@@ -13,7 +13,7 @@
 | T-005 | 수집: 일본 · 미국 + 백필 + 관리자 API + 수집 · 저장 로그(U-04) (STEP 5) | Codex (+ Claude 검증 · 수정) | DONE | T-004 |
 | T-006 | 집계 · 보관 · AI 전략 · L1 · 스케줄러 + 판정 · AI 호출 로그(U-04) (STEP 6) | Codex | DONE | T-005 |
 | T-007 | Slack 알림 · 채팅 · 나라별 API · Swagger + `NAME_SEEDED` 엔진 · 생성 API 검증(U-05) (STEP 7) | Codex | DONE | T-006 |
-| T-008 | 프론트엔드 기능 위주 기본 화면 + 방식 선택(랜덤 · 내 생일 · 내 이름) · 입력칸(U-05) (STEP 8) | Codex | IN_PROGRESS | T-007 |
+| T-008 | 프론트엔드 기능 위주 기본 화면 + 방식 선택(랜덤 · 내 생일 · 내 이름) · 입력칸(U-05) (STEP 8) | Codex | DONE | T-007 |
 | T-009 | 통합 검증 · README · FLOW 갱신 · Phase 1 보고 (STEP 9) | Codex 검증 · Claude 보고 | TODO | 전체 |
 
 ---
@@ -175,3 +175,9 @@
 - **완료 조건:** `npm run lint` · `npx tsc --noEmit` · `npm run build` 통과 (샌드박스에서 가능하면 실행, 안 되면 보고). Claude가 백엔드(local) + `npm run dev`로 화면 확인 · Playwright 실행.
 - **금지:** 디자인 작업(색 · 레이아웃 꾸미기 · 아이콘 · 애니메이션 — 기본 HTML 구조와 최소 간격만), 새 npm 의존성, Ollama 직접 호출, 백엔드 수정, "확률 UP" 류 문구, 비밀값 `NEXT_PUBLIC_*`, 커밋.
 - **보고:** M§7 형식.
+
+### T-008 결과 — DONE (2026-12-06)
+
+- Codex: 화면 3개(`/` · `/[country]/[game]` · `/chat`) + 스모크, 샌드박스에서 lint · tsc · build 통과.
+- Claude: 골격 · 의존성 설치(샌드박스 네트워크 없음), 백엔드(local) + `next start`로 Playwright 1/1, 스크린샷으로 메인 4게임 표 · 이름 방식 3세트 · AI 추천 · 구매 링크 · 고지 · 채팅 연결 확인. 코드 수정 없음.
+- 남은 것: 기존 로컬 전략 3개의 AI 설명에 "확률을 높였습니다"가 남아 있음 (프롬프트 수정 전 생성, 다음 회차부터 새 프롬프트). 빌드 경고 "홈 폴더의 package-lock.json 무시"는 저장소 밖 파일이라 무해.
