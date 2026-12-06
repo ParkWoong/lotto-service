@@ -7,5 +7,5 @@ import jakarta.validation.constraints.Positive;
 
 @Validated
 @ConfigurationProperties("lotto.pick")
-public record PickProperties(@Positive int maxCount) {
+public record PickProperties(@Positive int maxCount, @Positive int nameMaxLength) {
 }

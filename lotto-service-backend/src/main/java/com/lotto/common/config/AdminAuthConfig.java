@@ -1,5 +1,6 @@
 package com.lotto.common.config;
 
+import com.lotto.common.controller.AdminController;
 import com.lotto.common.exception.ErrorCode;
 import com.lotto.common.exception.LottoException;
 import com.lotto.common.properties.ApiProperties;
@@ -21,8 +22,25 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import io.swagger.v3.oas.models.media.StringSchema;
+import io.swagger.v3.oas.models.parameters.HeaderParameter;
+import org.springdoc.core.customizers.OperationCustomizer;
+
 @Configuration(proxyBeanMethods = false)
 public class AdminAuthConfig {
+
+    @Bean
+    OperationCustomizer adminHeaderDocumentation(final ApiProperties api) {
+        return (operation, method) -> {
+            if (AdminController.class.isAssignableFrom(method.getBeanType())) {
+                operation.addParametersItem(new HeaderParameter()
+                        .name(api.adminTokenHeader())
+                        .required(true)
+                        .schema(new StringSchema()));
+            }
+            return operation;
+        };
+    }
 
     @Bean
     FilterRegistrationBean<OncePerRequestFilter> adminTokenFilter(

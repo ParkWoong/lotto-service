@@ -7,8 +7,11 @@ import com.lotto.common.entity.CollectStatus;
 import com.lotto.common.entity.Draw;
 import com.lotto.common.exception.ErrorCode;
 import com.lotto.common.exception.LottoException;
+import com.lotto.common.notify.CollectAlertService;
+import com.lotto.common.notify.CollectAlertService.Notice;
 import com.lotto.common.properties.CollectorProperties;
 import com.lotto.common.properties.GameProperties;
+import com.lotto.common.properties.NotifyProperties;
 import com.lotto.common.repository.CollectStatusRepository;
 import com.lotto.common.repository.DrawRepository;
 
@@ -50,6 +53,9 @@ public class CollectService {
     private final TransactionTemplate transaction;
     private final MessageSource messages;
     private final Clock clock;
+    private final DrawScheduleService schedule;
+    private final NotifyProperties notifications;
+    private final CollectAlertService alerts;
     private final Map<String, Object> gameLocks = new ConcurrentHashMap<>();
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -85,6 +91,37 @@ public class CollectService {
         }
     }
 
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void checkDelays() {
+        for (final String game : games.games().keySet()) {
+            synchronized (lock(game)) {
+                final Notice notice = transaction.execute(tx -> {
+                    final LocalDateTime now = now();
+                    final LocalDate due = dueDate(game, now);
+                    final CollectStatus status = statuses.findById(game).orElseGet(() -> new CollectStatus(game));
+                    final boolean arrived = draws.existsByGameAndDrawDate(game, due);
+                    final Notice change;
+                    if (!arrived) {
+                        change = alerts.delay(status, due, now);
+                    } else {
+                        change = CollectStatus.DELAY.equals(status.getAlertState())
+                                ? alerts.recovery(status, now) : null;
+                    }
+                    if (change != null) {
+                        statuses.save(status);
+                    }
+                    return change;
+                });
+                alerts.send(notice);
+            }
+        }
+    }
+
+    private LocalDate dueDate(final String game, final LocalDateTime now) {
+        return schedule.latestDueDrawAt(game, now.toInstant(ZoneOffset.UTC).minus(notifications.delayGrace()))
+                .toLocalDate();
+    }
+
     public LocalDate latestDrawDate(final String game) {
         return draws.findFirstByGameOrderByDrawDateDesc(game)
                 .map(Draw::getDrawDate)
@@ -116,20 +153,17 @@ public class CollectService {
             } catch (final IllegalArgumentException failure) {
                 return failure(game, "collect.error.invalid-data", started);
             }
-            if (batch.isEmpty()) {
-                return complete(game, 0, 0, latestDrawDate(game), started);
-            }
-
-            final List<DrawInput> rows = batch.orElseThrow();
-            final int inserted;
+            final List<DrawInput> rows = batch.orElseGet(List::of);
+            final StoreResult stored;
             try {
-                inserted = transaction.execute(status -> store(game, collector.source(), rows));
+                stored = transaction.execute(status -> store(game, collector.source(), rows));
             } catch (final LottoException failure) {
                 return failure(game, "collect.error.conflict", started);
             } catch (final RuntimeException failure) {
                 return failure(game, "collect.error.storage", started);
             }
-            return complete(game, inserted, rows.size() - inserted, latestDrawDate(game), started);
+            alerts.send(stored.notice());
+            return complete(game, stored.inserted(), rows.size() - stored.inserted(), latestDrawDate(game), started);
         }
     }
 
@@ -165,7 +199,7 @@ public class CollectService {
         NumberValidation.winningNumbers(rules.ruleAt(input.game(), input.drawDate()), input.main(), input.extra());
     }
 
-    private int store(final String game, final Source source, final List<DrawInput> rows) {
+    private StoreResult store(final String game, final Source source, final List<DrawInput> rows) {
         final List<Draw> pending = new ArrayList<>();
         if (!rows.isEmpty()) {
             final Map<LocalDate, Draw> byDate = new HashMap<>();
@@ -189,9 +223,13 @@ public class CollectService {
         }
 
         final CollectStatus status = statuses.findById(game).orElseGet(() -> new CollectStatus(game));
-        status.recordSuccess(now());
+        final LocalDateTime now = now();
+        status.recordSuccess(now);
+        final boolean stillDelayed = CollectStatus.DELAY.equals(status.getAlertState())
+                && !draws.existsByGameAndDrawDate(game, dueDate(game, now));
+        final Notice notice = stillDelayed ? null : alerts.recovery(status, now);
         statuses.save(status);
-        return pending.size();
+        return new StoreResult(pending.size(), notice);
     }
 
     private Draw matchingDraw(final Draw incoming, final Draw byDate, final Draw byNumber) {
@@ -213,11 +251,15 @@ public class CollectService {
                   game    : {}
                   reason  : {}
                   elapsed : {}ms""", game, error, elapsed(started));
-        transaction.executeWithoutResult(transactionStatus -> {
+        final Notice notice = transaction.execute(tx -> {
             final CollectStatus status = statuses.findById(game).orElseGet(() -> new CollectStatus(game));
-            status.recordFailure(now(), error);
+            final LocalDateTime now = now();
+            status.recordFailure(now, error);
+            final Notice change = alerts.failure(status, now);
             statuses.save(status);
+            return change;
         });
+        alerts.send(notice);
         return new CollectResult(game, Result.FAILED, 0, latestDrawDate(game), error);
     }
 
@@ -266,6 +308,9 @@ public class CollectService {
 
     private long elapsed(final long started) {
         return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+    }
+
+    private record StoreResult(int inserted, Notice notice) {
     }
 
     public record CollectResult(String game, Result result, int inserted, LocalDate latestDrawDate, String error) {

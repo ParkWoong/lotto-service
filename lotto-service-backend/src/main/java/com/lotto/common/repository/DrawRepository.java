@@ -15,11 +15,17 @@ public interface DrawRepository extends JpaRepository<Draw, Long> {
 
     List<Draw> findByGame(String game);
 
+    boolean existsByGame(String game);
+
+    boolean existsByGameAndDrawDate(String game, LocalDate drawDate);
+
     Optional<Draw> findByGameAndDrawDate(String game, LocalDate drawDate);
 
     Optional<Draw> findByGameAndDrawNo(String game, Integer drawNo);
 
     Optional<Draw> findFirstByGameOrderByDrawDateDesc(String game);
+
+    List<Draw> findByGameAndGradedAtIsNotNullOrderByDrawDateDesc(String game, Limit limit);
 
     List<Draw> findByGradedAtIsNullOrderByIdAsc();
 

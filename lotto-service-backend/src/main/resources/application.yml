@@ -13,6 +13,16 @@ spring:
   messages:
     fallback-to-system-locale: false
 
+server:
+  forward-headers-strategy: none
+
+logging:
+  level:
+    # WebClient 전송 로그에는 웹훅 URL의 비밀 경로가 들어갈 수 있다.
+    org.springframework.web.reactive.function.client.ExchangeFunctions: 'OFF'
+    org.springframework.web.HttpLogging: 'OFF'
+    reactor.netty.http.client: 'INFO'
+
 management:
   endpoints:
     web:
@@ -22,6 +32,7 @@ management:
 lotto:
   pick:
     max-count: 5
+    name-max-length: 20
   retention:
     pick-days: 21
   scheduler:
@@ -141,17 +152,40 @@ lotto:
       games:
         powerball: { dataset-id: d6yy-54nr, extra-number: LAST_IN_WINNING_NUMBERS }
         megamillions: { dataset-id: 5xaw-6ayf, extra-number: MEGA_BALL }
+  notify:
+    failure-threshold: 3
+    delay-grace: 2h
+    slack:
+      webhook-url: ${SLACK_WEBHOOK_URL:}
+      timeout: 5s
+  chat:
+    path: /ws/chat
+    message-interval: 5s
+    max-message-length: 200
+    max-nickname-length: 12
+    retention: 12h
+    history-limit: 100
+    ban-duration: 24h
+    link-pattern: '(?iu)(?:[a-z][a-z0-9+.-]*://|www\.|\b[\p{L}\p{N}][\p{L}\p{N}-]*(?:\.[\p{L}\p{N}][\p{L}\p{N}-]*)*\.[a-z]{2,}\b)'
+    blocked-words: [시발, 씨발, 병신]
+    allowed-origins: '${CHAT_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}'
   api:
     admin-token-header: X-Admin-Token
     admin-token: ${ADMIN_TOKEN:}
+    draw-stats-default-limit: 10
+    draw-stats-max-limit: 50
     admin-path-pattern: /api/admin/*
     path:
       games: /api/games
       draw-stats: /api/stats/draws
       ai-stats: /api/stats/ai
-      latest-draw: /api/{country}/{game}/draws/latest
-      picks: /api/{country}/{game}/picks
-      recommendations: /api/{country}/{game}/recommendations
+      japan: '/api/{country:japan}/{game}'
+      usa: '/api/{country:usa}/{game}'
+      latest-draw: /draws/latest
+      picks: /picks
+      recommendations: /recommendations
+      admin-chat-message: '/api/admin/chat/messages/{id}'
+      admin-chat-bans: /api/admin/chat/bans
       admin-collect: /api/admin/collect
       admin-draws: /api/admin/draws
       admin-collect-status: /api/admin/collect/status

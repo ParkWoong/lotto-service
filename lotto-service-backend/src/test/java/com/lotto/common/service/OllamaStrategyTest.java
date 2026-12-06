@@ -1,13 +1,18 @@
 package com.lotto.common.service;
 
 import com.lotto.common.ai.OllamaClient;
+import com.lotto.common.ai.OllamaClient.Decision;
 import com.lotto.common.ai.OllamaClient.Failure;
+import com.lotto.common.ai.OllamaClient.Result;
 import com.lotto.common.config.PropertiesConfig;
 import com.lotto.common.entity.AiStatus;
 import com.lotto.common.entity.Draw;
 import com.lotto.common.entity.DrawPickStats;
 import com.lotto.common.entity.Strategy;
+import com.lotto.common.notify.CollectAlertService;
+import com.lotto.common.notify.SlackWebhookClient;
 import com.lotto.common.properties.AiProperties;
+import com.lotto.common.properties.NotifyProperties;
 import com.lotto.common.properties.PickProperties;
 import com.lotto.common.repository.AiStatusRepository;
 import com.lotto.common.repository.DrawPickStatsRepository;
@@ -17,7 +22,10 @@ import com.lotto.common.repository.StrategyRepository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -203,6 +211,48 @@ class OllamaStrategyTest {
     }
 
     @Test
+    void alertsOnceAcrossGamesAfterThreeConsecutiveFailuresAndResetsOnSuccess() {
+        CONFIG.run(context -> {
+            final AiProperties ai = context.getBean(AiProperties.class);
+            final PickProperties pickProperties = context.getBean(PickProperties.class);
+            final GameRuleService rules = GameFixtures.rules(CLOCK);
+            final ResourceBundleMessageSource messages = messageSource();
+            final SlackWebhookClient slack = mock(SlackWebhookClient.class);
+            when(slack.send(anyString())).thenReturn(SlackWebhookClient.Result.SENT);
+            final CollectAlertService alerts = new CollectAlertService(context.getBean(NotifyProperties.class),
+                    slack, messages, rules);
+            final AiStatus status = org.springframework.beans.BeanUtils.instantiateClass(AiStatus.class);
+            final AiStatusRepository statuses = mock(AiStatusRepository.class);
+            when(statuses.findAiStatusById((byte) 1)).thenReturn(Optional.of(status));
+            final OllamaClient ollama = mock(OllamaClient.class);
+            when(ollama.recommend(anyString(), any(), anyString()))
+                    .thenReturn(Result.fallback(Failure.UNAVAILABLE), Result.fallback(Failure.UNAVAILABLE),
+                            Result.fallback(Failure.UNAVAILABLE), Result.fallback(Failure.UNAVAILABLE),
+                            new Result(new Decision(new BigDecimal("0.2"), new BigDecimal("0.3"), 5, "전략"),
+                                    null, null, null, null));
+            final StrategyRepository strategies = mock(StrategyRepository.class);
+            when(strategies.save(any())).thenAnswer(call -> call.getArgument(0));
+            final StrategyService service = new StrategyService(ai, pickProperties, new DrawScheduleService(rules, CLOCK),
+                    rules, new PickEngine(rules, pickProperties, CLOCK), mock(DrawRepository.class),
+                    mock(DrawPickStatsRepository.class), strategies, mock(PickRepository.class), statuses,
+                    ollama, messages, CLOCK, immediateTransaction(), alerts);
+            service.prepareNext("loto6");
+            service.prepareNext("loto7");
+            verifyNoInteractions(slack);
+            service.prepareNext("powerball");
+            service.prepareNext("megamillions");
+            verify(slack).send(contains("Powerball AI 3회 연속 실패"));
+            verify(slack, times(1)).send(anyString());
+            assertThat(status.getConsecutiveFailures()).isEqualTo(4);
+            assertThat(status.getAlertedAt()).isNotNull();
+
+            service.prepareNext("loto6");
+            assertThat(status.getConsecutiveFailures()).isZero();
+            assertThat(status.getAlertedAt()).isNull();
+        });
+    }
+
+    @Test
     @Tag("live")
     void receivesValidStructuredStrategyFromOllama() {
         CONFIG.run(context -> {
@@ -221,15 +271,23 @@ class OllamaStrategyTest {
                                     final AiStatusRepository statuses, final DrawRepository draws,
                                     final DrawPickStatsRepository stats) {
         final GameRuleService rules = GameFixtures.rules(CLOCK);
+        return new StrategyService(ai, pickProperties, new DrawScheduleService(rules, CLOCK), rules,
+                new PickEngine(rules, pickProperties, CLOCK), draws, stats, strategies, picks, statuses,
+                aiClient, messageSource(), CLOCK, immediateTransaction(), mock(CollectAlertService.class));
+    }
+
+    private ResourceBundleMessageSource messageSource() {
         final ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
         messages.setBasename("messages");
         messages.setDefaultEncoding("UTF-8");
+        return messages;
+    }
+
+    private TransactionTemplate immediateTransaction() {
         final TransactionTemplate transaction = mock(TransactionTemplate.class);
         when(transaction.execute(any())).thenAnswer(call ->
-                call.<TransactionCallback<Strategy>>getArgument(0).doInTransaction(null));
-        return new StrategyService(ai, pickProperties, new DrawScheduleService(rules, CLOCK), rules,
-                new PickEngine(rules, pickProperties, CLOCK), draws, stats,
-                strategies, picks, statuses, aiClient, messages, CLOCK, transaction);
+                call.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
+        return transaction;
     }
 
     private void assertRequest(final String body, final AiProperties ai) {

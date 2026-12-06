@@ -53,4 +53,8 @@ public class AiStatus {
         lastError = error;
         updatedAt = at;
     }
+
+    public void markAlerted(final LocalDateTime at) {
+        alertedAt = at;
+    }
 }

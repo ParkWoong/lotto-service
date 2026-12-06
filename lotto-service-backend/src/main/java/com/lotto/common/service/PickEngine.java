@@ -10,12 +10,14 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.text.Normalizer;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 import java.util.random.RandomGenerator;
 import java.util.stream.IntStream;
@@ -49,10 +51,27 @@ public class PickEngine {
             throw new IllegalArgumentException();
         }
 
-        final Rule rule = rules.ruleAt(game, drawDate);
+        return seededPicks(gameKey, drawDate, birthday.toString(), count);
+    }
+
+    public List<Numbers> nameSeeded(final String gameKey, final LocalDate drawDate, final String name, final int count) {
+        validateCount(count);
+        if (name == null) {
+            throw new IllegalArgumentException();
+        }
+        final String normalized = Normalizer.normalize(name.strip(), Normalizer.Form.NFKC).toLowerCase(Locale.ROOT);
+        if (normalized.isBlank() || normalized.codePointCount(0, normalized.length()) > properties.nameMaxLength()) {
+            throw new IllegalArgumentException();
+        }
+        return seededPicks(gameKey, drawDate, normalized, count);
+    }
+
+    private List<Numbers> seededPicks(
+            final String gameKey, final LocalDate drawDate, final String seed, final int count) {
+        final Rule rule = rules.ruleAt(gameKey, drawDate);
         return IntStream.rangeClosed(1, count)
                 .mapToObj(setNumber -> uniformPick(rule,
-                        seededRandom(gameKey + ":" + drawDate + ":" + birthday + ":" + setNumber)))
+                        seededRandom(gameKey + ":" + drawDate + ":" + seed + ":" + setNumber)))
                 .toList();
     }
 

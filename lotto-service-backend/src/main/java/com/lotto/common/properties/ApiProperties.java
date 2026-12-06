@@ -1,9 +1,15 @@
 package com.lotto.common.properties;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
 
+import jakarta.validation.constraints.Positive;
+
+@Validated
 @ConfigurationProperties("lotto.api")
-public record ApiProperties(String adminTokenHeader, String adminToken, String adminPathPattern, Path path) {
+public record ApiProperties(
+        String adminTokenHeader, String adminToken, String adminPathPattern,
+        @Positive int drawStatsDefaultLimit, @Positive int drawStatsMaxLimit, Path path) {
 
     @Override
     public String toString() {
@@ -20,6 +26,10 @@ public record ApiProperties(String adminTokenHeader, String adminToken, String a
             String recommendations,
             String adminCollect,
             String adminDraws,
-            String adminCollectStatus) {
+            String adminCollectStatus,
+            String japan,
+            String usa,
+            String adminChatMessage,
+            String adminChatBans) {
     }
 }

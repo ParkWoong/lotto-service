@@ -16,3 +16,6 @@
 | Ollama 정상 · 범위 밖 · 깨진 JSON · 타임아웃 · 연결 거부 / 판정 · 집계 · 21일 정리 / 재호출 방지 / 스케줄러 기본 꺼짐 | T-006 | mock/e2e | `./gradlew build` | 성공. 56/56 (JDK HttpServer 5종, Testcontainers 집계 · 정리) | 2026-12-06 |
 | Ollama 실호출 (미니 PC) | T-006 | live | `OLLAMA_URL=http://100.94.80.30:11434 ./gradlew test -PincludeTags=live` | 성공. 1/1, 27.4초 | 2026-12-06 |
 | 로컬 배치 1회 (수집 → 판정 → 전략 · AI 5세트) | T-006 | live | `bootRun`(local, `SCHEDULER_ENABLED=true` · 매분 cron · `AI_ENABLED=true`) | 성공. 4게임 fallback 0, 전략 4 · AI 번호 20, 미판정 0, 2차 실행 Ollama 호출 0 · 시각 UTC 정상 | 2026-12-06 |
+| NAME_SEEDED 정규화 · 결정성 · 400 / 공개 API / Slack 규칙 / 채팅 WebSocket / Swagger · prod 꺼짐 | T-007 | unit/mock/e2e | `./gradlew build` | 성공. 70/70 | 2026-12-06 |
+| 공개 API · 채팅 실호출 | T-007 | live | `bootRun`(local) + curl · Node WebSocket | 성공. 3방식 생성 · 400/404 · 방송 · 간격 제한 · Origin 거부, 로그에 개인정보 0건 | 2026-12-06 |
+| Slack 실제 채널 전송 | T-007 | live | – | 미실행 (`SLACK_WEBHOOK_URL` 비어 있음) | – |

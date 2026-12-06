@@ -9,6 +9,8 @@ import com.lotto.common.entity.Draw;
 import com.lotto.common.entity.DrawPickStats;
 import com.lotto.common.entity.Pick;
 import com.lotto.common.entity.Strategy;
+import com.lotto.common.notify.CollectAlertService;
+import com.lotto.common.notify.CollectAlertService.Notice;
 import com.lotto.common.properties.AiProperties;
 import com.lotto.common.properties.AiProperties.Defaults;
 import com.lotto.common.properties.GameProperties.Pool;
@@ -75,6 +77,7 @@ public class StrategyService {
     private final MessageSource messages;
     private final Clock clock;
     private final TransactionTemplate transaction;
+    private final CollectAlertService alerts;
     private final SecureRandom random = new SecureRandom();
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -94,7 +97,9 @@ public class StrategyService {
                 .toList();
         final long started = System.nanoTime();
         final Result result = existing != null ? null : request(game, date, rule, history);
-        return transaction.execute(status -> persist(game, date, history, result, started));
+        final Prepared prepared = transaction.execute(status -> persist(game, date, history, result, started));
+        alerts.send(prepared.notice());
+        return prepared.strategy();
     }
 
     private Result request(final String game, final LocalDate date, final Rule rule, final List<PastDraw> history) {
@@ -117,13 +122,15 @@ public class StrategyService {
         return ollama.recommend(game, date, prompt);
     }
 
-    private Strategy persist(final String game, final LocalDate date, final List<PastDraw> history, final Result result,
+    private Prepared persist(final String game, final LocalDate date, final List<PastDraw> history, final Result result,
                              final long started) {
         // 잠금은 저장 구간에만 잡아 배치가 겹쳐도 같은 회차 추천이 중복되지 않게 한다.
         final AiStatus aiStatus = aiStatuses.findAiStatusById(AI_STATUS_ID).orElseThrow();
         final LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
-        final Strategy strategy = strategies.findByGameAndDrawDate(game, date)
+        final Prepared prepared = strategies.findByGameAndDrawDate(game, date)
+                .map(strategy -> new Prepared(strategy, null))
                 .orElseGet(() -> saveStrategy(game, date, now, result, aiStatus, started));
+        final Strategy strategy = prepared.strategy();
         final int remaining = pickProperties.maxCount() - picks.countByStrategyIdAndAlgorithm(strategy.getId(),
                 WEIGHTED_AI);
         if (remaining > 0) {
@@ -141,11 +148,12 @@ public class StrategyService {
                             .build())
                     .toList());
         }
-        return strategy;
+        return prepared;
     }
 
-    private Strategy saveStrategy(final String game, final LocalDate date, final LocalDateTime now, final Result result,
-                                  final AiStatus status, final long started) {
+    private Prepared saveStrategy(
+            final String game, final LocalDate date, final LocalDateTime now, final Result result,
+            final AiStatus status, final long started) {
         final Failure failure = result.failure();
         final Defaults defaults = ai.defaults();
         final Decision decision = failure == null ? result.decision() : new Decision(
@@ -165,10 +173,12 @@ public class StrategyService {
                 .evalCount(result.evalCount())
                 .createdAt(now)
                 .build());
+        Notice notice = null;
         if (failure == null) {
             status.recordSuccess(now);
         } else if (failure != Failure.DISABLED) {
             status.recordFailure(now, message("ai.error." + failure.name().toLowerCase(Locale.ROOT).replace('_', '-')));
+            notice = alerts.aiFailure(game, status, now);
         }
 
         log.info("""
@@ -188,7 +198,10 @@ public class StrategyService {
                   consecutiveFailures : {}""", game, date, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started),
                 result.totalMs(), result.loadMs(), result.evalCount(), strategy.getColdWeight(), strategy.getHotWeight(),
                 strategy.getRecentWindow(), strategy.isFallback(), failure, status.getConsecutiveFailures());
-        return strategy;
+        return new Prepared(strategy, notice);
+    }
+
+    private record Prepared(Strategy strategy, Notice notice) {
     }
 
     private String message(final String key) {

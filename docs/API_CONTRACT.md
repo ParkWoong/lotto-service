@@ -50,7 +50,7 @@
 - `ready=false`: 데이터가 아직 없거나 수집이 막힌 게임 ("준비 중", A§2-5).
 
 ### GET `/api/stats/draws?game=loto6&limit=10`
-메인 화면 표 (A§7). `limit` 기본 10, 최대 50 (설정값). 최신 회차부터, **판정이 끝난 회차만**.
+메인 화면 표 (A§7). `limit` 기본 10, 최대 50 (설정값, 넘으면 50으로 자름). 최신 회차부터, **판정이 끝난 회차만**.
 ```json
 {
   "game": "loto6",
@@ -170,7 +170,7 @@ AI vs 랜덤 누적 성적 (A§6-4). 화면은 Phase 2, API는 Phase 1.
 | 서버 → 모두 | `{ "type": "DELETED", "id": "…" }` |
 | 서버 → 나 | `{ "type": "ERROR", "code": "RATE_LIMITED", "message": "…" }` |
 
-`ERROR.code`: `RATE_LIMITED`(IP당 5초 1개) · `TOO_LONG`(200자) · `INVALID_NICKNAME`(1~12자) · `LINK_NOT_ALLOWED` · `BANNED_WORD` · `BANNED`. 수치 · 금칙어 목록은 설정값 (A§11-1).
+`ERROR.code`: `RATE_LIMITED`(IP당 5초 1개) · `TOO_LONG`(200자) · `INVALID_MESSAGE`(닉네임 1~12자 · 빈 본문 · 형식 오류) · `LINK_NOT_ALLOWED` · `BLOCKED_WORD` · `BANNED`. 접속은 허용 Origin(`CHAT_ALLOWED_ORIGINS`)만. 기록은 최근 100개(설정값). 수치 · 금칙어 목록은 설정값 (A§11-1).
 
 ---
 

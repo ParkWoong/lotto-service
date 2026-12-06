@@ -68,3 +68,9 @@
 - `StatsService`(회차별 트랜잭션 판정 → 집계 다시 쓰기 → AI 성적 → `graded_at`, 21일 정리), `OllamaClient`(`/api/tags` 확인, 연결 · 타임아웃만 재시도, 범위 재검증), `StrategyService`(규칙 시대 요약 + L1 최근 10회 성적 → 프롬프트 → 전략 · AI 5세트, 실패 시 기본값, 트랜잭션 밖 호출), `LottoBatchService` + `LottoScheduler`(기본 꺼짐, 21시 배치 · 04시 정리 KST).
 - Claude 실행: `./gradlew build` 56/56, live 1/1 (27.4초), 로컬 배치(`AI_ENABLED=true`) 1회 141초 — 4게임 전략 모두 Ollama 성공(fallback 0) · AI 5세트씩 20개 저장, 2차 실행은 Ollama 호출 없이 재사용. 8080 해제.
 - 발견 · 수정: 판정 로그 과다, 게임별 실패 격리, JDBC `serverTimezone` 9시간 밀림(D-06).
+
+## T-007 공개 API · 채팅 · Slack · Swagger + NAME_SEEDED(U-05) — DONE (2026-12-06, Codex 구현 · Claude 검증 · 수정)
+
+- 공개 API 6개(`PublicLottoService` + 나라별 얇은 컨트롤러), `PickEngine.nameSeeded`(정규화 후 기존 시드 추첨 재사용), 채팅(`/ws/chat`, 메모리, 간격 · 길이 · 링크 · 금칙어 · 차단 · Origin), Slack(`SlackWebhookClient` WebClient + 수집 실패 · 지연 · 복구 · AI 연속 실패 1회 알림, 커밋 뒤 전송 · 실패해도 진행), Swagger(prod 꺼짐).
+- Claude 실행: `./gradlew build` 70/70. bootRun 실호출: 4게임 games(ready) · stats · latest · recommendations, picks 3방식(" 홍길동 "="홍길동", "ＡＢＣ"="abc"), 400 4종 · 404 2종, Swagger 200, WebSocket 방송 · 간격 제한 · 잘못된 Origin 거부, 로그에 이름 · 생일 · 토큰 0건. 8080 해제.
+- Slack 실제 전송은 웹훅 URL이 비어 있어 미확인 (가짜 서버 테스트만).

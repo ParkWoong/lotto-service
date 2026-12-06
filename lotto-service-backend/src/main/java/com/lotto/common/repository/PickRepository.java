@@ -15,6 +15,8 @@ public interface PickRepository extends JpaRepository<Pick, Long> {
 
     List<Pick> findByGameAndDrawDate(String game, LocalDate drawDate);
 
+    List<Pick> findByStrategyIdAndAlgorithmOrderByIdAsc(Long strategyId, String algorithm);
+
     int countByStrategyIdAndAlgorithm(Long strategyId, String algorithm);
 
     @Modifying

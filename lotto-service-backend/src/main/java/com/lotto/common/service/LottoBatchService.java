@@ -31,6 +31,7 @@ public class LottoBatchService {
         boolean completed = false;
         try {
             collector.collect(null);
+            collector.checkDelays();
             stats.gradePending();
             games.games().keySet().stream()
                     .sorted()

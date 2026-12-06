@@ -27,7 +27,7 @@ class PickEngineTest {
 
     private final Clock clock = GameFixtures.clockAt("2026-12-07T00:00:00Z");
     private final GameRuleService rules = GameFixtures.rules(clock);
-    private final PickEngine engine = new PickEngine(rules, new PickProperties(MAX_COUNT), clock);
+    private final PickEngine engine = new PickEngine(rules, new PickProperties(MAX_COUNT, 20), clock);
 
     @ParameterizedTest
     @CsvSource({
@@ -41,6 +41,7 @@ class PickEngineTest {
         final List<List<Numbers>> batches = List.of(
                 engine.random(game, DRAW_DATE, MAX_COUNT),
                 engine.seeded(game, DRAW_DATE, BIRTHDAY, MAX_COUNT),
+                engine.nameSeeded(game, DRAW_DATE, "홍길동", MAX_COUNT),
                 engine.weighted(game, DRAW_DATE, MAX_COUNT, List.of(), new Weights(2, 1, 5), new Random(42)));
 
         for (final List<Numbers> picks : batches) {
@@ -56,15 +57,33 @@ class PickEngineTest {
     void seededPicksAreStableBySetNumber() {
         final List<Numbers> picks = engine.seeded("powerball", DRAW_DATE, BIRTHDAY, 2);
 
-        assertEquals(picks, new PickEngine(rules, new PickProperties(MAX_COUNT), clock)
+        assertEquals(List.of(
+                new Numbers(List.of(5, 6, 35, 53, 60), List.of(3)),
+                new Numbers(List.of(9, 17, 45, 60, 65), List.of(24))), picks);
+        assertEquals(picks, new PickEngine(rules, new PickProperties(MAX_COUNT, 20), clock)
                 .seeded("powerball", DRAW_DATE, BIRTHDAY, 2));
         assertEquals(List.of(picks.get(0)), engine.seeded("powerball", DRAW_DATE, BIRTHDAY, 1));
         assertNotEquals(picks.get(0), picks.get(1));
     }
 
     @Test
+    void normalizesNamesAndIncludesDrawDateInSeed() {
+        final List<Numbers> korean = engine.nameSeeded("loto6", DRAW_DATE, "홍길동", MAX_COUNT);
+        assertEquals(korean, engine.nameSeeded("loto6", DRAW_DATE, " 홍길동 ", MAX_COUNT));
+        assertEquals(korean, engine.nameSeeded("loto6", DRAW_DATE, "홍길동", MAX_COUNT));
+        assertNotEquals(korean, engine.nameSeeded("loto6", DRAW_DATE.plusDays(3), "홍길동", MAX_COUNT));
+
+        final List<Numbers> latin = engine.nameSeeded("powerball", DRAW_DATE, "ABC", MAX_COUNT);
+        assertEquals(latin, engine.nameSeeded("powerball", DRAW_DATE, "abc", MAX_COUNT));
+        assertEquals(latin, engine.nameSeeded("powerball", DRAW_DATE, "ＡＢＣ", MAX_COUNT));
+        assertEquals(1, engine.nameSeeded("loto6", DRAW_DATE, "😀".repeat(20), 1).size());
+        assertThrows(IllegalArgumentException.class,
+                () -> engine.nameSeeded("loto6", DRAW_DATE, "😀".repeat(21), 1));
+    }
+
+    @Test
     void rejectsCountsOutsideTheConfiguredRangeAndMissingOrFutureBirthdays() {
-        final PickEngine limited = new PickEngine(rules, new PickProperties(2), clock);
+        final PickEngine limited = new PickEngine(rules, new PickProperties(2, 20), clock);
 
         assertEquals(2, limited.random("loto6", DRAW_DATE, 2).size());
         assertThrows(IllegalArgumentException.class, () -> limited.random("loto6", DRAW_DATE, 0));

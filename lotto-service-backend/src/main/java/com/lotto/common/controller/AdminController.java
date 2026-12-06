@@ -1,5 +1,6 @@
 package com.lotto.common.controller;
 
+import com.lotto.common.chat.ChatHandler;
 import com.lotto.common.collector.DrawInput;
 import com.lotto.common.entity.AiStatus;
 import com.lotto.common.entity.CollectStatus;
@@ -22,7 +23,9 @@ import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -39,6 +42,7 @@ public class AdminController {
     private final GameProperties games;
     private final CollectStatusRepository statuses;
     private final AiStatusRepository aiStatuses;
+    private final ChatHandler chat;
 
     @PostMapping("${lotto.api.path.admin-collect}")
     public List<CollectResult> collect(@RequestBody(required = false) final CollectRequest request) {
@@ -50,8 +54,7 @@ public class AdminController {
         final ManualResult result = service.enter(input);
         final Draw draw = result.draw();
         return ResponseEntity.status(result.inserted() ? HttpStatus.CREATED : HttpStatus.OK)
-                .body(new DrawResponse(draw.getGame(), draw.getDrawDate(), draw.getDrawNo(),
-                        draw.getMainNumbers(), draw.getExtraNumbers(), draw.getSource()));
+                .body(DrawResponse.from(draw));
     }
 
     @GetMapping("${lotto.api.path.admin-collect-status}")
@@ -70,6 +73,21 @@ public class AdminController {
                 new AiSummary(ai.getConsecutiveFailures(), instant(ai.getLastSuccessAt()), ai.getLastError()));
     }
 
+    @DeleteMapping("${lotto.api.path.admin-chat-message}")
+    public ResponseEntity<Void> deleteMessage(@PathVariable("id") final String id) {
+        chat.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("${lotto.api.path.admin-chat-bans}")
+    public ResponseEntity<Void> ban(@RequestBody final BanRequest request) {
+        chat.ban(request.ip());
+        return ResponseEntity.noContent().build();
+    }
+
+    public record BanRequest(String ip) {
+    }
+
     private Instant instant(final LocalDateTime value) {
         return value == null ? null : value.toInstant(ZoneOffset.UTC);
     }
@@ -79,6 +97,11 @@ public class AdminController {
 
     public record DrawResponse(String game, LocalDate drawDate, Integer drawNo,
                                List<Integer> main, List<Integer> extra, String source) {
+
+        public static DrawResponse from(final Draw draw) {
+            return new DrawResponse(draw.getGame(), draw.getDrawDate(), draw.getDrawNo(),
+                    draw.getMainNumbers(), draw.getExtraNumbers(), draw.getSource());
+        }
     }
 
     public record StatusResponse(List<GameStatus> games, AiSummary ai) {

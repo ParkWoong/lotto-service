@@ -8,6 +8,8 @@ import com.lotto.common.entity.Draw;
 import com.lotto.common.entity.DrawPickStats;
 import com.lotto.common.entity.Pick;
 import com.lotto.common.entity.Strategy;
+import com.lotto.common.notify.SlackWebhookClient;
+import com.lotto.common.properties.NotifyProperties;
 import com.lotto.common.properties.RetentionProperties;
 import com.lotto.common.repository.AiStatusRepository;
 import com.lotto.common.repository.CollectStatusRepository;
@@ -17,6 +19,7 @@ import com.lotto.common.repository.PickRepository;
 import com.lotto.common.repository.StrategyRepository;
 import com.lotto.common.service.CollectService;
 import com.lotto.common.service.CollectService.Result;
+import com.lotto.common.service.DrawScheduleService;
 import com.lotto.common.service.GameRuleService;
 import com.lotto.common.service.GradeService;
 import com.lotto.common.service.StatsService;
@@ -25,7 +28,13 @@ import com.lotto.usa.collector.NyOpenDataClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.hamcrest.Matchers.endsWith;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -33,20 +42,30 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
 
 import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.WebSocket;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -63,9 +82,11 @@ import org.springframework.web.reactive.function.client.WebClient;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mysql.MySQLContainer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @Testcontainers
-@SpringBootTest(properties = {
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "lotto.api.admin-token=test-admin-token",
         "lotto.ai.enabled=false",
         "lotto.collector.japan.base-url=http://127.0.0.1:1/"
@@ -83,6 +104,12 @@ class LottoApplicationTest {
 
     @MockitoBean
     private NyOpenDataClient source;
+
+    @MockitoBean
+    private SlackWebhookClient slack;
+
+    @LocalServerPort
+    private int port;
 
     @Autowired
     private CollectService collector;
@@ -366,6 +393,309 @@ class LottoApplicationTest {
                     assertThat(pick.getMainNumbers()).hasSize(6).doesNotHaveDuplicates();
                     assertThat(pick.getExtraNumbers()).isEmpty();
                 });
+    }
+
+    @Test
+    void servesGamesAndGradedStatsOnTheSameAiComparisonDates() throws Exception {
+        final String game = "powerball";
+        final LocalDate oldest = LocalDate.parse("2025-10-01");
+        final LocalDate compared = oldest.plusDays(50);
+        final LocalDate pending = compared.plusDays(1);
+        final LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        draws.saveAll(IntStream.rangeClosed(0, 51).mapToObj(index -> {
+            final Draw draw = Draw.builder().game(game).drawDate(oldest.plusDays(index)).source("ADMIN")
+                    .mainNumbers(List.of(1, 2, 3, 4, 5)).extraNumbers(List.of(9)).createdAt(now).build();
+            if (index < 51) {
+                draw.markGraded(now);
+            }
+            return draw;
+        }).toList());
+        for (final LocalDate date : List.of(compared, pending)) {
+            strategies.save(Strategy.builder().game(game).drawDate(date).model("test-model")
+                    .coldWeight(new BigDecimal("0.2")).hotWeight(new BigDecimal("0.3")).recentWindow((short) 5)
+                    .createdAt(now).build());
+        }
+        stats.saveAll(List.of(
+                aggregate(game, compared, "WEIGHTED_AI", 1, 2, 10, 2, now),
+                aggregate(game, compared, "RANDOM", 6, 3, 9, 0, now),
+                aggregate(game, compared, "NAME_SEEDED", 0, 1, 1, 0, now),
+                aggregate(game, pending, "WEIGHTED_AI", 1, 5, 25, 5, now),
+                aggregate(game, oldest, "RANDOM", 1, 4, 20, 4, now)));
+        final CollectStatus healthy = new CollectStatus(game);
+        healthy.recordSuccess(now);
+        statuses.save(healthy);
+
+        mvc.perform(get("/api/games"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].ready").value(false))
+                .andExpect(jsonPath("$[0].nextDrawAt", endsWith("+09:00")))
+                .andExpect(jsonPath("$[3].game").value(game))
+                .andExpect(jsonPath("$[3].ready").value(true))
+                .andExpect(jsonPath("$[3].rule.extra.pool").value("SEPARATE"));
+        final CollectStatus alerted = statuses.findById(game).orElseThrow();
+        alerted.changeAlert(CollectStatus.DELAY, now);
+        statuses.save(alerted);
+        mvc.perform(get("/api/games"))
+                .andExpect(jsonPath("$[3].ready").value(false));
+
+        mvc.perform(get("/api/stats/draws").param("game", game))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows.length()").value(10));
+        mvc.perform(get("/api/stats/draws").param("game", game).param("limit", "51"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows.length()").value(50))
+                .andExpect(jsonPath("$.rows[0].drawDate").value(compared.toString()))
+                .andExpect(jsonPath("$.rows[0].totalPicks").value(6))
+                .andExpect(jsonPath("$.rows[0].ranks[0]").value(2))
+                .andExpect(jsonPath("$.rows[0].rank6Plus").value(3));
+        mvc.perform(get("/api/stats/ai").param("game", game))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.drawCount").value(1))
+                .andExpect(jsonPath("$.algorithms[0].algorithm").value("WEIGHTED_AI"))
+                .andExpect(jsonPath("$.algorithms[0].picks").value(2))
+                .andExpect(jsonPath("$.algorithms[0].avgMatchedExtra").value(1))
+                .andExpect(jsonPath("$.algorithms[1].algorithm").value("RANDOM"))
+                .andExpect(jsonPath("$.algorithms[1].picks").value(3))
+                .andExpect(jsonPath("$.algorithms[1].avgMatchedMain").value(3));
+        mvc.perform(get("/api/usa/powerball/draws/latest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.drawDate").value(pending.toString()))
+                .andExpect(jsonPath("$.extra[0]").value(9));
+        mvc.perform(get("/api/japan/powerball/draws/latest"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        mvc.perform(get("/api/korea/powerball/draws/latest"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void generatesAndStoresOnlyPicksAndServesRecommendations(@Autowired final StrategyService service)
+            throws Exception {
+        final String route = "/api/japan/loto6";
+        mvc.perform(get(route + "/recommendations")).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+
+        for (final String body : List.of(
+                """
+                {"algorithm":"RANDOM","count":1}
+                """, """
+                {"algorithm":"SEEDED","count":1,"birthday":"1990-05-17"}
+                """, """
+                {"algorithm":"NAME_SEEDED","count":1,"name":"홍길동"}
+                """)) {
+            mvc.perform(post(route + "/picks").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.sets[0].main.length()").value(6))
+                    .andExpect(jsonPath("$.sets[0].extra").isEmpty())
+                    .andExpect(jsonPath("$.name").doesNotExist())
+                    .andExpect(jsonPath("$.birthday").doesNotExist());
+        }
+        assertThat(picks.findAll()).extracting(Pick::getAlgorithm)
+                .containsExactlyInAnyOrder("RANDOM", "SEEDED", "NAME_SEEDED");
+        assertThat(picks.findAll()).allSatisfy(pick -> assertThat(pick.getStrategyId()).isNull());
+
+        for (final String name : List.of("", "   ", "가".repeat(21))) {
+            mvc.perform(post(route + "/picks").contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"algorithm":"NAME_SEEDED","count":1,"name":"%s"}
+                                    """.formatted(name)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        }
+        for (final String invalid : List.of(
+                """
+                {"algorithm":"WEIGHTED_AI","count":1}
+                """, """
+                {"algorithm":"NAME_SEEDED","count":1}
+                """, """
+                {"algorithm":"SEEDED","count":1,"birthday":"2025-02-30"}
+                """, """
+                {"algorithm":"RANDOM","count":1.5}
+                """, """
+                {"algorithm":"RANDOM","count":"1"}
+                """)) {
+            mvc.perform(post(route + "/picks").contentType(MediaType.APPLICATION_JSON).content(invalid))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        }
+        assertThat(picks.count()).isEqualTo(3);
+        final Strategy strategy = service.prepareNext("loto6");
+        mvc.perform(get(route + "/recommendations"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.drawDate").value(strategy.getDrawDate().toString()))
+                .andExpect(jsonPath("$.strategy.fallback").value(true))
+                .andExpect(jsonPath("$.strategy.createdAt", endsWith("Z")))
+                .andExpect(jsonPath("$.sets.length()").value(5));
+    }
+
+    @Test
+    void alertsOnceOnRepeatedConflictsAndRecoveryEvenIfSlackFails() {
+        final DrawInput original = powerball("2010-02-03", 17);
+        when(source.fetch("powerball")).thenReturn(Optional.of(List.of(original)));
+        when(slack.send(anyString())).thenReturn(SlackWebhookClient.Result.FAILED);
+        assertThat(collector.collect("powerball").get(0).result()).isEqualTo(Result.SUCCESS);
+        when(source.fetch("powerball")).thenReturn(Optional.of(List.of(powerball("2010-02-03", 18))));
+        for (int i = 0; i < 4; i++) {
+            assertThat(collector.collect("powerball").get(0).result()).isEqualTo(Result.FAILED);
+        }
+        verify(slack).send(contains("수집 3회 연속 실패"));
+        verify(slack, times(1)).send(anyString());
+        assertThat(statuses.findById("powerball").orElseThrow().getAlertState()).isEqualTo(CollectStatus.FAILURE);
+        assertThat(draws.count()).isEqualTo(1);
+
+        when(source.fetch("powerball")).thenReturn(Optional.of(List.of(powerball("2010-02-06", 18))));
+        assertThat(collector.collect("powerball").get(0).result()).isEqualTo(Result.SUCCESS);
+        assertThat(collector.collect("powerball").get(0).result()).isEqualTo(Result.NO_NEW);
+        verify(slack).send(contains("수집 복구"));
+        verify(slack, times(2)).send(anyString());
+        assertThat(statuses.findById("powerball").orElseThrow().getAlertState()).isEqualTo(CollectStatus.NONE);
+    }
+
+    @Test
+    void alertsOnceForMissingDueDrawAndRecoversWhenItArrives(
+            @Autowired final DrawScheduleService schedule, @Autowired final NotifyProperties notifications) {
+        final LocalDate due = schedule.latestDueDrawAt("powerball",
+                Clock.systemUTC().instant().minus(notifications.delayGrace())).toLocalDate();
+        when(slack.send(anyString())).thenReturn(SlackWebhookClient.Result.SENT);
+        collector.checkDelays();
+        collector.checkDelays();
+        verify(slack).send(contains("Powerball 수집 지연"));
+        assertThat(statuses.findById("powerball").orElseThrow().getAlertState()).isEqualTo(CollectStatus.DELAY);
+
+        when(source.fetch("powerball")).thenReturn(Optional.empty());
+        assertThat(collector.collect("powerball").get(0).result()).isEqualTo(Result.NO_NEW);
+        assertThat(statuses.findById("powerball").orElseThrow().getAlertState()).isEqualTo(CollectStatus.DELAY);
+        when(source.fetch("powerball")).thenReturn(Optional.of(List.of(powerball(due.toString(), 17))));
+        assertThat(collector.collect("powerball").get(0).result()).isEqualTo(Result.SUCCESS);
+        collector.checkDelays();
+        verify(slack).send(contains("Powerball 수집 복구"));
+        assertThat(statuses.findById("powerball").orElseThrow().getAlertState()).isEqualTo(CollectStatus.NONE);
+    }
+
+    @Test
+    void servesSwaggerWithoutAdminTokenAndDocumentsAdminHeader() throws Exception {
+        final String body = mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        final JsonNode paths = JsonMapper.builder().build().readTree(body).path("paths");
+        assertThat(paths.path("/api/games").path("get").isObject()).isTrue();
+        assertThat(paths.path(STATUS_URL).path("get").path("parameters").get(0).path("name").stringValue())
+                .isEqualTo(TOKEN_HEADER);
+    }
+
+    @Test
+    void chatsOverWebSocketAndSupportsAdminModeration() throws Exception {
+        final ChatPeer first = new ChatPeer(port);
+        final ChatPeer second = new ChatPeer(port);
+        try {
+            assertThat(first.event("HISTORY").path("messages").size()).isZero();
+            assertThat(second.event("HISTORY").path("messages").size()).isZero();
+
+            first.socket.sendText("{", true).join();
+            first.error("INVALID_MESSAGE");
+            first.send("럭키", "가".repeat(201));
+            first.error("TOO_LONG");
+            first.send("가".repeat(13), "안녕하세요");
+            first.error("INVALID_MESSAGE");
+            first.send("럭키", "https://example.test");
+            first.error("LINK_NOT_ALLOWED");
+            first.send("럭키", "씨발");
+            first.error("BLOCKED_WORD");
+
+            first.send("럭키", "좋아요.감사합니다");
+            final JsonNode message = first.event("MESSAGE");
+            final String id = message.path("id").stringValue();
+            assertThat(second.event("MESSAGE")).isEqualTo(message);
+            assertThat(message.path("text").stringValue()).isEqualTo("좋아요.감사합니다");
+            assertThat(message.path("sentAt").stringValue()).endsWith("Z");
+            assertThat(message.has("ip")).isFalse();
+            second.send("럭키", "간격 위반");
+            second.error("RATE_LIMITED");
+
+            final ChatPeer late = new ChatPeer(port);
+            try {
+                final JsonNode history = late.event("HISTORY").path("messages");
+                assertThat(history.size()).isEqualTo(1);
+                assertThat(history.get(0).path("id").stringValue()).isEqualTo(id);
+                assertThat(history.get(0).has("ip")).isFalse();
+            } finally {
+                late.socket.abort();
+            }
+
+            final String deleteRoute = "/api/admin/chat/messages/" + id;
+            mvc.perform(delete(deleteRoute)).andExpect(status().isUnauthorized());
+            mvc.perform(delete(deleteRoute).header(TOKEN_HEADER, TOKEN)).andExpect(status().isNoContent());
+            assertThat(first.event("DELETED").path("id").stringValue()).isEqualTo(id);
+            assertThat(second.event("DELETED").path("id").stringValue()).isEqualTo(id);
+            mvc.perform(delete(deleteRoute).header(TOKEN_HEADER, TOKEN)).andExpect(status().isNotFound());
+
+            final String bans = "/api/admin/chat/bans";
+            mvc.perform(post(bans).header(TOKEN_HEADER, TOKEN).contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"ip":"localhost"}
+                                    """))
+                    .andExpect(status().isBadRequest());
+            mvc.perform(post(bans).header(TOKEN_HEADER, TOKEN).contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"ip":"127.0.0.1"}
+                                    """))
+                    .andExpect(status().isNoContent());
+            first.send("럭키", "차단 대상");
+            first.error("BANNED");
+        } finally {
+            first.socket.abort();
+            second.socket.abort();
+        }
+    }
+
+    private DrawPickStats aggregate(final String game, final LocalDate date, final String algorithm, final int rank,
+            final int count, final int mainSum, final int extraSum, final LocalDateTime now) {
+        return DrawPickStats.builder().game(game).drawDate(date).algorithm(algorithm).prizeRank((byte) rank)
+                .pickCount(count).matchedMainSum(mainSum).matchedExtraSum(extraSum).createdAt(now).build();
+    }
+
+    private static final class ChatPeer implements WebSocket.Listener {
+
+        private final BlockingQueue<String> received = new LinkedBlockingQueue<>();
+        private final StringBuilder fragments = new StringBuilder();
+        private final JsonMapper mapper = JsonMapper.builder().build();
+        private final WebSocket socket;
+
+        private ChatPeer(final int port) {
+            socket = HttpClient.newHttpClient().newWebSocketBuilder().connectTimeout(Duration.ofSeconds(5))
+                    .buildAsync(URI.create("ws://127.0.0.1:" + port + "/ws/chat"), this)
+                    .orTimeout(5, TimeUnit.SECONDS).join();
+        }
+
+        @Override
+        public CompletionStage<?> onText(
+                final WebSocket webSocket, final CharSequence data, final boolean last) {
+            fragments.append(data);
+            if (last) {
+                received.add(fragments.toString());
+                fragments.setLength(0);
+            }
+            webSocket.request(1);
+            return null;
+        }
+
+        private void send(final String nickname, final String text) {
+            socket.sendText(mapper.writeValueAsString(Map.of(
+                    "type", "SEND", "nickname", nickname, "text", text)), true).join();
+        }
+
+        private JsonNode event(final String type) throws InterruptedException {
+            final String body = received.poll(5, TimeUnit.SECONDS);
+            assertThat(body).as("WebSocket event %s", type).isNotNull();
+            final JsonNode result = mapper.readTree(body);
+            assertThat(result.path("type").stringValue()).isEqualTo(type);
+            return result;
+        }
+
+        private void error(final String code) throws InterruptedException {
+            assertThat(event("ERROR").path("code").stringValue()).isEqualTo(code);
+        }
     }
 
     private Pick pick(final String game, final LocalDate date, final String algorithm, final Long strategyId,

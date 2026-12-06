@@ -12,7 +12,7 @@
 | T-004 | 공통 엔진: 생성 · 판정 · 대상 회차 (STEP 4) | Codex (+ Claude 검증) | DONE | T-003 |
 | T-005 | 수집: 일본 · 미국 + 백필 + 관리자 API + 수집 · 저장 로그(U-04) (STEP 5) | Codex (+ Claude 검증 · 수정) | DONE | T-004 |
 | T-006 | 집계 · 보관 · AI 전략 · L1 · 스케줄러 + 판정 · AI 호출 로그(U-04) (STEP 6) | Codex | DONE | T-005 |
-| T-007 | Slack 알림 · 채팅 · 나라별 API · Swagger + `NAME_SEEDED` 엔진 · 생성 API 검증(U-05) (STEP 7) | Codex | IN_PROGRESS | T-006 |
+| T-007 | Slack 알림 · 채팅 · 나라별 API · Swagger + `NAME_SEEDED` 엔진 · 생성 API 검증(U-05) (STEP 7) | Codex | DONE | T-006 |
 | T-008 | 프론트엔드 기능 위주 기본 화면 + 방식 선택(랜덤 · 내 생일 · 내 이름) · 입력칸(U-05) (STEP 8) | Codex | TODO | T-007 |
 | T-009 | 통합 검증 · README · FLOW 갱신 · Phase 1 보고 (STEP 9) | Codex 검증 · Claude 보고 | TODO | 전체 |
 
@@ -147,3 +147,9 @@
 - **완료 조건 · 필수 테스트:** `./gradlew build` 통과 (Claude가 실행). ① U-05: 같은 입력 → 같은 번호, `" 홍길동 "`=`"홍길동"`, `"ABC"`=`"abc"`=`"ＡＢＣ"`(전각), 회차가 다르면 다른 번호, 0자 · 공백만 · 21자 → API 400, 별도 풀 게임(Powerball) 정상 · 범위 안, 생일 방식 결과는 기존과 같음(회귀) ② 공개 API Testcontainers: games(ready) · stats/draws(판정된 회차만 · limit 상한) · stats/ai · latest · picks 3방식 저장 행(algorithm만, 이름 없음) · recommendations 200/404 · 잘못된 country 404 · `WEIGHTED_AI` 요청 400 ③ Slack: JDK `HttpServer`로 `ok` 성공 · 비-ok 실패 · 잘못된 URL 거부 · URL 비면 미전송, 연속 3회 → 1회만 · 복구 1회 · 알림 실패해도 수집 결과 정상, AI 3회 연속 실패 1회 ④ 채팅: 실제 WebSocket 클라이언트로 HISTORY · MESSAGE 방송 · 간격 위반 · 길이 · 링크 · 금칙어 · 차단 · 관리자 삭제 방송 ⑤ Swagger `/v3/api-docs` 200(관리자 토큰 없이), prod 프로필에선 비활성.
 - **금지:** 화면(T-008), 새 Flyway 마이그레이션(필요하면 "발견된 문제"에 보고), 하드코딩(경로 · 수치 · 정규식 · 금칙어 · 문구), Java 안 `@Query`, 이름 · 생일 · IP 원문 · 웹훅 URL 로깅, 커밋.
 - **보고:** M§7 형식.
+
+### T-007 결과 — DONE (2026-12-06)
+
+- Codex: 구현 · 테스트 작성 (샌드박스 Gradle 불가 → PARTIAL 보고). Claude가 의존성 받기 · 빌드 · bootRun 실호출.
+- **Claude 직접 수정 (리뷰 지적의 작은 수정):** ① `ChatHandler` — 기록이 12시간 동안 무제한으로 쌓임 → `history-limit`(100)개만 보관 ② 링크 정규식 — `좋아요.감사합니다`처럼 마침표 뒤 한글을 링크로 막음 → 최상위 도메인은 영문만 (테스트 추가) ③ API_CONTRACT 채팅 오류 코드를 구현과 맞춤 (`INVALID_NICKNAME` · `BANNED_WORD` → `INVALID_MESSAGE` · `BLOCKED_WORD`, 화면 구현 전이라 영향 없음).
+- 공개 경로는 계약 그대로, yml에서 나라 접두사(`/api/{country:japan}/{game}`) + 엔드포인트로 나눔.

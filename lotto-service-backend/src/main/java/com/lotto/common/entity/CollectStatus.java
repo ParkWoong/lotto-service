@@ -17,6 +17,10 @@ import lombok.NoArgsConstructor;
 @Table(name = "collect_status")
 public class CollectStatus {
 
+    public static final String NONE = "NONE";
+    public static final String FAILURE = "FAILURE";
+    public static final String DELAY = "DELAY";
+
     @Id
     @Column(name = "game", length = 20, nullable = false)
     private String game;
@@ -44,7 +48,7 @@ public class CollectStatus {
 
     public CollectStatus(final String game) {
         this.game = game;
-        this.alertState = "NONE";
+        this.alertState = NONE;
     }
 
     public void recordSuccess(final LocalDateTime at) {
@@ -58,6 +62,12 @@ public class CollectStatus {
         consecutiveFailures++;
         lastFailureAt = at;
         lastError = error;
+        updatedAt = at;
+    }
+
+    public void changeAlert(final String state, final LocalDateTime at) {
+        alertState = state;
+        alertedAt = NONE.equals(state) ? null : at;
         updatedAt = at;
     }
 }

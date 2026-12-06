@@ -15,6 +15,8 @@ public interface DrawPickStatsRepository extends JpaRepository<DrawPickStats, Lo
 
     List<DrawPickStats> findByGameAndDrawDate(String game, LocalDate drawDate);
 
+    List<DrawPickStats> findByGameAndDrawDateIn(String game, Collection<LocalDate> dates);
+
     List<DrawPickStats> findByGameAndDrawDateInAndAlgorithm(
             String game, Collection<LocalDate> dates, String algorithm);
 
