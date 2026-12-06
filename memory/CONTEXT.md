@@ -3,7 +3,7 @@
 > 새 세션은 이 파일부터 읽는다. 최종 갱신: 2026-12-06 (T-005 완료)
 
 - **목적:** 일본 · 미국(→ 한국 · 호주) 복권 당첨 번호 수집 + 번호 1~5세트 생성 + AI(Ollama) 가중치 전략 + 등수 집계 공개. 상세: `docs/ARCHITECTURE.md`
-- **현재 단계:** Phase 1. T-000 ~ T-009 DONE → **Phase 1 완료 보고** (`docs/PHASE1_REPORT.md`, 14 DONE). T-010 디자인 DONE · **Phase 1 완료, main 병합(`5d9dd10`)**. 원격 `https://github.com/ParkWoong/lotto-service` (public, 기본 브랜치 main). **다음 세션: 사용자 요청 — 디자인 · UI 전면 재작업** (T-010 Carnival 결과를 갈아엎음, 방향은 다음 세션에 사용자와 정함). 그 뒤 Phase 2 계획
+- **현재 단계:** Phase 1. T-000 ~ T-009 DONE → **Phase 1 완료 보고** (`docs/PHASE1_REPORT.md`, 14 DONE). T-010 디자인 DONE · **Phase 1 완료, main 병합(`5d9dd10`)**. 원격 `https://github.com/ParkWoong/lotto-service` (public, 기본 브랜치 main). **다음 세션: 사용자 요청 — 디자인 · UI 전면 재작업** (T-010 Carnival 결과를 갈아엎음, 방향은 다음 세션에 사용자와 정함 — 참고 이미지는 루트 `design-ref/`(Git 제외)에 있으면 먼저 본다). 그 뒤 Phase 2 계획
 - **데이터:** 로컬 DB에 ロト6 2,160 · ロト7 706 · MM 2,563 · PB 2,034회 (2026-12-06 적재)
 - **주의:** Codex 샌드박스는 네트워크 · Docker가 막혀 Gradle 빌드를 못 한다 → 빌드 · 통합 테스트 · bootRun은 Claude가 실행
 - **설계:** `docs/DATABASE.md` · `docs/API_CONTRACT.md`(+ 게임 규칙 yml 부록 A) · `docs/FLOW.md`
