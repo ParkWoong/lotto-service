@@ -27,3 +27,11 @@
 - 기존 `mysql-local`(mysql:8.4, 호스트 3306, 2026-12-03 생성, 중지 상태)은 다른 용도로 보여 건드리지 않았다.
 - Homebrew `mysql` 클라이언트는 9.5다. 서버는 컨테이너의 8.4이고, 클라이언트는 접속 확인에만 쓴다.
 - 미니 PC Ollama는 PowerShell `ollama serve`를 직접 켜 둔 상태다 (A§6-3-1). 창을 닫으면 끊긴다.
+
+## T-001 하네스 구성 — DONE (2026-12-06, Claude)
+
+- 구조: A§4-1 (`docs/` · `harness/` · `memory/` · `lotto-service-backend/` · `lotto-service-frontend/`), 루트 · 하위 `AGENTS.md`, `CLAUDE.md`, README 골격.
+- Git: `main`에 기획 문서 기준선, 이후 `dev`에서 작업. 원격 없음.
+- U-01: env를 프로필 이름(`.env.local` · `.env.dev` · `.env.prod`)으로 나누고 비밀값은 `.env.secret`에만. `.env.local` · `.env.secret` · `application-local.yml`은 Git 제외 (`git status`로 확인). 템플릿 파일 없음.
+- U-02: public 저장소 예정 → 커밋 전 비밀값 grep 검사 (DB 비밀번호 값 · 웹훅 · `PASSWORD=` 값: 제외 파일 외 0건).
+- 문서 변경: A§12 · A§16, M§4 · M§6(T-001 줄) · M§10 (U-01 반영).
