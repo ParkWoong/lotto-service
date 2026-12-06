@@ -35,3 +35,11 @@
 - U-01: env를 프로필 이름(`.env.local` · `.env.dev` · `.env.prod`)으로 나누고 비밀값은 `.env.secret`에만. `.env.local` · `.env.secret` · `application-local.yml`은 Git 제외 (`git status`로 확인). 템플릿 파일 없음.
 - U-02: public 저장소 예정 → 커밋 전 비밀값 grep 검사 (DB 비밀번호 값 · 웹훅 · `PASSWORD=` 값: 제외 파일 외 0건).
 - 문서 변경: A§12 · A§16, M§4 · M§6(T-001 줄) · M§10 (U-01 반영).
+
+## T-002 설계 — DONE (2026-12-06, Claude)
+
+- `docs/DATABASE.md`: `draw` · `strategy` · `pick` · `draw_pick_stats` · `collect_status` · `ai_status`. 보관 규칙 U-03 반영.
+- `docs/API_CONTRACT.md`: 공개 · 관리자 API, 오류 형식, 채팅 WebSocket 메시지, 부록 A 게임 규칙 yml 초안 (4게임, 규칙 시대).
+- `docs/FLOW.md`: 구성도 · 패키지 · 시퀀스 8개 · 데이터 흐름표. `npx -y @mermaid-js/mermaid-cli -i docs/FLOW.md -o /tmp/flowcheck/flow.md` → 10개 모두 ✅.
+- 실데이터 확인: NY Open Data Powerball 2,033회(2010-02-03~2026-12-02) · Mega Millions 2,563회(2002-05-17~2026-12-04), 규칙 시대 5+3개. Mega Ball 1~24는 데이터 + 공식 페이지로 확인. 원본 `harness/data-raw/T-002_*`.
+- 미확인(Q-05): Powerball 추첨 시각 · 등수 원문, 일본 등급 조건 원문, 楽天銀行 링크(403). ちゃおすワールド 파일 기본 URL은 A§8-2에 없어 T-005에서 확인.

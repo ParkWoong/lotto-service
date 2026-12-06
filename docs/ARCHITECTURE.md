@@ -27,7 +27,7 @@
 | 일본 | ロト6 | 1~43 중 6 | 보너스 1 · 같은 풀 | 월 · 목 | 5 | ちゃおすワールド | 1 |
 | 일본 | ロト7 | 1~37 중 7 | 보너스 2 · 같은 풀 | 금 | 6 | ちゃおすワールド | 1 |
 | 미국 | Powerball | 1~69 중 5 | Powerball 1~26 · 별도 풀 | 월 · 수 · 토 | 9 | NY Open Data | 1 |
-| 미국 | Mega Millions | 1~70 중 5 | Mega Ball · 별도 풀 | 화 · 금 | 9 | NY Open Data | 1 |
+| 미국 | Mega Millions | 1~70 중 5 | Mega Ball 1~24 · 별도 풀 | 화 · 금 | 9 | NY Open Data | 1 |
 | 한국 | 로또 6/45 | 1~45 중 6 | 보너스 1 · 같은 풀 | 토 | 5 | 동행복권 JSON | 2 |
 | 호주 | Saturday Lotto | 1~45 중 6 | 보조 2 · 같은 풀 | 토 | 6 | Lotterywest | 2 |
 | 호주 | Oz Lotto | 1~47 중 7 | 보조 3 · 같은 풀 | 화 | 7 | Lotterywest | 2 |
@@ -36,7 +36,7 @@
 | 호주 | 평일 게임 (§14-1) | 1~45 중 6 | 보조 2 · 같은 풀 | 월 · 수 · 금 | 6 | 확인 필요 | 2 |
 
 - 1단계는 **일본(같은 풀)과 미국(별도 풀 · 날짜 기준 회차)**으로 두 가지 번호 구조를 모두 검증해요. 한국 · 호주는 같은 엔진에 수집기만 붙이는 2단계 작업입니다.
-- 범위는 **현재 규칙 기준**이에요. Mega Ball 범위는 2025년 규칙 변경 후 값을 구현 전에 다시 확인합니다.
+- 범위는 **현재 규칙 기준**이에요. Mega Ball 1~24(2025-04-08~)는 NY Open Data와 공식 페이지로 확인했어요 (T-002, `harness/data-raw/T-002_rules_check.md`).
 - Monday & Wednesday Lotto는 2024년 5월 이후 결과가 없어요 (Weekday Windfall로 바뀐 것으로 보임). 서호주(WA)에는 Millionaire Medley가 있어요.
 - Super66, Cash 3, Lotto Strike처럼 숫자 자리를 맞히는 게임은 형태가 달라서 제외합니다.
 
@@ -122,7 +122,7 @@ lotto:
           divisions: [[6,0],[5,1],[5,0],[4,0],[3,0]]
       buy-links: [...]
 ```
-- 등수표 `divisions`는 `[본번호 일치 수, 추가 번호 일치 수]`의 목록이고, 1등부터 순서대로예요.
+- 등수표 `divisions`는 `[본번호 일치 수(정확히), 추가 번호 일치 수(이상)]`의 목록이고, 1등부터 순서대로 처음 맞는 것이 등수예요. 과거 규칙 시대는 검증용 범위만 둡니다 (D-04). 전체 초안: `docs/API_CONTRACT.md` 부록 A.
 - **규칙 시대:** 판정은 그 회차 날짜의 규칙으로 하고, 통계와 AI는 **현재 규칙 시대의 회차만** 씁니다.
 
 ### 5-2. 회차 식별
@@ -135,8 +135,11 @@ lotto:
 | `draw` | game, draw_date, draw_no(선택), main, extra, source | 영구 |
 | `pick` | game, draw_date(대상), main, extra, algorithm, strategy_id, prize_rank, matched_main, matched_extra, created_at | **3주** (AI 추천은 영구, §6-4) |
 | `strategy` | game, draw_date, cold_w, hot_w, window, reason, model, fallback, score(사후) | 영구 |
-| `draw_pick_stats` | game, draw_date, algorithm, rank, count, total_picks | 영구 |
-| `collect_status` | game, consecutive_failures, last_success_at, last_error, alerted_at | 게임당 1행 |
+| `draw_pick_stats` | game, draw_date, algorithm, prize_rank, pick_count, matched_main_sum, matched_extra_sum (D-03) | 영구 |
+| `collect_status` | game, consecutive_failures, last_success_at, last_error, alert_state, alerted_at | 게임당 1행 |
+| `ai_status` | consecutive_failures, last_success_at, last_error, alerted_at | 1행 |
+
+상세: [`DATABASE.md`](DATABASE.md)
 
 ## 6. 번호 생성과 AI
 
@@ -426,9 +429,8 @@ sequenceDiagram
 
 ## 14. 결정이 필요한 것
 1. **호주 평일 게임:** Weekday Windfall(전국)과 Millionaire Medley(WA) 중 무엇을 넣을지 (2단계 전까지)
-2. **1~2등 당첨 번호 보존 예외:** 3주가 지나도 남길지. 안 남기면 "실제로 당첨된 번호"는 3주 뒤 볼 수 없음
 
-해결됨: AI 추천 영구 보존 (§6-4 학습에 필요) · 일본 출처 ちゃおすワールド (사용자 결정) · 호주는 최근 10회부터 쌓기.
+해결됨: 1~2등 당첨 번호도 3주 뒤 정리, 회차별 등수 개수만 영구 (U-03) · AI 추천 영구 보존 (§6-4 학습에 필요) · 일본 출처 ちゃおすワールド (사용자 결정) · 호주는 최근 10회부터 쌓기.
 
 ## 15. 단계
 
@@ -448,3 +450,5 @@ sequenceDiagram
 | 2026-12-06 | – | §6-3-1 · §6-4-1 · §13 | Ollama 서버를 사용자 미니 PC(N100, Tailscale)로 확정하고 실측 반영. L3 학습은 무료 클라우드 GPU(Kaggle/Colab)에서 하고 미니 PC는 실행만 |
 | 2026-12-06 | – | §6-3-2 · §6-4-1 · §15 | 4B vs 9B 비교를 Phase 2에 추가. L3를 Kaggle CLI로 자동화(미니 PC 스크립트), 사람은 승격 승인만. `docs/FLOW.md`(전체 흐름 다이어그램) 작성을 T-002에 추가 |
 | 2026-12-06 | U-01 | §12 | 설정 · env 파일을 local · dev · prod 프로필 이름으로 나누고, 비밀값은 `.env.secret`으로 분리. local · secret만 Git 제외 |
+| 2026-12-06 | U-03 | §14 | 1~2등 당첨 번호 보존 예외 없음. 회차별 1~5등 개수(`draw_pick_stats`)만 영구 |
+| 2026-12-06 | D-03 · D-04 · D-05 | §3 · §5-1 · §5-3 | Mega Ball 1~24 확인, 등수표 의미 확정 · 과거 시대는 범위만, `draw_pick_stats`에 일치 수 합계, `ai_status` 테이블 추가 (T-002) |
