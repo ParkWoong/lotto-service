@@ -398,7 +398,7 @@ sequenceDiagram
 | GET | `/api/stats/draws?game=&limit=` | 회차별 등수 개수 (메인 표) |
 | GET | `/api/stats/ai?game=` | AI vs 랜덤 누적 성적 |
 | GET | `/api/{country}/{game}/draws/latest` | 최신 당첨 번호 |
-| POST | `/api/{country}/{game}/picks` | `{algorithm, count(1~5), birthday?}` → 번호 세트 목록 |
+| POST | `/api/{country}/{game}/picks` | `{algorithm, count(1~5), birthday?, name?}` → 번호 세트 목록 |
 | GET | `/api/{country}/{game}/recommendations` | 다음 회차 AI 5세트 + 전략 이유 |
 | POST | `/api/admin/collect` · `/api/admin/draws` | 수집 즉시 실행 · 직접 입력 |
 | GET | `/api/admin/collect/status` | 게임별 수집 상태 |

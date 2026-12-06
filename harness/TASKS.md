@@ -12,7 +12,7 @@
 | T-004 | 공통 엔진: 생성 · 판정 · 대상 회차 (STEP 4) | Codex (+ Claude 검증) | DONE | T-003 |
 | T-005 | 수집: 일본 · 미국 + 백필 + 관리자 API + 수집 · 저장 로그(U-04) (STEP 5) | Codex (+ Claude 검증 · 수정) | DONE | T-004 |
 | T-006 | 집계 · 보관 · AI 전략 · L1 · 스케줄러 + 판정 · AI 호출 로그(U-04) (STEP 6) | Codex | DONE | T-005 |
-| T-007 | Slack 알림 · 채팅 · 나라별 API · Swagger + `NAME_SEEDED` 엔진 · 생성 API 검증(U-05) (STEP 7) | Codex | TODO | T-006 |
+| T-007 | Slack 알림 · 채팅 · 나라별 API · Swagger + `NAME_SEEDED` 엔진 · 생성 API 검증(U-05) (STEP 7) | Codex | IN_PROGRESS | T-006 |
 | T-008 | 프론트엔드 기능 위주 기본 화면 + 방식 선택(랜덤 · 내 생일 · 내 이름) · 입력칸(U-05) (STEP 8) | Codex | TODO | T-007 |
 | T-009 | 통합 검증 · README · FLOW 갱신 · Phase 1 보고 (STEP 9) | Codex 검증 · Claude 보고 | TODO | 전체 |
 
@@ -128,3 +128,22 @@
 - Codex: 구현 · 테스트 작성 (샌드박스에서 Gradle 실행 불가 → PARTIAL 보고). Claude가 빌드 · live · 로컬 배치 실행.
 - **Claude 직접 수정 (리뷰 지적의 작은 수정):** ① `StatsService` — 번호 없는 회차(첫 실행 7,463회)마다 info 블록이 찍혀 로그가 넘침 → 해당 회차는 debug 한 줄, 전체는 `[GRADE] 판정 · 집계 완료` 요약 블록 ② `LottoBatchService` — 한 게임 전략 실패가 나머지 게임을 막지 않게 게임별 예외 격리 + `log.error`.
 - **발견:** `.env.local` `DB_URL`의 `serverTimezone=UTC`가 UTC 시각을 9시간 앞당김 (D-06 추가). URL에서 제거, README 예시 수정, 이번 배치가 쓴 행 +9시간 보정.
+
+## T-007 Slack 알림 · 채팅 · 공개 API · Swagger + NAME_SEEDED (U-05)
+
+- **작업 목표:** 방문자가 쓰는 공개 API(게임 목록 · 메인 표 · AI 성적 · 최신 번호 · 번호 생성 · AI 추천)와 채팅이 동작하고, 수집 · AI가 연속 실패하면 Slack으로 알림이 간다. 번호 생성에 `NAME_SEEDED`(U-05)를 더한다.
+- **담당:** Codex (write) → Claude 빌드 · bootRun 실호출 · 리뷰
+- **참조:** A§2 · §4-2 · §6-1 · §6-3-1(ai_status 알림) · §7 · §8-3 · §11-1 · §11-2, `docs/API_CONTRACT.md` 전체, `docs/FLOW.md` §3-2 · §3-3 · 채팅 · 알림 흐름, `docs/DATABASE.md` §5 · §6, `memory/USER_REQUIREMENTS.md` U-03 · U-04 · U-05, `AGENTS.md` §4 · §5
+- **수정 가능 파일:** `lotto-service-backend/build.gradle`(의존성 2개만: `spring-boot-starter-websocket`, `org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1`), `src/main/java/com/lotto/`(common · japan · usa 아래), `src/main/resources/`(`application*.yml` 중 커밋되는 것 · `messages.properties` · `META-INF/jpa-named-queries.properties`), `src/test/`. T-004 ~ T-006 파일은 아래 연결에 필요한 만큼만 고친다 (다시 설계하지 않음).
+- **작업 범위:**
+  1. **NAME_SEEDED (U-05):** `PickEngine.nameSeeded(game, drawDate, name, count)` — 정규화(앞뒤 공백 제거 → `Normalizer.Form.NFKC` → `toLowerCase(Locale.ROOT)`) 후 길이(코드 포인트) 1 ~ `lotto.pick.name-max-length: 20`, 밖이면 `IllegalArgumentException`. 시드 문자열 `game:drawDate:정규화한 이름:세트번호` → **기존 `seededRandom` · `uniformPick`을 그대로** 쓴다 (생일 방식과 공통 부분을 private 메서드 하나로 묶어 둘 다 호출. 복사 금지). 이름은 로그 · DB · 예외 메시지에 넣지 않는다.
+  2. **공개 API (API_CONTRACT §1):** `GET games` · `GET stats/draws`(limit 기본 10 · 최대 50, 설정값) · `GET stats/ai` · 나라별 `GET draws/latest` · `POST picks` · `GET recommendations`. 경로는 기존 `lotto.api.path.*`. 공통 로직은 `common/service`(예: 조회 · 번호 생성 서비스) 한 곳, 나라별 `japan/controller/JapanLottoController` · `usa/controller/UsaLottoController`는 얇게 (경로의 `{country}`가 컨트롤러 나라와 다르거나 게임의 country와 다르면 404). `picks`: `algorithm` `RANDOM` · `SEEDED` · `NAME_SEEDED`, `WEIGHTED_AI`·그 밖은 400, 방식별 필수 입력 검증, 만든 번호 `pick` 저장(입력값 저장 안 함), 대상 회차는 `DrawScheduleService`. `games.ready`: 그 게임에 `draw`가 있고 `collect_status.alert_state`가 `NONE`이면 true. 오류: 검증 400(`INVALID_REQUEST`), 없는 게임 · 추천 없음 404(`NOT_FOUND`) — `ErrorCode` · `GlobalExceptionHandler` 재사용. 시각 응답은 UTC `…Z`.
+  3. **관리자 상태 API 보강:** `GET admin/collect/status`에 API_CONTRACT의 `ai` 블록이 없으면 추가.
+  4. **채팅 (A§11-1, API_CONTRACT §3):** 일반 WebSocket `/ws/chat`(STOMP 없음, 경로 yml), 메모리 저장. 설정 `lotto.chat.*`: 메시지 간격 5s(IP당), 본문 200자, 닉네임 12자, 보관 12h, 기록 전송 최대 개수, 차단 시간, 링크 패턴, 금칙어 목록, 허용 Origin. 위반은 그 사람에게만 `ERROR`(코드 `RATE_LIMITED` · `TOO_LONG` · `BLOCKED_WORD` · `LINK_NOT_ALLOWED` · `BANNED` · `INVALID_MESSAGE`, 문구 `messages.properties`). 관리자 `DELETE admin/chat/messages/{id}`(204/404, `DELETED` 방송) · `POST admin/chat/bans`(204, IP 형식 검증). IP는 접속 원격 주소 (프록시 헤더는 신뢰하지 않음 — `shortcut:` 주석). IP는 다른 사용자에게 보내지 않고 로그엔 마스킹. 만료 정리는 접속 · 전송 때 하거나 단순 스케줄 (스케줄러 꺼져 있어도 동작해야 함).
+  5. **Slack (A§8-3 · §6-3-1):** `common/notify/SlackWebhookClient` — 참고 프로젝트 로직(아래)을 WebClient로: 웹훅 URL이 비면 보내지 않고 `[NOTIFY]` 건너뜀 로그, `https` + 호스트 `hooks.slack.com` · `hooks.slack-gov.com`(또는 테스트용 `http` localhost · 127.0.0.1)만, userInfo · fragment 있으면 거부, `{"text": …}` POST, 응답 2xx + 본문 `ok`면 성공. URL은 로그 · 예외 메시지에 넣지 않는다. 설정 `lotto.notify.slack.webhook-url: ${SLACK_WEBHOOK_URL:}`. **알림 규칙:** 수집 게임별 연속 실패 `lotto.notify.failure-threshold: 3` 도달 시 1회(`alert_state=FAILURE`), 지연(최근 예정 추첨 시각 + `lotto.notify.delay-grace` 지났는데 그 회차 없음) 1회(`DELAY`), 복구 시 1회 후 `NONE`. AI는 `ai_status` 연속 실패 3회(같은 설정) 시 1회(`alerted_at`), 성공 시 `alerted_at` NULL. 문구는 `messages.properties`(A§8-3 예 형식). **알림 실패는 수집 · 배치를 멈추지 않는다** (예외 잡고 `[NOTIFY]` 로그). 수집 충돌(덮어쓰기 거부)도 실패로 세어 같은 규칙. 지연 확인은 배치(`LottoBatchService`) 수집 직후.
+  6. **Swagger:** springdoc. 공개 · 관리자 API가 보이고 관리자 API에 `X-Admin-Token` 헤더 표시. `application-prod.yml`에서 `springdoc.api-docs.enabled: false` · `swagger-ui.enabled: false`. 관리자 토큰 필터가 Swagger 경로를 막지 않는지 확인.
+  7. **로그 (U-04):** `[NOTIFY]`(종류 · 게임 · 결과, URL 없음), 채팅은 연결 · 차단 · 삭제만 한 줄(본문 · 닉네임 · 이름 · 생일 없음, IP 마스킹).
+- **참고 코드 (읽기만):** `~/Documents/ChatGPT/깃-개인 프로젝트/technology-projects/spring-slack-notification-test/src/main/java/io/github/parkwoong/slack/SlackWebhookClient.java` · `SlackProperties.java` — 이 두 파일만. 그 프로젝트의 `.env*` · 설정 파일은 열지 않는다. Controller는 가져오지 않는다.
+- **완료 조건 · 필수 테스트:** `./gradlew build` 통과 (Claude가 실행). ① U-05: 같은 입력 → 같은 번호, `" 홍길동 "`=`"홍길동"`, `"ABC"`=`"abc"`=`"ＡＢＣ"`(전각), 회차가 다르면 다른 번호, 0자 · 공백만 · 21자 → API 400, 별도 풀 게임(Powerball) 정상 · 범위 안, 생일 방식 결과는 기존과 같음(회귀) ② 공개 API Testcontainers: games(ready) · stats/draws(판정된 회차만 · limit 상한) · stats/ai · latest · picks 3방식 저장 행(algorithm만, 이름 없음) · recommendations 200/404 · 잘못된 country 404 · `WEIGHTED_AI` 요청 400 ③ Slack: JDK `HttpServer`로 `ok` 성공 · 비-ok 실패 · 잘못된 URL 거부 · URL 비면 미전송, 연속 3회 → 1회만 · 복구 1회 · 알림 실패해도 수집 결과 정상, AI 3회 연속 실패 1회 ④ 채팅: 실제 WebSocket 클라이언트로 HISTORY · MESSAGE 방송 · 간격 위반 · 길이 · 링크 · 금칙어 · 차단 · 관리자 삭제 방송 ⑤ Swagger `/v3/api-docs` 200(관리자 토큰 없이), prod 프로필에선 비활성.
+- **금지:** 화면(T-008), 새 Flyway 마이그레이션(필요하면 "발견된 문제"에 보고), 하드코딩(경로 · 수치 · 정규식 · 금칙어 · 문구), Java 안 `@Query`, 이름 · 생일 · IP 원문 · 웹훅 URL 로깅, 커밋.
+- **보고:** M§7 형식.

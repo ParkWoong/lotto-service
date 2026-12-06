@@ -44,3 +44,4 @@
 - **T-006 DONE:** 56/56 + live 1/1. 로컬 배치로 4게임 AI 전략(전부 Ollama 성공) · AI 5세트 저장. JDBC `serverTimezone` 9시간 밀림 발견 → `.env.local` URL 수정 · 행 보정 · D-06 추가
 
 - **U-05 (2026-12-06):** 사용자 요구 추가 → 문서 반영 (A§2 · §6-1 · §11-3 · §16, API_CONTRACT, FLOW §3-2, DATABASE). T-007 · T-008 범위에 넣음
+- **T-007:** 블록 작성 → Codex (U-05 엔진 · API 포함)
