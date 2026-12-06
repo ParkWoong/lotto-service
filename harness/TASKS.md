@@ -13,7 +13,7 @@
 | T-005 | 수집: 일본 · 미국 + 백필 + 관리자 API + 수집 · 저장 로그(U-04) (STEP 5) | Codex (+ Claude 검증 · 수정) | DONE | T-004 |
 | T-006 | 집계 · 보관 · AI 전략 · L1 · 스케줄러 + 판정 · AI 호출 로그(U-04) (STEP 6) | Codex | DONE | T-005 |
 | T-007 | Slack 알림 · 채팅 · 나라별 API · Swagger + `NAME_SEEDED` 엔진 · 생성 API 검증(U-05) (STEP 7) | Codex | DONE | T-006 |
-| T-008 | 프론트엔드 기능 위주 기본 화면 + 방식 선택(랜덤 · 내 생일 · 내 이름) · 입력칸(U-05) (STEP 8) | Codex | TODO | T-007 |
+| T-008 | 프론트엔드 기능 위주 기본 화면 + 방식 선택(랜덤 · 내 생일 · 내 이름) · 입력칸(U-05) (STEP 8) | Codex | IN_PROGRESS | T-007 |
 | T-009 | 통합 검증 · README · FLOW 갱신 · Phase 1 보고 (STEP 9) | Codex 검증 · Claude 보고 | TODO | 전체 |
 
 ---
@@ -153,3 +153,25 @@
 - Codex: 구현 · 테스트 작성 (샌드박스 Gradle 불가 → PARTIAL 보고). Claude가 의존성 받기 · 빌드 · bootRun 실호출.
 - **Claude 직접 수정 (리뷰 지적의 작은 수정):** ① `ChatHandler` — 기록이 12시간 동안 무제한으로 쌓임 → `history-limit`(100)개만 보관 ② 링크 정규식 — `좋아요.감사합니다`처럼 마침표 뒤 한글을 링크로 막음 → 최상위 도메인은 영문만 (테스트 추가) ③ API_CONTRACT 채팅 오류 코드를 구현과 맞춤 (`INVALID_NICKNAME` · `BANNED_WORD` → `INVALID_MESSAGE` · `BLOCKED_WORD`, 화면 구현 전이라 영향 없음).
 - 공개 경로는 계약 그대로, yml에서 나라 접두사(`/api/{country:japan}/{game}`) + 엔드포인트로 나눔.
+
+## T-008 프론트엔드 기능 위주 기본 화면 (+ U-05 방식 선택)
+
+- **작업 목표:** 방문자가 메인에서 게임별 최신 번호 · 회차별 등수 표를 보고, 게임 페이지에서 번호를 만들고(랜덤 · 내 생일 · 내 이름, 1~5세트) AI 추천 5세트와 이유를 보고, 번호를 복사해 구매처로 가고, 채팅할 수 있다. **디자인은 하지 않는다** (T-010, Claude). 기능 · 연동 · 문구만.
+- **담당:** Codex (write) → Claude 백엔드 + 프론트 실행 · Playwright · 리뷰
+- **선행 준비 (Claude 완료):** `create-next-app@16.5.0`(App Router · TS · Tailwind · `src/`) 골격, `npm install`, `@playwright/test` + chromium. **Next.js 16은 학습 데이터와 다를 수 있다 — `node_modules/next/dist/docs/`에서 쓰는 API를 먼저 확인한다** (`lotto-service-frontend/AGENTS.md`).
+- **참조:** A§2(확률 고지) · §8-2(출처 문구) · §9(구매하러 가기) · §11-1 · §11-3 1단계, `docs/API_CONTRACT.md` §0 · §1 · §3, `docs/FLOW.md` §3-2 · §3-3, U-05, `lotto-service-frontend/AGENTS.md`
+- **수정 가능 파일:** `lotto-service-frontend/` 아래 (`package.json`은 `scripts`만 — 새 의존성 금지, `node_modules` · `AGENTS.md` 제외)
+- **작업 범위:**
+  1. **연동 방식:** 서버 컴포넌트는 `BACKEND_URL`(서버 전용 env, 기본 `http://localhost:8080`)로 직접 조회. 브라우저 요청(번호 생성)은 `next.config.ts` rewrites로 `/api/:path*` → 백엔드 (CORS 없이). 채팅은 `NEXT_PUBLIC_CHAT_WS_URL`(기본 `ws://localhost:8080/ws/chat`)로 직접 WebSocket. API 타입은 API_CONTRACT 그대로 한 파일에.
+  2. **메인 `/`:** `GET /api/games` → 게임마다 이름 · 다음 추첨일 · 최신 당첨 번호(`draws/latest`, 일본은 회차 번호 표시) · 회차별 등수 표(`stats/draws`, 최근 10회: 날짜 · 회차 · 총 번호 수 · 1~5등 개수 · 6등 이하) · 게임 페이지 링크. `ready=false`면 "준비 중".
+  3. **게임 페이지 `/[country]/[game]`:** 규칙 요약(본번호 범위 · 개수, 추가 번호), 다음 추첨일.
+     - **번호 만들기 (U-05):** 방식 선택 **랜덤 / 내 생일 / 내 이름** → 선택에 따라 생일(`type="date"`, 미래 날짜 막기) 또는 이름 입력칸(최대 20자 표시) + **세트 수 드롭다운 1~5 (기본 1)** + 만들기 버튼. `POST picks`(`RANDOM` · `SEEDED` · `NAME_SEEDED`). 결과: 세트별 번호(별도 풀은 추가 번호 구분), 세트 복사 · 전체 복사 버튼. 400이면 백엔드 `message` 표시. 생일 · 이름은 저장하지 않는다 (localStorage · URL · 콘솔 로그 금지).
+     - **AI 추천:** `recommendations` → 5세트 + "AI 설명"(`reason`) + 모델 · 기본값 여부(`fallback=true`면 "기본 전략" 표시). 404면 "준비 중". 생성 버튼과 같은 페이지 (위치 변경 없음).
+     - **구매하러 가기:** 게임의 `buyLinks`, 새 탭 `rel="noopener noreferrer"`, 문구 "외부 사이트 · 거주자만 구매 가능 · 연령 제한".
+     - **고지 (모든 게임 화면):** "추첨은 무작위이며 어떤 방식도 당첨 확률을 바꾸지 않습니다." + 출처: 일본 "출처: 비공식 집계 사이트, 공식 결과는 みずほ銀行에서 확인", 미국 "출처: NY Open Data". 문구는 한 파일(`src/` 아래 messages 모듈)에 모은다.
+  4. **채팅 `/chat`** (메인 · 게임 페이지에서 링크): 닉네임(12자) · 메시지(200자) 입력, `HISTORY` · `MESSAGE` · `DELETED` 반영, `ERROR`는 `message` 표시, 끊기면 "연결 끊김" + 재연결 버튼. 닉네임은 이 탭에서만 유지(sessionStorage 허용).
+  5. **폰트:** `next/font/google` 제거하고 시스템 폰트 (빌드 때 외부 요청 없음).
+  6. **Playwright 스모크 1개** (`npm run test:e2e`, `playwright.config.ts`, 서버는 이미 떠 있다고 가정 · `baseURL` env): 메인에 4게임 표 → Powerball 페이지 → 내 이름 `"홍길동"` 2세트 생성 → 다시 `" 홍길동 "` 생성 시 같은 번호 → AI 설명 보임 → 고지 문구 보임.
+- **완료 조건:** `npm run lint` · `npx tsc --noEmit` · `npm run build` 통과 (샌드박스에서 가능하면 실행, 안 되면 보고). Claude가 백엔드(local) + `npm run dev`로 화면 확인 · Playwright 실행.
+- **금지:** 디자인 작업(색 · 레이아웃 꾸미기 · 아이콘 · 애니메이션 — 기본 HTML 구조와 최소 간격만), 새 npm 의존성, Ollama 직접 호출, 백엔드 수정, "확률 UP" 류 문구, 비밀값 `NEXT_PUBLIC_*`, 커밋.
+- **보고:** M§7 형식.
