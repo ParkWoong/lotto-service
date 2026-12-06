@@ -52,3 +52,4 @@
 - **사용자 승인:** Slack 웹훅을 `.env.secret`에 등록(값 기록 안 함) → 직접 전송 `ok` · 앱 알림 SENT. T-010 디자인 · Push · main 병합 진행 승인
 - **T-010 DONE:** Hallmark redesign(Carnival, 시스템 글꼴), DESIGN.md 작성
 - **Push · 병합 (사용자 승인):** 전체 이력 비밀값 검사 0건 → GitHub `ParkWoong/lotto-service` public 생성, dev · main push, `dev` → `main` --no-ff 병합(`5d9dd10`), 기본 브랜치 main
+- **세션 종료 (2026-12-06):** 로컬 확인 후 사용자 결정 — 디자인 · UI를 전면 재작업한다 (다음 세션). 번호 생성이 백엔드 `PickEngine`에 있는 이유 설명. 서버 8080 · 3000 해제, 미커밋 없음
