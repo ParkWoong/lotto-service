@@ -19,6 +19,8 @@ management:
         include: health
 
 lotto:
+  pick:
+    max-count: 5
   games:
     loto6:
       country: japan

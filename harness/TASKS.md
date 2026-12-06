@@ -9,7 +9,7 @@
 | T-001 | 하네스 구성 (STEP 1) | Claude | DONE | T-000 |
 | T-002 | DB · API 계약 · 게임 규칙 · FLOW 설계 (STEP 2) | Claude | DONE | T-001 |
 | T-003 | 백엔드 골격 (STEP 3) | Codex (+ Claude 검증 · 리뷰 수정) | DONE | T-002 |
-| T-004 | 공통 엔진: 생성 · 판정 · 대상 회차 (STEP 4) | Codex | IN_PROGRESS | T-003 |
+| T-004 | 공통 엔진: 생성 · 판정 · 대상 회차 (STEP 4) | Codex (+ Claude 검증) | DONE | T-003 |
 | T-005 | 수집: 일본 · 미국 + 백필 + 관리자 API + 수집 · 저장 로그(U-04) (STEP 5) | Codex | TODO | T-004 |
 | T-006 | 집계 · 보관 · AI 전략 · L1 · 스케줄러 + 판정 · AI 호출 로그(U-04) (STEP 6) | Codex | TODO | T-005 |
 | T-007 | Slack 알림 · 채팅 · 나라별 API · Swagger (STEP 7) | Codex | TODO | T-006 |
@@ -79,3 +79,6 @@
 - **필수 테스트:** Codex 샌드박스에서 Gradle이 안 되면 그 사실만 보고 (Claude가 `GRADLE_USER_HOME="$PWD/.gradle-home" ./gradlew build` 실행).
 - **금지:** DB 쓰기 · 컨트롤러 · 스케줄러, 게임별 if 분기(규칙 데이터로만 처리), 하드코딩, 범위 밖 파일, 커밋.
 - **보고:** M§7 형식.
+- **결과:** DONE. Codex 보고 PARTIAL(샌드박스 Gradle 소켓 차단). Claude가 `./gradlew build` 실행 → 전체 35개 통과 (T-004 신규 29개: 규칙 조회 3 · 대상 회차 8(서머타임 포함) · 판정 10 · 생성 8). 클래스: `GameRuleService` · `DrawScheduleService` · `PickEngine`(`random` · `seeded` · `weighted`) · `GradeService.grade` · `Numbers`, 설정 `lotto.pick.max-count`.
+- **Claude 직접 수정:** `ClockConfig`를 `common/service` → `common/config`로 이동 (설정 클래스 위치 통일).
+- **다음 Task 메모:** 엔진은 잘못된 입력에 메시지 없는 `IllegalArgumentException`을 던진다 → API Task(T-007)에서 400(`INVALID_REQUEST`) · 404(알 수 없는 게임)로 바꿔 응답한다. SEEDED는 세트 번호마다 시드가 달라 세트끼리 같은 조합이 나올 확률이 아주 작게 남는다 (허용).

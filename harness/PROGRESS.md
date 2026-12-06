@@ -50,3 +50,8 @@
 - 설정 바인딩(게임 규칙 · AI · API 경로) + 시작 시 규칙 검증, 공통 예외, Flyway V1(6테이블), 엔티티 6 · 리포지토리 6, 번호 변환기.
 - Codex 샌드박스: 네트워크(services.gradle.org DNS)와 Docker 소켓이 막혀 빌드 · 통합 테스트를 못 함 → **이후 Task도 빌드 · 통합 테스트 · bootRun은 Claude가 실행**.
 - Claude 실행: `./gradlew build` 성공, 테스트 6/6 (실패 · 건너뜀 0), local bootRun health UP, 8080 종료. 하드코딩 · 금지 패턴 grep 0건.
+
+## T-004 공통 엔진 — DONE (2026-12-06, Codex 구현 · Claude 검증)
+
+- 생성(RANDOM · SEEDED · WEIGHTED), 판정(등수표 첫 일치), 대상 회차(Clock 주입, 현지 시각), 규칙 시대 조회. 게임별 분기 없음.
+- Claude 실행: `./gradlew build` 성공, 35/35 (실패 · 건너뜀 0). `ClockConfig` 위치만 직접 수정.

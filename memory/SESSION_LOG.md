@@ -23,3 +23,9 @@
 - **Task:** T-003 DONE (Codex 구현 → BLOCKED 보고 → Claude가 빌드 · 통합 테스트 · bootRun 실행, 리뷰 수정 4건 직접)
 - **테스트:** build 6/6, health UP
 - **다음:** T-004 Codex 위임
+
+## 2026-12-06 (계속) — U-04 · T-004
+
+- **사용자 결정:** U-04 수집 · 저장 · AI 호출 로그를 여러 줄 블록으로
+- **Task:** T-004 DONE (Codex 구현, Claude 빌드 35/35, ClockConfig 이동)
+- **다음:** T-005 블록 작성 (ちゃおすワールド 주소 확인) → Codex
