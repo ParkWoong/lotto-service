@@ -9,9 +9,9 @@
 | T-001 | 하네스 구성 (STEP 1) | Claude | DONE | T-000 |
 | T-002 | DB · API 계약 · 게임 규칙 · FLOW 설계 (STEP 2) | Claude | DONE | T-001 |
 | T-003 | 백엔드 골격 (STEP 3) | Codex (+ Claude 검증 · 리뷰 수정) | DONE | T-002 |
-| T-004 | 공통 엔진: 생성 · 판정 · 대상 회차 (STEP 4) | Codex | TODO | T-003 |
-| T-005 | 수집: 일본 · 미국 + 백필 + 관리자 API (STEP 5) | Codex | TODO | T-004 |
-| T-006 | 집계 · 보관 · AI 전략 · L1 · 스케줄러 (STEP 6) | Codex | TODO | T-005 |
+| T-004 | 공통 엔진: 생성 · 판정 · 대상 회차 (STEP 4) | Codex | IN_PROGRESS | T-003 |
+| T-005 | 수집: 일본 · 미국 + 백필 + 관리자 API + 수집 · 저장 로그(U-04) (STEP 5) | Codex | TODO | T-004 |
+| T-006 | 집계 · 보관 · AI 전략 · L1 · 스케줄러 + 판정 · AI 호출 로그(U-04) (STEP 6) | Codex | TODO | T-005 |
 | T-007 | Slack 알림 · 채팅 · 나라별 API · Swagger (STEP 7) | Codex | TODO | T-006 |
 | T-008 | 프론트엔드 기능 위주 기본 화면 (STEP 8) | Codex | TODO | T-007 |
 | T-009 | 통합 검증 · README · FLOW 갱신 · Phase 1 보고 (STEP 9) | Codex 검증 · Claude 보고 | TODO | 전체 |

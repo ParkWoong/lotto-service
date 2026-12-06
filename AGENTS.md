@@ -64,7 +64,27 @@ final ErrorResponse error = ErrorResponse
 ```
 
 - 상수: `private static final` + UPPER_SNAKE_CASE
-- 로그: `@Slf4j`의 `log`, 형식 `log.info("[TAG] key: {}, key2: {}", v1, v2);` — 문자열 연결 금지, 민감정보 마스킹
+- 로그: `@Slf4j`의 `log`, 한 줄 형식 `log.info("[TAG] key: {}, key2: {}", v1, v2);` — 문자열 연결 금지, 민감정보 마스킹
+- **수집 · 저장 · AI 호출 로그 (U-04):** 작업 단위의 시작 · 결과는 **여러 줄 블록**(텍스트 블록 + `{}` 자리표시자, 키 정렬)으로 읽기 좋게 남긴다. 건별 반복 로그는 `debug` 한 줄. AI 응답 원문은 `debug`로 앞부분만 (길이는 설정값). 웹훅 URL · 토큰 · 비밀번호는 남기지 않는다.
+
+```java
+log.info("""
+
+        [COLLECT] 수집 완료
+          game     : {}
+          fetched  : {}
+          inserted : {}
+          latest   : {}
+          elapsed  : {}ms""", game, fetched, inserted, latestDrawDate, elapsedMs);
+```
+
+  | 태그 | 남길 때 |
+  |---|---|
+  | `[COLLECT]` | 수집 시작 · 원본 받음(건수 · 크기 · 소요) · 검증 실패(이유) · 저장 결과(새 회차 · 건너뜀 · 최신 회차) |
+  | `[GRADE]` · `[STATS]` · `[CLEANUP]` | 판정 · 집계 · 보관 정리 결과(대상 회차 · 건수) |
+  | `[AI]` | `/api/tags` 확인 결과 · 요청(게임 · 대상 회차 · 모델 · 프롬프트 길이) · 응답(소요 · 토큰 · 전략 값 · fallback 여부와 이유) · 재시도 |
+  | `[SCHEDULER]` | 배치 시작 · 끝 · 전체 소요 |
+  | `[NOTIFY]` | Slack 전송 결과 (URL 제외) |
 
 ### 4.2 우선 사용 어노테이션
 

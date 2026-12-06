@@ -411,6 +411,7 @@ sequenceDiagram
 - **API 경로:** `@GetMapping("${lotto.api.path.xxx}")` 처럼 yml에서 읽는다.
 - **쿼리:** 파생 메서드(`findBy…`) 우선. 직접 쓰는 JPQL은 `META-INF/jpa-named-queries.properties`에 둔다. Java 코드 안 `@Query` 문자열 금지.
 - **문구:** 오류 메시지는 `messages.properties`, AI 프롬프트는 `resources/prompts/`.
+- **로그 (U-04):** 수집 · 저장 · 판정 · AI 호출 · 알림은 SLF4J 여러 줄 블록으로 남긴다. 형식은 `AGENTS.md` §4.1.
 - **스키마:** Flyway `V{n}__{설명}.sql`, `ddl-auto: validate`.
 - **스타일:** retro-japan `AGENTS.md` §4와 같은 규칙 (Lombok `@Getter`/`@Builder`/`@RequiredArgsConstructor`/`@Slf4j`, `final` 지역 변수, `@ControllerAdvice` + `ErrorResponse`, `@Data` 금지 등).
 
@@ -452,3 +453,4 @@ sequenceDiagram
 | 2026-12-06 | U-01 | §12 | 설정 · env 파일을 local · dev · prod 프로필 이름으로 나누고, 비밀값은 `.env.secret`으로 분리. local · secret만 Git 제외 |
 | 2026-12-06 | U-03 | §14 | 1~2등 당첨 번호 보존 예외 없음. 회차별 1~5등 개수(`draw_pick_stats`)만 영구 |
 | 2026-12-06 | D-03 · D-04 · D-05 | §3 · §5-1 · §5-3 | Mega Ball 1~24 확인, 등수표 의미 확정 · 과거 시대는 범위만, `draw_pick_stats`에 일치 수 합계, `ai_status` 테이블 추가 (T-002) |
+| 2026-12-06 | U-04 | §12 | 수집 · 저장 · AI 호출 과정을 SLF4J 여러 줄 블록으로 로깅 (`AGENTS.md` §4.1) |
