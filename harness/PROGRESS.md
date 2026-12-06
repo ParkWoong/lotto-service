@@ -1,0 +1,29 @@
+# PROGRESS
+
+## T-000 환경 점검 — DONE (2026-12-06, Claude)
+
+| 항목 | 결과 | 확인 방법 |
+|---|---|---|
+| Java 17 | ✅ OpenJDK 17.0.15 (Homebrew, arm64) | `/usr/libexec/java_home -V` |
+| Node | ✅ v25.5.0 · npm 11.8.0 | `node -v` |
+| Docker | ✅ 29.6.2 (Docker Desktop, 꺼져 있어서 Claude가 실행) | `docker info` |
+| MySQL | ✅ 8.4.10 컨테이너 `lotto-mysql` · `127.0.0.1:3307` · DB `lotto` · 사용자 `lotto` · utf8mb4 / utf8mb4_0900_ai_ci · 볼륨 `lotto-mysql-data` · `--restart unless-stopped`. 접속 정보는 `lotto-service-backend/.env.local` · `.env.secret`(D-02 · U-01). 사용자 요청으로 비밀번호를 지정값으로 바꿔 컨테이너 재생성(빈 DB) | `mysql -h127.0.0.1 -P3307 -ulotto lotto -e "select version()"` |
+| Tailscale | ✅ 맥 `100.80.211.57`, 미니 PC `100.94.80.30` 보임 | `tailscale status` |
+| Ollama `/api/tags` | ✅ `qwen3.5:4b`(Q4_K_M, capabilities: completion · vision · tools · thinking) 존재, 0.25초 | `curl http://100.94.80.30:11434/api/tags` |
+| A§6-3-1 curl 예시 | ✅ HTTP 200 · **23.0초** (total_duration 21.8초 · load 5.1초 · eval 80토큰 / 13.7초 ≈ 5.8토큰/초) | 아래 응답 전문 |
+| JSON 스키마 출력 | ✅ 4개 필드 모두 범위 안 (`cold 0.2 · hot 0.3 · window 5`) | |
+| `think: false` | ✅ 응답에 thinking 필드 없음 | |
+| Codex | ✅ codex-cli 0.173.0 | `codex --version` |
+| 포니테일 | ✅ Claude: SessionStart 훅 활성(full) · Codex: `~/.codex/config.toml`에 `ponytail@ponytail` 훅 session_start · user_prompt_submit(· subagent_start) | |
+| 디자인 스킬 | ✅ `hallmark:hallmark`, `unslop:unslop` 로드됨 | 스킬 목록 |
+| Spring Boot 버전 | 4.2.0 결정 (D-01) | Maven Central metadata |
+
+### Ollama 응답 전문 (원본: `harness/data-raw/T-000_ollama_chat.txt`)
+```json
+{"model":"qwen3.5:4b","created_at":"2026-12-06T07:19:19.5151522Z","message":{"role":"assistant","content":"{\n  \"cold_weight\": 0.2,\n  \"hot_weight\": 0.3,\n  \"recent_window\": 5,\n  \"reason\": \"최근 5 회 데이터에서 자주 나온 번호를 가중치 높게 반영하고, 차분한 분석을 통해 전략을 수립했습니다.\"\n}"},"done":true,"done_reason":"stop","total_duration":21817484700,"load_duration":5144528800,"prompt_eval_count":51,"prompt_eval_cached_count":0,"prompt_eval_duration":2952983000,"eval_count":80,"eval_duration":13712365000}
+```
+
+### 메모
+- 기존 `mysql-local`(mysql:8.4, 호스트 3306, 2026-12-03 생성, 중지 상태)은 다른 용도로 보여 건드리지 않았다.
+- Homebrew `mysql` 클라이언트는 9.5다. 서버는 컨테이너의 8.4이고, 클라이언트는 접속 확인에만 쓴다.
+- 미니 PC Ollama는 PowerShell `ollama serve`를 직접 켜 둔 상태다 (A§6-3-1). 창을 닫으면 끊긴다.
