@@ -14,7 +14,7 @@
 | T-006 | 집계 · 보관 · AI 전략 · L1 · 스케줄러 + 판정 · AI 호출 로그(U-04) (STEP 6) | Codex | DONE | T-005 |
 | T-007 | Slack 알림 · 채팅 · 나라별 API · Swagger + `NAME_SEEDED` 엔진 · 생성 API 검증(U-05) (STEP 7) | Codex | DONE | T-006 |
 | T-008 | 프론트엔드 기능 위주 기본 화면 + 방식 선택(랜덤 · 내 생일 · 내 이름) · 입력칸(U-05) (STEP 8) | Codex | DONE | T-007 |
-| T-009 | 통합 검증 · README · FLOW 갱신 · Phase 1 보고 (STEP 9) | Codex 검증 · Claude 보고 | TODO | 전체 |
+| T-009 | 통합 검증 · README · FLOW 갱신 · Phase 1 보고 (STEP 9) | Codex 검증 · Claude 보고 | IN_PROGRESS | 전체 |
 
 ---
 
@@ -181,3 +181,15 @@
 - Codex: 화면 3개(`/` · `/[country]/[game]` · `/chat`) + 스모크, 샌드박스에서 lint · tsc · build 통과.
 - Claude: 골격 · 의존성 설치(샌드박스 네트워크 없음), 백엔드(local) + `next start`로 Playwright 1/1, 스크린샷으로 메인 4게임 표 · 이름 방식 3세트 · AI 추천 · 구매 링크 · 고지 · 채팅 연결 확인. 코드 수정 없음.
 - 남은 것: 기존 로컬 전략 3개의 AI 설명에 "확률을 높였습니다"가 남아 있음 (프롬프트 수정 전 생성, 다음 회차부터 새 프롬프트). 빌드 경고 "홈 폴더의 package-lock.json 무시"는 저장소 밖 파일이라 무해.
+
+## T-009 통합 검증 · README · FLOW 갱신 · Phase 1 보고
+
+- **작업 목표:** M§9 Definition of Done 전 항목을 실제로 실행해 확인하고, 문서를 실제 코드와 맞춘 뒤 `docs/PHASE1_REPORT.md`로 보고한다.
+- **분담:** Codex 샌드박스는 네트워크 · Docker가 없어 실행 검증을 못 하므로 **문서 갱신(정적 대조)은 Codex, 실행 검증 · 보고서는 Claude**. 서로 다른 파일만 수정한다.
+- **Codex (write):**
+  - **수정 가능 파일:** `docs/FLOW.md`, `README.md`(루트), `lotto-service-backend/README.md`
+  - `docs/FLOW.md`: 모든 다이어그램의 이름을 실제 구현과 맞춘다 — 클래스(`CollectService` · `ChaosWorldClient` · `NyOpenDataClient` · `StatsService` · `StrategyService` · `OllamaClient` · `LottoBatchService` · `LottoScheduler` · `PublicLottoService` · 나라별 컨트롤러 · `ChatHandler` · `CollectAlertService` · `SlackWebhookClient` 등, 코드에서 확인), 테이블 · 컬럼, API 경로 키(`lotto.api.path.*`) · 설정 키. 구현에 없는 단계는 지우거나 "Phase 2"로 표시, 구현에 있는데 빠진 흐름(배치 지연 확인 · 알림 전송 시점 · NAME_SEEDED)은 추가. Mermaid 문법 유지.
+  - 루트 `README.md`: 한국어 전체 실행 가이드 — 준비물(JDK 17 · Docker · Node · Tailscale), MySQL 컨테이너 실행, env 파일 표(키 목록만, 값 · 비밀값 금지), 백엔드 실행 · 테스트(`-PincludeTags=live` 포함), 프론트 실행 · 스모크, 스케줄러 · AI 켜는 env, 관리자 API 호출 예(토큰은 `.env.secret`에서 읽는다고만), Swagger 주소, `docs/FLOW.md` 링크. 기존 내용은 유지 · 보강.
+  - **금지:** 코드 수정, 비밀값 · 실제 토큰 · IP 외 개인 정보 기재, 커밋.
+- **Claude:** M§9 항목별 실제 실행 — 백엔드 build + live, 프론트 lint · tsc · build · e2e, 재수집 중복 0, Ollama 정상 · 연결 실패 실호출 각 1회, 하드코딩 grep, 실데이터 화면 → `docs/PHASE1_REPORT.md` + `harness` · `memory` 갱신 → 커밋.
+- **완료 조건:** M§9 각 항목이 DONE / PARTIAL / BLOCKED로 근거와 함께 보고서에 있다. 외부 요인(웹훅 없음 등)은 PARTIAL로 적는다.
