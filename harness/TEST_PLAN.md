@@ -13,3 +13,6 @@
 | 1~5세트 생성 · 같은 풀 / 별도 풀 · SEEDED 결정성 · 판정 · 대상 회차 | T-004 | unit | `GRADLE_USER_HOME="$PWD/.gradle-home" ./gradlew build` | 성공. 신규 29개 포함 35/35. 4게임 개수 · 범위 · 정렬, ロト7 6등(3+1 · 3+2), Powerball 9등 · 1+0 낙첨, 서머타임 주간 대상 회차 | 2026-12-06 |
 | 실제 과거 당첨 번호 적재 · 재수집 중복 없음 | T-005 | live | `bootRun`(local) + `POST /api/admin/collect` 2회 + 행 수 · 날짜 중복 SQL | 성공. 4게임 2,160 / 706 / 2,563 / 2,034회, 2차 `NO_NEW` · 행 수 동일 (일본 2차는 요청 간격으로 미요청) | 2026-12-06 |
 | 수집 검증 · 충돌 · 관리자 API · 시각 저장 | T-005 | unit/e2e | `./gradlew build` | 성공. 48/48. 파서 · 클라이언트(JDK HttpServer: 정상 · 403 · 타임아웃), Testcontainers: 2회 수집 동일 · 충돌 거부 · 검증 실패 0건 · 간격 · 401/201/200/409/400, UTC 저장 회귀 | 2026-12-06 |
+| Ollama 정상 · 범위 밖 · 깨진 JSON · 타임아웃 · 연결 거부 / 판정 · 집계 · 21일 정리 / 재호출 방지 / 스케줄러 기본 꺼짐 | T-006 | mock/e2e | `./gradlew build` | 성공. 56/56 (JDK HttpServer 5종, Testcontainers 집계 · 정리) | 2026-12-06 |
+| Ollama 실호출 (미니 PC) | T-006 | live | `OLLAMA_URL=http://100.94.80.30:11434 ./gradlew test -PincludeTags=live` | 성공. 1/1, 27.4초 | 2026-12-06 |
+| 로컬 배치 1회 (수집 → 판정 → 전략 · AI 5세트) | T-006 | live | `bootRun`(local, `SCHEDULER_ENABLED=true` · 매분 cron · `AI_ENABLED=true`) | 성공. 4게임 fallback 0, 전략 4 · AI 번호 20, 미판정 0, 2차 실행 Ollama 호출 0 · 시각 UTC 정상 | 2026-12-06 |

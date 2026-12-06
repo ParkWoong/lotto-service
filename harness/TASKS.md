@@ -11,7 +11,7 @@
 | T-003 | 백엔드 골격 (STEP 3) | Codex (+ Claude 검증 · 리뷰 수정) | DONE | T-002 |
 | T-004 | 공통 엔진: 생성 · 판정 · 대상 회차 (STEP 4) | Codex (+ Claude 검증) | DONE | T-003 |
 | T-005 | 수집: 일본 · 미국 + 백필 + 관리자 API + 수집 · 저장 로그(U-04) (STEP 5) | Codex (+ Claude 검증 · 수정) | DONE | T-004 |
-| T-006 | 집계 · 보관 · AI 전략 · L1 · 스케줄러 + 판정 · AI 호출 로그(U-04) (STEP 6) | Codex | IN_PROGRESS | T-005 |
+| T-006 | 집계 · 보관 · AI 전략 · L1 · 스케줄러 + 판정 · AI 호출 로그(U-04) (STEP 6) | Codex | DONE | T-005 |
 | T-007 | Slack 알림 · 채팅 · 나라별 API · Swagger (STEP 7) | Codex | TODO | T-006 |
 | T-008 | 프론트엔드 기능 위주 기본 화면 (STEP 8) | Codex | TODO | T-007 |
 | T-009 | 통합 검증 · README · FLOW 갱신 · Phase 1 보고 (STEP 9) | Codex 검증 · Claude 보고 | TODO | 전체 |
@@ -122,3 +122,9 @@
 - **필수 테스트:** 샌드박스에서 Gradle이 안 되면 한 번만 시도하고 보고만. Claude가 `./gradlew build`, `./gradlew test -PincludeTags=live`(Tailscale), 로컬 DB로 배치 1회(`AI_ENABLED=true`) 실행 후 4게임 전략 · AI 5세트 저장을 확인한다.
 - **금지:** Slack · 채팅 · 나라별 controller(T-007), 새 관리자 API, 트랜잭션 안 외부 호출, 프롬프트 · 수치 하드코딩, Java 안 `@Query` 문자열, 커밋.
 - **보고:** M§7 형식.
+
+### T-006 결과 — DONE (2026-12-06)
+
+- Codex: 구현 · 테스트 작성 (샌드박스에서 Gradle 실행 불가 → PARTIAL 보고). Claude가 빌드 · live · 로컬 배치 실행.
+- **Claude 직접 수정 (리뷰 지적의 작은 수정):** ① `StatsService` — 번호 없는 회차(첫 실행 7,463회)마다 info 블록이 찍혀 로그가 넘침 → 해당 회차는 debug 한 줄, 전체는 `[GRADE] 판정 · 집계 완료` 요약 블록 ② `LottoBatchService` — 한 게임 전략 실패가 나머지 게임을 막지 않게 게임별 예외 격리 + `log.error`.
+- **발견:** `.env.local` `DB_URL`의 `serverTimezone=UTC`가 UTC 시각을 9시간 앞당김 (D-06 추가). URL에서 제거, README 예시 수정, 이번 배치가 쓴 행 +9시간 보정.

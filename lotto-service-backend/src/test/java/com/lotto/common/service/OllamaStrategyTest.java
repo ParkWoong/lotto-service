@@ -1,0 +1,272 @@
+package com.lotto.common.service;
+
+import com.lotto.common.ai.OllamaClient;
+import com.lotto.common.ai.OllamaClient.Failure;
+import com.lotto.common.config.PropertiesConfig;
+import com.lotto.common.entity.AiStatus;
+import com.lotto.common.entity.Draw;
+import com.lotto.common.entity.DrawPickStats;
+import com.lotto.common.entity.Strategy;
+import com.lotto.common.properties.AiProperties;
+import com.lotto.common.properties.PickProperties;
+import com.lotto.common.repository.AiStatusRepository;
+import com.lotto.common.repository.DrawPickStatsRepository;
+import com.lotto.common.repository.DrawRepository;
+import com.lotto.common.repository.PickRepository;
+import com.lotto.common.repository.StrategyRepository;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.support.ResourceBundleMessageSource;
+import org.springframework.data.domain.Limit;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.reactive.function.client.WebClient;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+class OllamaStrategyTest {
+
+    private static final String GAME = "powerball";
+    private static final Clock CLOCK = GameFixtures.clockAt("2026-12-06T00:00:00Z");
+    private static final LocalDate DATE = LocalDate.parse("2026-12-05");
+    private static final String DECISION = """
+            {"cold_weight":0.2,"hot_weight":0.3,"recent_window":5,"reason":"전략 설명"}
+            """;
+    private static final ApplicationContextRunner CONFIG = new ApplicationContextRunner()
+            .withInitializer(new ConfigDataApplicationContextInitializer())
+            .withUserConfiguration(PropertiesConfig.class)
+            .withPropertyValues("lotto.ai.enabled=true");
+    private static final JsonMapper MAPPER = JsonMapper.builder().build();
+
+    @ParameterizedTest
+    @EnumSource(Scenario.class)
+    void storesStrategyOrFallbackWithExpectedAttempts(final Scenario scenario) throws IOException {
+        final Queue<String> attempts = new ConcurrentLinkedQueue<>();
+        final Queue<String> requests = new ConcurrentLinkedQueue<>();
+        final HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        final String url = "http://127.0.0.1:" + server.getAddress().getPort();
+
+        CONFIG.withPropertyValues("lotto.ai.url=" + url, "lotto.ai.model=test-model",
+                "lotto.ai.connect-timeout=1s", "lotto.ai.read-timeout=2s",
+                "lotto.ai.retry.max-attempts=2", "lotto.ai.retry.backoff=5ms").run(context -> {
+                    final AiProperties ai = context.getBean(AiProperties.class);
+                    server.createContext(ai.healthPath(), exchange -> respond(exchange,
+                            """
+                            {"models":[{"name":"test-model","model":"test-model","size":123}]}
+                            """));
+                    server.createContext(ai.path(), exchange -> {
+                        requests.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+                        if (scenario != Scenario.TIMEOUT) {
+                            final String content = switch (scenario) {
+                                case OUT_OF_RANGE -> DECISION.replace("0.2", "1.2");
+                                case BROKEN_JSON -> "{";
+                                default -> DECISION;
+                            };
+                            respond(exchange, """
+                                    {"done":true,"message":{"content":%s,"role":"assistant"},
+                                     "total_duration":12345678,"load_duration":2345678,"eval_count":17,
+                                     "done_reason":"stop"}
+                                    """.formatted(MAPPER.writeValueAsString(content)));
+                        }
+                    });
+                    server.start();
+                    try {
+                        if (scenario == Scenario.CONNECTION_REFUSED) {
+                            server.stop(0);
+                        }
+                        final WebClient.Builder builder = WebClient.builder().filter((request, next) -> {
+                            attempts.add(request.url().getPath());
+                            return next.exchange(request);
+                        });
+                        final StrategyRepository strategies = mock(StrategyRepository.class);
+                        final PickRepository picks = mock(PickRepository.class);
+                        final AiStatusRepository statuses = mock(AiStatusRepository.class);
+                        final AiStatus status = mock(AiStatus.class);
+                        when(statuses.findAiStatusById((byte) 1)).thenReturn(Optional.of(status));
+                        when(strategies.save(any(Strategy.class))).thenAnswer(call -> {
+                            final Strategy strategy = call.getArgument(0);
+                            ReflectionTestUtils.setField(strategy, "id", 1L);
+                            return strategy;
+                        });
+                        final DrawRepository draws = mock(DrawRepository.class);
+                        final DrawPickStatsRepository stats = mock(DrawPickStatsRepository.class);
+                        if (scenario == Scenario.NORMAL) {
+                            final LocalDate prior = DATE.minusDays(3);
+                            final Draw previous = Draw.builder().drawDate(prior)
+                                    .mainNumbers(List.of(1, 2, 3, 4, 5)).extraNumbers(List.of(11)).build();
+                            when(draws.findByGameAndDrawDateGreaterThanEqualAndDrawDateLessThanOrderByDrawDateDesc(
+                                    GAME, LocalDate.parse("2015-10-07"), DATE)).thenReturn(List.of(previous));
+                            when(draws.findByGameAndDrawDateLessThanAndGradedAtIsNotNullOrderByDrawDateDesc(
+                                    GAME, DATE, Limit.of(ai.feedbackDraws()))).thenReturn(List.of(previous));
+                            when(strategies.findByGameAndDrawDateInAndScoredAtIsNotNull(GAME, List.of(prior)))
+                                    .thenReturn(List.of(Strategy.builder().drawDate(prior)
+                                            .coldWeight(new BigDecimal("0.5")).hotWeight(new BigDecimal("0.5"))
+                                            .recentWindow((short) 10).scoreAvgMain(new BigDecimal("1.4"))
+                                            .scoreAvgExtra(new BigDecimal("0.4")).scoreBestRank((byte) 1).build()));
+                            when(stats.findByGameAndDrawDateInAndAlgorithm(GAME, List.of(prior), "RANDOM"))
+                                    .thenReturn(List.of(
+                                            DrawPickStats.builder().drawDate(prior).pickCount(1)
+                                                    .matchedMainSum(1).build(),
+                                            DrawPickStats.builder().drawDate(prior).pickCount(1)
+                                                    .matchedMainSum(5).matchedExtraSum(1).build()));
+                        }
+                        final StrategyService service = service(ai, context.getBean(PickProperties.class),
+                                new OllamaClient(builder, MAPPER, ai), strategies, picks, statuses, draws, stats);
+
+                        final Strategy strategy = service.prepareNext(GAME);
+                        assertThat(strategy.getDrawDate()).isEqualTo(DATE);
+                        if (scenario == Scenario.NORMAL) {
+                            assertThat(strategy.isFallback()).isFalse();
+                            assertThat(strategy.getFallbackReason()).isNull();
+                            assertThat(strategy.getColdWeight()).isEqualByComparingTo("0.2");
+                            assertThat(strategy.getHotWeight()).isEqualByComparingTo("0.3");
+                            assertThat(strategy.getRecentWindow()).isEqualTo((short) 5);
+                            assertThat(strategy.getReason()).isEqualTo("전략 설명");
+                            assertThat(strategy.getTotalDurationMs()).isEqualTo(12);
+                            assertThat(strategy.getLoadDurationMs()).isEqualTo(2);
+                            assertThat(strategy.getEvalCount()).isEqualTo(17);
+                            verify(status).recordSuccess(any());
+                            assertRequest(requests.element(), ai);
+                        } else {
+                            assertThat(strategy.isFallback()).isTrue();
+                            assertThat(strategy.getFallbackReason()).isEqualTo(scenario.failure.name());
+                            assertThat(strategy.getColdWeight()).isEqualByComparingTo("0.5");
+                            assertThat(strategy.getHotWeight()).isEqualByComparingTo("0.5");
+                            assertThat(strategy.getRecentWindow()).isEqualTo((short) 10);
+                            assertThat(strategy.getReason()).isEqualTo("기본 가중치를 사용했습니다.");
+                            verify(status).recordFailure(any(), any());
+                        }
+
+                        if (scenario == Scenario.CONNECTION_REFUSED) {
+                            assertThat(attempts).containsExactly(ai.healthPath(), ai.healthPath());
+                            assertThat(requests).isEmpty();
+                        } else if (scenario == Scenario.TIMEOUT) {
+                            assertThat(attempts).containsExactly(ai.healthPath(), ai.path(), ai.path());
+                            assertThat(requests).hasSize(2);
+                        } else {
+                            assertThat(attempts).containsExactly(ai.healthPath(), ai.path());
+                            assertThat(requests).hasSize(1);
+                        }
+                    } finally {
+                        if (scenario != Scenario.CONNECTION_REFUSED) {
+                            server.stop(0);
+                        }
+                    }
+                });
+    }
+
+    @Test
+    void existingStrategyAndPicksSkipOllama() {
+        CONFIG.run(context -> {
+            final OllamaClient ollama = mock(OllamaClient.class);
+            final StrategyRepository strategies = mock(StrategyRepository.class);
+            final PickRepository picks = mock(PickRepository.class);
+            final AiStatusRepository statuses = mock(AiStatusRepository.class);
+            final PickProperties pickProperties = context.getBean(PickProperties.class);
+            final Strategy existing = Strategy.builder().id(1L).game(GAME).drawDate(DATE).build();
+            when(strategies.findByGameAndDrawDate(GAME, DATE)).thenReturn(Optional.of(existing));
+            when(picks.countByStrategyIdAndAlgorithm(1L, "WEIGHTED_AI")).thenReturn(pickProperties.maxCount());
+
+            final StrategyService service = service(context.getBean(AiProperties.class),
+                    pickProperties, ollama, strategies, picks, statuses,
+                    mock(DrawRepository.class), mock(DrawPickStatsRepository.class));
+            assertThat(service.prepareNext(GAME)).isSameAs(existing);
+            verifyNoInteractions(ollama, statuses);
+        });
+    }
+
+    @Test
+    @Tag("live")
+    void receivesValidStructuredStrategyFromOllama() {
+        CONFIG.run(context -> {
+            final AiProperties ai = context.getBean(AiProperties.class);
+            final String prompt = ai.prompt().getContentAsString(StandardCharsets.UTF_8)
+                    .formatted("Powerball", 5, 1, 69, 1, 1, 26, "SEPARATE", 0, "-", "-", "-");
+            final var result = new OllamaClient(WebClient.builder(), MAPPER, ai).recommend(GAME, DATE, prompt);
+            assertThat(result.failure()).isNull();
+            assertThat(result.decision()).isNotNull();
+            assertThat(result.evalCount()).isPositive();
+        });
+    }
+
+    private StrategyService service(final AiProperties ai, final PickProperties pickProperties, final OllamaClient aiClient,
+                                    final StrategyRepository strategies, final PickRepository picks,
+                                    final AiStatusRepository statuses, final DrawRepository draws,
+                                    final DrawPickStatsRepository stats) {
+        final GameRuleService rules = GameFixtures.rules(CLOCK);
+        final ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
+        messages.setBasename("messages");
+        messages.setDefaultEncoding("UTF-8");
+        final TransactionTemplate transaction = mock(TransactionTemplate.class);
+        when(transaction.execute(any())).thenAnswer(call ->
+                call.<TransactionCallback<Strategy>>getArgument(0).doInTransaction(null));
+        return new StrategyService(ai, pickProperties, new DrawScheduleService(rules, CLOCK), rules,
+                new PickEngine(rules, pickProperties, CLOCK), draws, stats,
+                strategies, picks, statuses, aiClient, messages, CLOCK, transaction);
+    }
+
+    private void assertRequest(final String body, final AiProperties ai) {
+        final JsonNode request = MAPPER.readTree(body);
+        assertThat(request.path("model").stringValue()).isEqualTo(ai.model());
+        assertThat(request.path("stream").isBoolean()).isTrue();
+        assertThat(request.path("stream").booleanValue()).isFalse();
+        assertThat(request.path("think").booleanValue()).isFalse();
+        assertThat(request.path("keep_alive").stringValue()).isEqualTo("30m");
+        assertThat(request.path("options").path("temperature").doubleValue()).isEqualTo(ai.temperature());
+        assertThat(request.path("format").path("required").size()).isEqualTo(4);
+        assertThat(request.path("format").path("properties").path("recent_window").path("minimum").intValue())
+                .isEqualTo(ai.bounds().minWindow());
+        assertThat(request.path("messages").get(0).path("content").stringValue())
+                .contains("Powerball", "1,2,3,4,5 / 6,7,8,9,10", "2026-12-02,0.5/0.5/10,1.4/0.4/1,3/0.5");
+    }
+
+    private void respond(final HttpExchange exchange, final String text) throws IOException {
+        final byte[] body = text.getBytes(StandardCharsets.UTF_8);
+        try (exchange) {
+            exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+        }
+    }
+
+    private enum Scenario {
+        NORMAL(null),
+        OUT_OF_RANGE(Failure.INVALID_RESPONSE),
+        BROKEN_JSON(Failure.INVALID_RESPONSE),
+        TIMEOUT(Failure.TIMEOUT),
+        CONNECTION_REFUSED(Failure.CONNECTION);
+
+        private final Failure failure;
+
+        Scenario(final Failure failure) {
+            this.failure = failure;
+        }
+    }
+}

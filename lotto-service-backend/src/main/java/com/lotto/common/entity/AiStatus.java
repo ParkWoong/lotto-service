@@ -38,4 +38,19 @@ public class AiStatus {
 
     @Column(name = "updated_at", nullable = false, secondPrecision = 3)
     private LocalDateTime updatedAt;
+
+    public void recordSuccess(final LocalDateTime at) {
+        consecutiveFailures = 0;
+        lastSuccessAt = at;
+        lastError = null;
+        alertedAt = null;
+        updatedAt = at;
+    }
+
+    public void recordFailure(final LocalDateTime at, final String error) {
+        consecutiveFailures++;
+        lastFailureAt = at;
+        lastError = error;
+        updatedAt = at;
+    }
 }

@@ -25,7 +25,7 @@
 
 | 키 | 파일 | 설명 |
 |---|---|---|
-| `DB_URL` | `.env.{profile}` | 예: `jdbc:mysql://localhost:3307/lotto?serverTimezone=UTC&characterEncoding=UTF-8` |
+| `DB_URL` | `.env.{profile}` | 예: `jdbc:mysql://localhost:3307/lotto?characterEncoding=UTF-8` (`serverTimezone` 넣지 않음, D-06) |
 | `DB_USERNAME` | `.env.{profile}` | DB 사용자 |
 | `OLLAMA_URL` | `.env.{profile}` | Ollama 주소 (Tailscale 연결 필요) |
 | `OLLAMA_MODEL` | `.env.{profile}` | 예: `qwen3.5:4b` |

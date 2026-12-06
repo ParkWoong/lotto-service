@@ -41,3 +41,4 @@
 
 - **사용자 결정:** 관리자 토큰을 만든다 → Claude 추천대로 32자 무작위 값을 `.env.secret` `ADMIN_TOKEN`에 넣음 (사용자 승인, 값은 기록하지 않음). 4자리 숫자 · 해시 전송은 추측 공격에 약해서 쓰지 않음
 - **Task:** T-006 블록 작성 → Codex
+- **T-006 DONE:** 56/56 + live 1/1. 로컬 배치로 4게임 AI 전략(전부 Ollama 성공) · AI 5세트 저장. JDBC `serverTimezone` 9시간 밀림 발견 → `.env.local` URL 수정 · 행 보정 · D-06 추가

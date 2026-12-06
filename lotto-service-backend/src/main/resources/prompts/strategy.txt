@@ -1,0 +1,6 @@
+%s. 본 %d개(%d~%d), 추가 %d개(%d~%d, %s). 규칙 시대 %d회.
+본번호 빈도/미출현 회차 순위: %s
+별도 추가번호 빈도/미출현 회차 순위: %s
+최근 성적(날짜,cold/hot/window,AI 본/추가/최고등,랜덤 본/추가 평균; 0=낙첨, -=자료 없음):
+%s
+cold_weight, hot_weight, recent_window, reason을 JSON으로만 답하세요. reason은 위 수치에 근거해 한국어로 짧게 쓰세요.

@@ -6,7 +6,10 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 
 public interface DrawRepository extends JpaRepository<Draw, Long> {
 
@@ -17,4 +20,15 @@ public interface DrawRepository extends JpaRepository<Draw, Long> {
     Optional<Draw> findByGameAndDrawNo(String game, Integer drawNo);
 
     Optional<Draw> findFirstByGameOrderByDrawDateDesc(String game);
+
+    List<Draw> findByGradedAtIsNullOrderByIdAsc();
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Draw> findDrawByIdAndGradedAtIsNull(Long id);
+
+    List<Draw> findByGameAndDrawDateGreaterThanEqualAndDrawDateLessThanOrderByDrawDateDesc(
+            String game, LocalDate eraStart, LocalDate targetDate);
+
+    List<Draw> findByGameAndDrawDateLessThanAndGradedAtIsNotNullOrderByDrawDateDesc(
+            String game, LocalDate targetDate, Limit limit);
 }

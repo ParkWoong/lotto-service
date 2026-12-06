@@ -62,4 +62,10 @@ public class Pick {
 
     @Column(name = "created_at", nullable = false, secondPrecision = 3)
     private LocalDateTime createdAt;
+
+    public void recordGrade(final byte rank, final byte main, final byte extra) {
+        prizeRank = rank;
+        matchedMain = main;
+        matchedExtra = extra;
+    }
 }

@@ -80,4 +80,12 @@ public class Strategy {
 
     @Column(name = "created_at", nullable = false, secondPrecision = 3)
     private LocalDateTime createdAt;
+
+    public void recordScore(
+            final BigDecimal main, final BigDecimal extra, final byte bestRank, final LocalDateTime at) {
+        scoreAvgMain = main;
+        scoreAvgExtra = extra;
+        scoreBestRank = bestRank;
+        scoredAt = at;
+    }
 }

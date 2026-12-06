@@ -115,6 +115,21 @@ public class PickEngine {
 
     private double[] weights(
             final int min, final int max, final List<PastDraw> history, final Weights strategy, final boolean extra) {
+        final NumberHistory counts = numberHistory(min, max, history, strategy.window(), extra);
+        final int[] appearances = counts.appearances();
+        final int[] skipped = counts.skipped();
+        final double maxAppearances = Math.max(1, Arrays.stream(appearances).max().orElseThrow());
+        final double maxSkipped = Math.max(1, Arrays.stream(skipped).max().orElseThrow());
+        final double[] weights = new double[appearances.length];
+        for (int i = 0; i < weights.length; i++) {
+            weights[i] = 1 + strategy.hotWeight() * (appearances[i] / maxAppearances)
+                    + strategy.coldWeight() * (skipped[i] / maxSkipped);
+        }
+        return weights;
+    }
+
+    NumberHistory numberHistory(
+            final int min, final int max, final List<PastDraw> history, final int window, final boolean extra) {
         final int[] appearances = new int[max - min + 1];
         final int[] skipped = new int[appearances.length];
         Arrays.fill(skipped, history.size());
@@ -127,20 +142,13 @@ public class PickEngine {
                     throw new IllegalArgumentException();
                 }
                 skipped[index] = Math.min(skipped[index], i);
-                if (i < strategy.window()) {
+                if (i < window) {
                     appearances[index]++;
                 }
             }
         }
 
-        final double maxAppearances = Math.max(1, Arrays.stream(appearances).max().orElseThrow());
-        final double maxSkipped = Math.max(1, Arrays.stream(skipped).max().orElseThrow());
-        final double[] weights = new double[appearances.length];
-        for (int i = 0; i < weights.length; i++) {
-            weights[i] = 1 + strategy.hotWeight() * (appearances[i] / maxAppearances)
-                    + strategy.coldWeight() * (skipped[i] / maxSkipped);
-        }
-        return weights;
+        return new NumberHistory(appearances, skipped);
     }
 
     private List<Integer> weightedPool(
@@ -165,6 +173,9 @@ public class PickEngine {
         }
         selected.sort(Comparator.naturalOrder());
         return selected;
+    }
+
+    record NumberHistory(int[] appearances, int[] skipped) {
     }
 
     public record PastDraw(LocalDate date, Numbers numbers) {

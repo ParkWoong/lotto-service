@@ -52,4 +52,10 @@ public class DrawPickStats {
 
     @Column(name = "created_at", nullable = false, secondPrecision = 3)
     private LocalDateTime createdAt;
+
+    public void recordMatch(final int main, final int extra) {
+        pickCount++;
+        matchedMainSum += main;
+        matchedExtraSum += extra;
+    }
 }

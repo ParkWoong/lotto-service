@@ -2,15 +2,29 @@ package com.lotto;
 
 import com.lotto.common.collector.DrawCollector.Source;
 import com.lotto.common.collector.DrawInput;
+import com.lotto.common.config.LottoScheduler;
 import com.lotto.common.entity.CollectStatus;
+import com.lotto.common.entity.Draw;
+import com.lotto.common.entity.DrawPickStats;
+import com.lotto.common.entity.Pick;
+import com.lotto.common.entity.Strategy;
+import com.lotto.common.properties.RetentionProperties;
 import com.lotto.common.repository.AiStatusRepository;
 import com.lotto.common.repository.CollectStatusRepository;
+import com.lotto.common.repository.DrawPickStatsRepository;
 import com.lotto.common.repository.DrawRepository;
+import com.lotto.common.repository.PickRepository;
+import com.lotto.common.repository.StrategyRepository;
 import com.lotto.common.service.CollectService;
 import com.lotto.common.service.CollectService.Result;
+import com.lotto.common.service.GameRuleService;
+import com.lotto.common.service.GradeService;
+import com.lotto.common.service.StatsService;
+import com.lotto.common.service.StrategyService;
 import com.lotto.usa.collector.NyOpenDataClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -18,6 +32,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
 
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -38,6 +55,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -49,6 +67,7 @@ import org.testcontainers.mysql.MySQLContainer;
 @Testcontainers
 @SpringBootTest(properties = {
         "lotto.api.admin-token=test-admin-token",
+        "lotto.ai.enabled=false",
         "lotto.collector.japan.base-url=http://127.0.0.1:1/"
 })
 class LottoApplicationTest {
@@ -74,6 +93,15 @@ class LottoApplicationTest {
     @Autowired
     private CollectStatusRepository statuses;
 
+    @Autowired
+    private PickRepository picks;
+
+    @Autowired
+    private DrawPickStatsRepository stats;
+
+    @Autowired
+    private StrategyRepository strategies;
+
     private MockMvc mvc;
 
     @DynamicPropertySource
@@ -86,6 +114,9 @@ class LottoApplicationTest {
     @BeforeEach
     void prepare(@Autowired final WebApplicationContext context,
                  @Autowired @Qualifier("adminTokenFilter") final FilterRegistrationBean<OncePerRequestFilter> auth) {
+        picks.deleteAll();
+        stats.deleteAll();
+        strategies.deleteAll();
         draws.deleteAll();
         statuses.deleteAll();
         when(source.games()).thenReturn(Set.of("powerball"));
@@ -97,7 +128,8 @@ class LottoApplicationTest {
 
     @Test
     void startsWithValidatedSchemaAndSeededAiStatus(
-            @Autowired final AiStatusRepository aiStatusRepository, @Autowired final WebClient.Builder webClient) {
+            @Autowired final AiStatusRepository aiStatusRepository, @Autowired final WebClient.Builder webClient,
+            @Autowired final WebApplicationContext context) {
         assertThat(aiStatusRepository.findAll())
                 .singleElement()
                 .satisfies(status -> {
@@ -106,6 +138,7 @@ class LottoApplicationTest {
                     assertThat(status.getUpdatedAt()).isNotNull();
                 });
         assertThat(webClient).isNotNull();
+        assertThat(context.getBeansOfType(LottoScheduler.class)).isEmpty();
     }
 
     @Test
@@ -246,6 +279,99 @@ class LottoApplicationTest {
                 .andExpect(jsonPath("$.games[3].latestDrawDate").value("2010-02-03"))
                 .andExpect(jsonPath("$.games[3].lastSuccessAt").isString())
                 .andExpect(jsonPath("$.ai.consecutiveFailures").value(0));
+    }
+
+    @Test
+    void gradesAggregatesScoresAndCleansUpWithoutLosingStats(
+            @Autowired final StatsService service, @Autowired final GradeService gradeService,
+            @Autowired final GameRuleService rules, @Autowired final RetentionProperties retention,
+            @Autowired final TransactionTemplate transaction) {
+        final String game = "powerball";
+        final LocalDate date = LocalDate.parse("2025-12-06");
+        final LocalDate pendingDate = date.plusDays(2);
+        final Clock base = Clock.fixed(date.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+        final LocalDateTime created = LocalDateTime.ofInstant(base.instant(), ZoneOffset.UTC);
+        final List<Integer> winning = List.of(1, 2, 3, 4, 5);
+        final List<Integer> losing = List.of(6, 7, 8, 9, 10);
+        draws.save(Draw.builder().game(game).drawDate(date).source("ADMIN")
+                .mainNumbers(winning).extraNumbers(List.of(11)).createdAt(created).build());
+        final Draw oldEra = draws.save(Draw.builder().game(game).drawDate(LocalDate.parse("2010-02-03"))
+                .source("ADMIN").mainNumbers(winning).extraNumbers(List.of(11)).createdAt(created).build());
+        final Strategy strategy = strategies.save(Strategy.builder().game(game).drawDate(date)
+                .coldWeight(new BigDecimal("0.500")).hotWeight(new BigDecimal("0.500")).recentWindow((short) 10)
+                .model("test-model").createdAt(created).build());
+        picks.saveAll(List.of(
+                pick(game, date, "RANDOM", null, winning, 11, created),
+                pick(game, date, "RANDOM", null, List.of(1, 6, 7, 8, 9), 12, created.plusDays(1)),
+                pick(game, date, "SEEDED", null, losing, 12, created),
+                pick(game, date, "WEIGHTED_AI", strategy.getId(), winning, 11, created),
+                pick(game, date, "WEIGHTED_AI", strategy.getId(), List.of(1, 2, 6, 7, 8), 11, created),
+                pick(game, date, "WEIGHTED_AI", strategy.getId(), losing, 12, created),
+                pick(game, date, "WEIGHTED_AI", strategy.getId(), losing, 12, created),
+                pick(game, date, "WEIGHTED_AI", strategy.getId(), losing, 12, created),
+                pick(game, pendingDate, "RANDOM", null, losing, 12, created)));
+
+        service.gradePending();
+        final Draw graded = draws.findByGameAndDrawDate(game, date).orElseThrow();
+        assertThat(graded.getGradedAt()).isNotNull();
+        assertThat(draws.findById(oldEra.getId()).orElseThrow().getGradedAt()).isNotNull();
+        assertThat(stats.findByGameAndDrawDate(game, oldEra.getDrawDate())).isEmpty();
+        final List<DrawPickStats> aggregates = stats.findByGameAndDrawDate(game, date);
+        assertThat(aggregates)
+                .extracting(DrawPickStats::getAlgorithm, DrawPickStats::getPrizeRank, DrawPickStats::getPickCount,
+                        DrawPickStats::getMatchedMainSum, DrawPickStats::getMatchedExtraSum)
+                .containsExactlyInAnyOrder(
+                        tuple("RANDOM", (byte) 0, 1, 1, 0), tuple("RANDOM", (byte) 1, 1, 5, 1),
+                        tuple("SEEDED", (byte) 0, 1, 0, 0),
+                        tuple("WEIGHTED_AI", (byte) 0, 3, 0, 0), tuple("WEIGHTED_AI", (byte) 1, 1, 5, 1),
+                        tuple("WEIGHTED_AI", (byte) 7, 1, 2, 1));
+        assertThat(picks.findByGameAndDrawDate(game, date)).hasSize(8)
+                .allSatisfy(pick -> assertThat(pick.getPrizeRank()).isNotNull());
+        final Strategy scored = strategies.findById(strategy.getId()).orElseThrow();
+        assertThat(scored.getScoreAvgMain()).isEqualByComparingTo("1.400");
+        assertThat(scored.getScoreAvgExtra()).isEqualByComparingTo("0.400");
+        assertThat(scored.getScoreBestRank()).isEqualTo((byte) 1);
+        assertThat(scored.getScoredAt()).isNotNull();
+
+        final Clock later = Clock.offset(base, Duration.ofDays(22));
+        final StatsService cleanup = new StatsService(draws, picks, stats, strategies, gradeService, rules,
+                retention, transaction, later);
+        assertThat(transaction.execute(status -> cleanup.cleanup()).intValue()).isEqualTo(2);
+        assertThat(picks.findByGameAndDrawDate(game, date)).hasSize(6)
+                .filteredOn(Pick::getAlgorithm, "WEIGHTED_AI").hasSize(5);
+        assertThat(picks.findByGameAndDrawDate(game, date)).filteredOn(Pick::getAlgorithm, "RANDOM")
+                .singleElement().satisfies(pick -> assertThat(pick.getCreatedAt()).isEqualTo(created.plusDays(1)));
+        assertThat(picks.findByGameAndDrawDate(game, pendingDate))
+                .singleElement().satisfies(pick -> assertThat(pick.getPrizeRank()).isNull());
+
+        service.gradePending();
+        assertThat(draws.findById(graded.getId()).orElseThrow().getGradedAt()).isEqualTo(graded.getGradedAt());
+        assertThat(strategies.findById(strategy.getId()).orElseThrow().getScoredAt()).isEqualTo(scored.getScoredAt());
+        assertThat(stats.findByGameAndDrawDate(game, date)).extracting(DrawPickStats::getId)
+                .containsExactlyInAnyOrderElementsOf(aggregates.stream().map(DrawPickStats::getId).toList());
+    }
+
+    @Test
+    void savesFiveLinkedAiSetsAndReusesThem(@Autowired final StrategyService service) {
+        final Strategy first = service.prepareNext("loto6");
+        final Strategy repeat = service.prepareNext("loto6");
+
+        assertThat(first.isFallback()).isTrue();
+        assertThat(first.getFallbackReason()).isEqualTo("DISABLED");
+        assertThat(repeat.getId()).isEqualTo(first.getId());
+        assertThat(picks.findByGameAndDrawDate(first.getGame(), first.getDrawDate())).hasSize(5)
+                .allSatisfy(pick -> {
+                    assertThat(pick.getAlgorithm()).isEqualTo("WEIGHTED_AI");
+                    assertThat(pick.getStrategyId()).isEqualTo(first.getId());
+                    assertThat(pick.getMainNumbers()).hasSize(6).doesNotHaveDuplicates();
+                    assertThat(pick.getExtraNumbers()).isEmpty();
+                });
+    }
+
+    private Pick pick(final String game, final LocalDate date, final String algorithm, final Long strategyId,
+                      final List<Integer> main, final int extra, final LocalDateTime created) {
+        return Pick.builder().game(game).drawDate(date).algorithm(algorithm).strategyId(strategyId)
+                .mainNumbers(main).extraNumbers(List.of(extra)).createdAt(created).build();
     }
 
     private DrawInput powerball(final String date, final int firstMain) {

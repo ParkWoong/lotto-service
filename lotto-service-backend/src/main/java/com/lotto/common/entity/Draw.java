@@ -56,4 +56,8 @@ public class Draw {
 
     @Column(name = "created_at", nullable = false, secondPrecision = 3)
     private LocalDateTime createdAt;
+
+    public void markGraded(final LocalDateTime at) {
+        gradedAt = at;
+    }
 }

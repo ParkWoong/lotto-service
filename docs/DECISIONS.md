@@ -31,4 +31,5 @@
 ## D-06 시각은 UTC `LocalDateTime`을 변환 없이 저장 (2026-12-06, T-005)
 - **결정:** 코드가 `LocalDateTime.now(ZoneOffset.UTC)`로 UTC 값을 만들고, `hibernate.jdbc.time_zone`은 쓰지 않는다. 회귀 테스트 `storesUtcTimestampsWithoutTimeZoneShift`가 DB 값과 `UTC_TIMESTAMP()` 차이를 확인한다.
 - **이유:** 이 설정은 `LocalDateTime`을 JVM 기본 시간대(KST)로 보고 UTC로 다시 바꿔서, 이미 UTC인 값이 9시간 앞당겨 저장됐다 (실제 수집에서 발견). API는 읽을 때 반대로 바꿔 정상처럼 보였지만 SQL 비교 · 보관 정리 기준이 틀어진다.
+- **추가 (T-006):** JDBC URL의 `serverTimezone=UTC`도 같은 이중 변환을 일으킨다 (Testcontainers URL에 붙여 재현: 32,400초 차이). URL에 넣지 않는다.
 - **대안:** 엔티티를 `Instant`로 바꾸고 설정 유지 (엔티티 6개 · 테스트 수정, 이득 같음), JVM 기본 시간대를 UTC로 고정 (실행 환경마다 설정 필요).

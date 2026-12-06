@@ -6,7 +6,7 @@
 ## 0. 공통 규칙
 
 - 문자셋 `utf8mb4` / `utf8mb4_0900_ai_ci`, 엔진 InnoDB.
-- 시각(`*_at`)은 `DATETIME(3)`, **UTC**로 저장. 코드가 `LocalDateTime.now(ZoneOffset.UTC)`처럼 UTC 값을 만들고 JDBC는 변환하지 않는다 (`hibernate.jdbc.time_zone`을 쓰지 않음 — 쓰면 UTC 값을 한 번 더 변환해 9시간 어긋난다, T-005에서 발견).
+- 시각(`*_at`)은 `DATETIME(3)`, **UTC**로 저장. 코드가 `LocalDateTime.now(ZoneOffset.UTC)`처럼 UTC 값을 만들고 JDBC는 변환하지 않는다 (`hibernate.jdbc.time_zone`과 JDBC URL의 `serverTimezone`을 쓰지 않음 — 쓰면 UTC 값을 한 번 더 변환해 9시간 어긋난다, T-005 · T-006에서 발견).
 - 추첨일(`draw_date`)은 `DATE`, **게임 현지 날짜** (ロト6 = 일본 날짜, Powerball = 미국 동부 날짜). 회차는 (game, draw_date)로 식별한다 (A§5-2).
 - `game`은 yml의 게임 키: `loto6` · `loto7` · `powerball` · `megamillions` (`VARCHAR(20)`).
 - 번호는 **오름차순 쉼표 구분 문자열** (`"3,11,19,25,38,42"`). `pick`의 같은 풀 게임처럼 추가 번호가 없으면 `NULL` (`draw.extra_numbers`는 항상 있음). 변환은 엔티티 한 곳에서만 한다.

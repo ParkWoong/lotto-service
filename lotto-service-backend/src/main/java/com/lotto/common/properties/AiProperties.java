@@ -1,5 +1,6 @@
 package com.lotto.common.properties;
 
+import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Duration;
 
@@ -20,7 +21,18 @@ public record AiProperties(
         Duration keepAlive,
         int concurrency,
         Retry retry,
-        Resource prompt) {
+        Resource prompt,
+        int summaryTopNumbers,
+        int feedbackDraws,
+        int debugResponseChars,
+        Bounds bounds,
+        Defaults defaults) {
+
+    public record Bounds(BigDecimal minWeight, BigDecimal maxWeight, int minWindow, int maxWindow, int maxReasonChars) {
+    }
+
+    public record Defaults(BigDecimal coldWeight, BigDecimal hotWeight, int recentWindow, String model) {
+    }
 
     public record Retry(int maxAttempts, Duration backoff) {
     }

@@ -456,4 +456,5 @@ sequenceDiagram
 | 2026-12-06 | U-03 | §14 | 1~2등 당첨 번호 보존 예외 없음. 회차별 1~5등 개수(`draw_pick_stats`)만 영구 |
 | 2026-12-06 | D-03 · D-04 · D-05 | §3 · §5-1 · §5-3 | Mega Ball 1~24 확인, 등수표 의미 확정 · 과거 시대는 범위만, `draw_pick_stats`에 일치 수 합계, `ai_status` 테이블 추가 (T-002) |
 | 2026-12-06 | U-04 | §12 | 수집 · 저장 · AI 호출 과정을 SLF4J 여러 줄 블록으로 로깅 (`AGENTS.md` §4.1) |
+| 2026-12-06 | D-06 | §5-3 | JDBC URL에 `serverTimezone` 쓰지 않음 (UTC 시각 9시간 밀림, T-006에서 발견) |
 | 2026-12-06 | – | §8-2 | ちゃおすワールド 기본 주소 `https://www.ne.jp/asahi/chaosworld/loto6/` 추가 (yml `lotto.collector.japan.base-url`, 사용자 제공) |

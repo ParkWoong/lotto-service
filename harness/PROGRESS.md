@@ -62,3 +62,9 @@
 - 실제 적재: ロト6 2,160 · ロト7 706 · Mega Millions 2,563 · Powerball 2,034 (최신 2026-12-03 / 12-04 / 12-04 / 12-05). 재실행 중복 0. 로그는 U-04 여러 줄 블록으로 확인.
 - 일본 출처 요청: 2026-12-06 2회 (형식 확인 1 + 실제 수집 1).
 - 발견 · 수정: 요청 간격 경계 버그, 시각 9시간 밀림(D-06).
+
+## T-006 판정 · 집계 · 보관 · AI 전략 · 스케줄러 — DONE (2026-12-06, Codex 구현 · Claude 검증 · 수정)
+
+- `StatsService`(회차별 트랜잭션 판정 → 집계 다시 쓰기 → AI 성적 → `graded_at`, 21일 정리), `OllamaClient`(`/api/tags` 확인, 연결 · 타임아웃만 재시도, 범위 재검증), `StrategyService`(규칙 시대 요약 + L1 최근 10회 성적 → 프롬프트 → 전략 · AI 5세트, 실패 시 기본값, 트랜잭션 밖 호출), `LottoBatchService` + `LottoScheduler`(기본 꺼짐, 21시 배치 · 04시 정리 KST).
+- Claude 실행: `./gradlew build` 56/56, live 1/1 (27.4초), 로컬 배치(`AI_ENABLED=true`) 1회 141초 — 4게임 전략 모두 Ollama 성공(fallback 0) · AI 5세트씩 20개 저장, 2차 실행은 Ollama 호출 없이 재사용. 8080 해제.
+- 발견 · 수정: 판정 로그 과다, 게임별 실패 격리, JDBC `serverTimezone` 9시간 밀림(D-06).
