@@ -80,10 +80,12 @@ function World({ country, games = [], children }: {
     <main className="world" data-country={country}>
       <div className="world-hero">
         <div className="shell world-hero-inner">
+          <div className="world-hero-text">
+            <p className="brand-title">{messages.title}</p>
+            <h1>{messages.countries[country]}</h1>
+            {games.length > 0 && <p className="world-kicker">{games.map(({ name }) => name).join(" · ")}</p>}
+          </div>
           <DrawMachine />
-          <p className="brand-title">{messages.title}</p>
-          <h1>{messages.countries[country]}</h1>
-          {games.length > 0 && <p className="world-kicker">{games.map(({ name }) => name).join(" · ")}</p>}
         </div>
       </div>
       <div className="shell page">{children}</div>
