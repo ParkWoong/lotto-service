@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import CountryTabs from "@/components/country-tabs";
 import { messages } from "@/messages";
 import { routes } from "@/settings";
 import "./globals.css";
@@ -14,11 +16,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <header className="topbar">
           <div className="shell topbar-inner">
-            <span className="wordmark">{messages.title}</span>
-            <nav aria-label={messages.title}>
-              <Link href={routes.home}>{messages.home}</Link>{" "}
-              <Link href={routes.chat}>{messages.chat}</Link>
-            </nav>
+            <Link href={routes.home} className="wordmark">{messages.title}</Link>
+            <Suspense><CountryTabs /></Suspense>
           </div>
         </header>
         {children}

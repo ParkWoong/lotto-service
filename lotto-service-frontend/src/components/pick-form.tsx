@@ -60,7 +60,7 @@ export default function PickForm({ endpoint, timezone }: { endpoint: string; tim
 
   return (
     <section className="panel" aria-labelledby="pick-heading">
-      <h2 id="pick-heading">{messages.picks}</h2>
+      <h2 id="pick-heading">{messages.picksHeading}</h2>
       <form className="pick-form" onSubmit={generate}>
         <fieldset className="field-row" disabled={pending}>
           <p>
@@ -108,6 +108,7 @@ export default function PickForm({ endpoint, timezone }: { endpoint: string; tim
         </fieldset>
       </form>
       {error && <p className="alert" role="alert">{error}</p>}
+      {!result && !error && <p className="state">{messages.pickEmpty}</p>}
       {result && (
         <>
           <p className="meta">{messages.targetDraw} <time dateTime={result.drawDate}>{result.drawDate}</time></p>

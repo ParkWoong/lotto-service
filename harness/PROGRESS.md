@@ -89,3 +89,7 @@
 ## T-010 화면 디자인 — DONE (2026-12-06, Claude)
 
 - Hallmark Carnival: 메인 게임 패널(최신 번호 칩 + 등수 표), 게임 페이지(번호 만들기 · AI 추천 본문 + 규칙 · 구매 · 출처 옆 칸), 채팅 패널. sloplint 0 FAIL, Playwright 1/1.
+
+## T-011 화면 전면 재작업 — DONE (2026-12-07, Claude)
+
+- U-06: 우주 테마, 나라별 페이지(색 · 행성 그림 다름), 와이어프레임 배치(번호 만들기 · AI 추천 · 로또별 결과 · 따라오는 채팅), 문구 JSON, 미국 게임 로고. tsc · lint · build, Playwright 1/1.

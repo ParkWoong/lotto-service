@@ -1,100 +1,88 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import type { DrawStats, Game, LatestDraw } from "@/api-contract";
+import type { Game, LatestDraw } from "@/api-contract";
 import { readBackend } from "@/backend";
+import GameEmblem from "@/components/game-emblem";
 import NumberChips from "@/components/number-chips";
+import WorldArt from "@/components/world-art";
 import { messages } from "@/messages";
-import { apiPaths, rankColumns, routes } from "@/settings";
+import { apiPaths, countries, routes, type CountryKey } from "@/settings";
 
+// 메인: 나라별 행성 카드. 각 카드에 그 나라 게임의 최신 당첨 번호를 싣고, 자세한 건 나라 페이지로 보낸다.
 export default function HomePage() {
   return (
-    <main className="shell page">
-      <h1 className="visually-hidden">{messages.title}</h1>
-      <Suspense fallback={<p>{messages.loading}</p>}>
-        <Games />
-      </Suspense>
+    <main className="home">
+      <div className="shell home-hero">
+        <h1>{messages.title}</h1>
+        <p className="lead">{messages.tagline}</p>
+      </div>
+      <div className="shell page">
+        <Suspense fallback={<p className="state">{messages.loading}</p>}>
+          <Countries />
+        </Suspense>
+      </div>
     </main>
   );
 }
 
-async function Games() {
+async function Countries() {
   const games = await readBackend<Game[]>(apiPaths.games).catch(() => null);
-  if (!games) {
-    return <p>{messages.loadFailed}</p>;
-  }
-
-  return games.map((game) => (
-    <section key={game.game} className="panel game-panel">
-      <div className="game-head">
-        <h2><Link href={routes.game(game)}>{game.name}</Link></h2>
-        <p className="meta">{messages.nextDraw} <time dateTime={game.nextDrawAt}>{game.nextDrawDate}</time></p>
-      </div>
-      {game.ready ? (
-        <Suspense fallback={<p className="state">{messages.loading}</p>}>
-          <GameResults game={game} />
-        </Suspense>
-      ) : <p className="state">{messages.readySoon}</p>}
-      <p className="source">{messages.sources[game.country]}</p>
-    </section>
-  ));
+  return (
+    <div className="planets">
+      {countries.map((country) => (
+        <CountryCard key={country} country={country} games={games?.filter((game) => game.country === country)} />
+      ))}
+    </div>
+  );
 }
 
-async function GameResults({ game }: { game: Game }) {
-  const [latest, stats] = await Promise.all([
-    readBackend<LatestDraw>(apiPaths.latest(game)).catch(() => undefined),
-    readBackend<DrawStats>(apiPaths.drawStats(game)).catch(() => undefined),
-  ]);
-
+function CountryCard({ country, games }: { country: CountryKey; games?: Game[] }) {
+  const name = messages.countries[country];
   return (
-    <>
-      <div className="latest">
-        <h3>{messages.latest}</h3>
-        {latest ? (
-          <>
-            <p className="meta">
-              <time dateTime={latest.drawDate}>{latest.drawDate}</time>
-              {game.country === "japan" && latest.drawNo !== null && ` (${messages.roundNumber(latest.drawNo)})`}
-            </p>
-            <p>
-              <NumberChips
-                main={latest.main}
-                extra={latest.extra}
-                extraLabel={game.rule.extra.pool === "SAME" ? messages.bonusNumbers : messages.extraNumbers}
-              />
-            </p>
-          </>
-        ) : <p className="state">{latest === null ? messages.readySoon : messages.loadFailed}</p>}
+    <section className="panel planet" data-country={country} aria-labelledby={`planet-${country}`}>
+      <WorldArt country={country} />
+      <div className="planet-head">
+        <p className="world-kicker">{messages.worlds[country]}</p>
+        <h2 id={`planet-${country}`}><Link href={routes.country(country)}>{name}</Link></h2>
       </div>
-      {stats ? (
-        <div className="table-wrap">
-        <table className="stats">
-          <caption>{game.name} {messages.stats}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{messages.drawDate}</th>
-              <th scope="col">{messages.round}</th>
-              <th scope="col">{messages.totalPicks}</th>
-              {rankColumns.map((rank) => <th key={rank} scope="col">{messages.rank(rank)}</th>)}
-              <th scope="col">{messages.rank6Plus}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {stats.rows.map((row) => (
-              <tr key={row.drawDate}>
-                <th scope="row"><time dateTime={row.drawDate}>{row.drawDate}</time></th>
-                <td>{row.drawNo ?? messages.notApplicable}</td>
-                <td>{row.totalPicks}</td>
-                {rankColumns.map((rank) => <td key={rank}>{row.ranks[rank - 1]}</td>)}
-                <td>{row.rank6Plus ?? messages.notApplicable}</td>
-              </tr>
-            ))}
-            {stats.rows.length === 0 && (
-              <tr><td className="empty" colSpan={rankColumns.length + 4}>{messages.noStats}</td></tr>
-            )}
-          </tbody>
-        </table>
-        </div>
-      ) : <p className="state">{messages.loadFailed}</p>}
-    </>
+      {!games && <p className="state">{messages.loadFailed}</p>}
+      {games?.length === 0 && <p className="state">{messages.readySoon}</p>}
+      {games && games.length > 0 && (
+        <ul className="planet-games" aria-label={messages.gamesHere}>
+          {games.map((game) => (
+            <li key={game.game}>
+              <GameEmblem game={game} />
+              <div>
+                <h3><Link href={routes.game(game)}>{game.name}</Link></h3>
+                {game.ready ? (
+                  <Suspense fallback={<p className="state">{messages.loading}</p>}>
+                    <Latest game={game} />
+                  </Suspense>
+                ) : <p className="state">{messages.readySoon}</p>}
+                <p className="meta">{messages.nextDraw} <time dateTime={game.nextDrawAt}>{game.nextDrawDate}</time></p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link className="button planet-enter" href={routes.country(country)}>{messages.enterCountry(name)}</Link>
+    </section>
+  );
+}
+
+async function Latest({ game }: { game: Game }) {
+  const latest = await readBackend<LatestDraw>(apiPaths.latest(game)).catch(() => undefined);
+  if (!latest) {
+    return <p className="state">{latest === null ? messages.readySoon : messages.loadFailed}</p>;
+  }
+  return (
+    <p>
+      <span className="meta"><time dateTime={latest.drawDate}>{latest.drawDate}</time></span>{" "}
+      <NumberChips
+        main={latest.main}
+        extra={latest.extra}
+        extraLabel={game.rule.extra.pool === "SAME" ? messages.bonusNumbers : messages.extraNumbers}
+      />
+    </p>
   );
 }

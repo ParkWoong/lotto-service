@@ -461,3 +461,4 @@ sequenceDiagram
 | 2026-12-06 | D-06 | §5-3 | JDBC URL에 `serverTimezone` 쓰지 않음 (UTC 시각 9시간 밀림, T-006에서 발견) |
 | 2026-12-06 | U-05 | §2 · §6-1 · §11-3 | 번호 생성 `NAME_SEEDED`(내 이름 + 추첨일) 추가, 이름은 저장 · 로깅 안 함 |
 | 2026-12-06 | – | §8-2 | ちゃおすワールド 기본 주소 `https://www.ne.jp/asahi/chaosworld/loto6/` 추가 (yml `lotto.collector.japan.base-url`, 사용자 제공) |
+| 2026-12-07 | U-06 | §2 | 화면 전면 재작업: 우주 테마 · 나라별 페이지(`/[country]`) · 문구 JSON · 게임 로고 (T-011) |

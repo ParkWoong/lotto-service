@@ -53,3 +53,7 @@
 - **T-010 DONE:** Hallmark redesign(Carnival, 시스템 글꼴), DESIGN.md 작성
 - **Push · 병합 (사용자 승인):** 전체 이력 비밀값 검사 0건 → GitHub `ParkWoong/lotto-service` public 생성, dev · main push, `dev` → `main` --no-ff 병합(`5d9dd10`), 기본 브랜치 main
 - **세션 종료 (2026-12-06):** 로컬 확인 후 사용자 결정 — 디자인 · UI를 전면 재작업한다 (다음 세션). 번호 생성이 백엔드 `PickEngine`에 있는 이유 설명. 서버 8080 · 3000 해제, 미커밋 없음
+
+## 2026-12-07
+- **U-06:** 사용자 와이어프레임 PDF(`design-ref/`) + 우주 테마 · 나라별 페이지 · 문구 JSON · 로고 요청 → 문서 반영
+- **T-011 DONE (Claude):** 화면 전면 재작업. 로고는 미국 2개만 확보(일본은 공식 사이트가 JS 렌더링, みずほ는 접근 거부 → 우회하지 않음). Docker Desktop 재시작 1회(종료 직후 재실행으로 멈춤)

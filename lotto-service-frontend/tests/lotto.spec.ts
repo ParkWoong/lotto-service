@@ -1,16 +1,22 @@
 import { expect, test } from "@playwright/test";
 
-test("홈 등수 표, Powerball 이름 번호와 AI 설명", async ({ page }) => {
+test("메인 나라 카드, 미국 페이지 Powerball 이름 번호와 AI 설명", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("table")).toHaveCount(4);
-  for (const game of ["ロト6", "ロト7", "Powerball", "Mega Millions"]) {
-    await expect(page.getByRole("table", { name: `${game} 최근 10회 등수` })).toBeVisible();
+  for (const country of ["한국", "일본", "미국", "호주"]) {
+    await expect(page.getByRole("heading", { name: country, exact: true })).toBeVisible();
   }
 
-  await page.getByRole("link", { name: "Powerball", exact: true }).click();
+  await page.getByRole("navigation", { name: "나라 선택" }).getByRole("link", { name: "미국" }).click();
+  await expect(page).toHaveURL(/\/usa$/);
+  for (const game of ["Powerball", "Mega Millions"]) {
+    await expect(page.getByRole("heading", { name: game, exact: true })).toBeVisible();
+    await expect(page.getByRole("table", { name: `${game} 최근 10회 등수`, includeHidden: true })).toHaveCount(1);
+  }
+
+  await page.getByRole("navigation", { name: "게임" }).getByRole("link", { name: "Powerball" }).click();
   await expect(page).toHaveURL(/\/usa\/powerball$/);
 
-  const picks = page.getByRole("region", { name: "번호 만들기" });
+  const picks = page.getByRole("region", { name: "내 번호 만들기" });
   await picks.getByLabel("번호 만들기 방식").selectOption({ label: "내 이름" });
   await picks.getByLabel("세트 수").selectOption("2");
   const name = picks.getByLabel("이름 (정규화 후 최대 20자)");

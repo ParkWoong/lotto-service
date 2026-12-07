@@ -205,3 +205,12 @@
 - Hallmark 2.0 `redesign` full · app scope, 테마 Carnival(cold-snap) 배정 1/3, 글꼴은 시스템 한국어(외부 요청 없음). 시그니처: 번호 쪽지 칩. 기준 문서 `lotto-service-frontend/DESIGN.md`.
 - 유지: 링크 4/4 · 핸들러 11/11 · 접근성 레이블 · 테스트 hook. 바뀐 문구 없음 — 구매 고지(A§9)는 가운뎃점 문자열 대신 같은 세 문구의 목록으로 표시(Floor 10).
 - 검증: sloplint `--kept --scope app` before 2 FAIL · 2 REFLEX → 0 · 0, tsc · lint · build, Playwright 1/1, 1440 · 390 스크린샷 확인. sloplint 렌더 단계는 puppeteer-core가 없어 Playwright 스크린샷으로 대신, finish review(별도 검토)는 생략.
+
+## T-011 화면 전면 재작업 (U-06) — DONE (2026-12-07, Claude)
+
+- **작업 목표:** U-06 와이어프레임 · 우주 테마 · 나라별 페이지 · 문구 JSON · 게임 로고. 웹 디자인은 Claude 담당(M§2.1-1)이라 Codex 위임 없음.
+- **수정 파일:** `lotto-service-frontend/` 의 `src/**`, `public/lotto-icons/`, `tests/lotto.spec.ts`, `DESIGN.md`
+- **구조:** `/` 나라 카드 4개(행성 그림 · 게임 로고 · 최신 번호), `/[country]` · `/[country]/[game]` 같은 나라 페이지(게임 전환 탭, 첫 게임 기본), 한국 · 호주는 "준비 중". `/chat`은 같은 `ChatPanel` 재사용.
+- **문구:** `src/messages.ts` → `src/messages/ko.json` + `index.ts`(`{key}` 자리 채움). 호출부 `messages.xxx` 그대로.
+- **로고:** Powerball(위키미디어 퍼블릭 도메인) · Mega Millions(위키백과 공정 이용) SVG. ロト6 · 7은 공식 사이트가 JS로만 그려 받지 못함 → 글자 엠블럼. `settings.ts` `gameIcons`에 추가하면 바뀜.
+- **검증:** tsc · lint · build 통과, Playwright 1/1(새 구조로 갱신), 1440 · 390 스크린샷(메인 · 일본 · 미국 · 한국 · 호주). 3000 · 8080 해제.
