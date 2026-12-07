@@ -314,3 +314,25 @@
 - 새 전략: 고른 후보 + `fallback=true` + 이유 "과거 1,253회 재생에서 선택한 후보의 본번호 적중률은 13.64%였습니다. 무작위 추첨의 기대 적중률은 13.33%입니다." (`/api/korea/lotto645/recommendations` 확인).
 - **Claude 직접 수정:** 화면 문구 `fallback` "기본 전략" → "AI 연결 없이 코드가 고른 전략" (이제 대부분 재생 후보라 "기본"이 틀린 말).
 - 남은 것: 실제 AI 조정 경로는 Ollama 연결 후 확인(T-016과 함께).
+
+## T-018 다국어 (ko · ja · en, 페이지마다 한 언어만) (Phase 2, U-10)
+
+- **사용자 결정 (U-10):** `/ko` · `/ja` · `/en` 주소로 나누고, 각 페이지에는 그 언어만 보인다 — **게임 이름까지 번역** (로또6 · ロト6 · Loto 6). 출처 사이트 이름 같은 고유명사만 예외.
+- **담당:** 프론트(라우팅 · 사전 · 번역 · 언어 전환) = Claude. 백엔드 = Codex (아래 T-018-B).
+- **방식:** Next 16 공식 방식 — `app/[lang]/` 아래로 이동, `proxy.ts`가 언어 없는 주소를 `Accept-Language`(ja → ja, ko → ko, 그 밖 en)로 리다이렉트, 사전 `messages/{ko,ja,en}.json`(같은 키, 타입은 ko 기준). 백엔드 문구를 그대로 띄우던 곳은 바꾼다: 오류는 `code`로 사전 문구, 게임 이름 · 구매 링크 이름은 사전, AI 설명은 숫자로 화면이 만든 문장(ko 페이지만 AI가 쓴 원문도 표시).
+
+### T-018-B 백엔드: 추천 설명용 숫자 내보내기
+
+- **담당:** Codex (write, effort medium) → Claude 빌드 · 리뷰
+- **참조:** A§6-4-0, T-017 결과, `common/service/StrategyService` · `BanditService` · `PublicLottoService`, `docs/API_CONTRACT.md`(추천 응답), `AGENTS.md` §4 · §5
+- **수정 가능 파일:** `lotto-service-backend/src/main/java/com/lotto/common/`, `src/main/resources/`(새 `db/migration/V3__strategy_replay_stats.sql`), `src/test/`, `docs/API_CONTRACT.md`
+- **작업 범위:** `strategy`에 `replay_draws INT NULL` · `arm_hit_rate DECIMAL(7,6) NULL` · `random_hit_rate DECIMAL(7,6) NULL` (V3). 재생 후보로 전략을 만들 때(AI 조정 여부와 무관) 세 값을 저장, 후보가 없으면 null. 추천 응답 `strategy`에 `replayDraws` · `armHitRate` · `randomHitRate`(소수, 예 0.1364) 추가. 기존 필드 · 동작은 그대로. API 계약 문서 갱신.
+- **완료 조건:** `./gradlew build` 통과. 테스트: 재생 후보 선택 시 세 값 저장 · 응답 포함, 후보 없음 → null.
+- **금지:** 프론트 수정, 기존 V1 · V2 수정, 하드코딩, 커밋. 샌드박스 Gradle 불가면 한 번만 시도하고 보고.
+- **보고:** M§7 형식.
+
+### T-018 결과 — DONE (2026-12-07)
+
+- **T-018-B (Codex, PARTIAL — 샌드박스 Gradle 불가):** V3 `strategy.replay_draws` · `arm_hit_rate` · `random_hit_rate`, 재생 후보로 만든 전략에 저장, 추천 응답에 `replayDraws` · `armHitRate` · `randomHitRate`, API 계약 갱신. Claude `./gradlew build` **92/92 통과**.
+- **프론트 (Claude):** `app/[lang]/` 아래로 이동(`generateStaticParams` ko · ja · en), `next/root-params`로 서버 컴포넌트가 언어를 읽음(`messages/server.ts`), 클라이언트는 `useParams`(`messages/client.ts`), `proxy.ts`가 언어 없는 주소를 `Accept-Language`로 리다이렉트(`/api` · `_next` · 정적 파일 제외). 사전 `ko` · `ja` · `en.json`(키 일치 확인, ja · en에 한글 0). 게임 이름 · 구매 링크 이름(호스트 기준)은 사전, 오류는 백엔드 한국어 문구 대신 사전 문구(`pickInvalid` · `chatRejected`, 채팅 오류는 사전 키로 보관해 연결 효과가 언어에 의존하지 않게), AI 설명은 ko 페이지만 원문 · 다른 언어는 재생 숫자로 만든 문장(숫자가 없는 옛 전략은 전략값 문장). 헤더에 언어 전환(각 언어 이름은 그 언어로, 현재 언어 밑줄).
+- 확인: `tsc` · `lint` · `next build` 통과, Playwright **3/3** (ko 기존 흐름 · ja 브라우저 언어 리다이렉트 + 한글 없음 · en 한글 · 가나 없음 + 언어 전환). `/` · `/usa` → `/ja…`(Accept-Language: ja) 307 확인. 화면 `design-ref/screenshots-2026-12-07/i18n-*.png`.

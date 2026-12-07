@@ -65,3 +65,4 @@
 - **T-014 DONE:** 연결 복구 후 1253건 수집(386초), 재실행 NO_NEW. 다음 4B vs 9B 비교 (T-015, 미니 PC Ollama 재시작 대기)
 - **T-015 DONE:** 호주 5게임 Lotterywest 수집(실행당 1요청). Weekday Windfall = WA Millionaire Medley. Saturday 회차 2씩 → draw-no-steps 설정. 엠블럼 긴 단어 축소. T-016(4B vs 9B)은 Ollama 연결 대기
 - **T-017 DONE:** L2 재생 · Thompson. 실데이터 배치 17초, 1위 적중률은 랜덤 기대와 비슷(정상). 화면 문구 '기본 전략' → 'AI 연결 없이 코드가 고른 전략'. 다음: 다국어
+- **T-018 DONE:** 다국어 /ko · /ja · /en (U-10, 게임 이름까지 번역). next/root-params · proxy.ts. 다음: SEO

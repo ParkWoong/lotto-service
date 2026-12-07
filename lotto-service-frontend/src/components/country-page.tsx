@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import type { Game, Recommendation } from "@/api-contract";
 import { readBackend } from "@/backend";
-import { messages } from "@/messages";
+import type { Messages } from "@/messages";
+import { serverMessages } from "@/messages/server";
 import { apiPaths, isCountryKey, routes, type CountryKey } from "@/settings";
 import DrawMachine from "./draw-machine";
 import GameResults from "./game-results";
@@ -13,7 +14,8 @@ import PickForm from "./pick-form";
 type Params = Promise<{ country: string; game?: string }>;
 
 // 나라 페이지 (design-ref 와이어프레임, U-07 순서): 게임 탭 → 로또별 결과 → 내 번호 만들기 | AI 추천 → 규칙 · 구매. 채팅은 트래픽이 늘면 다시 붙인다.
-export default function CountryPage({ params }: { params: Params }) {
+export default async function CountryPage({ params }: { params: Params }) {
+  const messages = await serverMessages();
   return (
     <Suspense fallback={<main className="shell page"><p className="state">{messages.loading}</p></main>}>
       <CountryDetails params={params} />
@@ -22,6 +24,7 @@ export default function CountryPage({ params }: { params: Params }) {
 }
 
 async function CountryDetails({ params }: { params: Params }) {
+  const messages = await serverMessages();
   const { country, game: gameKey } = await params;
   if (!isCountryKey(country)) {
     notFound();
@@ -29,12 +32,12 @@ async function CountryDetails({ params }: { params: Params }) {
 
   const games = await readBackend<Game[]>(apiPaths.games).catch(() => null);
   if (!games) {
-    return <World country={country}><p className="state">{messages.loadFailed}</p></World>;
+    return <World messages={messages} country={country}><p className="state">{messages.loadFailed}</p></World>;
   }
 
   const countryGames = games.filter((entry) => entry.country === country);
   if (countryGames.length === 0) {
-    return <World country={country}><p className="panel state">{messages.countryReadySoon(messages.countries[country])}</p></World>;
+    return <World messages={messages} country={country}><p className="panel state">{messages.countryReadySoon(messages.countries[country])}</p></World>;
   }
 
   const game = gameKey ? countryGames.find((entry) => entry.game === gameKey) : countryGames[0];
@@ -43,12 +46,12 @@ async function CountryDetails({ params }: { params: Params }) {
   }
 
   return (
-    <World country={country} games={countryGames}>
+    <World messages={messages} country={country} games={countryGames}>
       {countryGames.length > 1 && (
         <nav className="game-switch" aria-label={messages.game}>
           {countryGames.map((entry) => (
-            <Link key={entry.game} href={routes.game(entry)} aria-current={entry.game === game.game ? "page" : undefined}>
-              {entry.name}
+            <Link key={entry.game} href={routes.game(messages.lang, entry)} aria-current={entry.game === game.game ? "page" : undefined}>
+              {messages.gameName(entry)}
             </Link>
           ))}
         </nav>
@@ -58,7 +61,7 @@ async function CountryDetails({ params }: { params: Params }) {
         <GameResults game={game} />
       </section>
       <div className="workbench">
-        <PickForm key={game.game} endpoint={apiPaths.picks(game)} timezone={game.timezone} />
+        <PickForm key={game.game} endpoint={apiPaths.picks(game)} timezone={game.timezone} extraLabel={extraLabel(messages, game)} />
         <section className="panel" aria-labelledby="ai-heading">
           <h2 id="ai-heading">{messages.ai}</h2>
           <Suspense fallback={<p className="state">{messages.loading}</p>}>
@@ -66,12 +69,13 @@ async function CountryDetails({ params }: { params: Params }) {
           </Suspense>
         </section>
       </div>
-      <GameInfo game={game} />
+      <GameInfo messages={messages} game={game} />
     </World>
   );
 }
 
-function World({ country, games = [], children }: {
+function World({ messages, country, games = [], children }: {
+  messages: Messages;
   country: CountryKey;
   games?: Game[];
   children: React.ReactNode;
@@ -83,7 +87,7 @@ function World({ country, games = [], children }: {
           <div className="world-hero-text">
             <p className="brand-title">{messages.title}</p>
             <h1>{messages.countries[country]}</h1>
-            {games.length > 0 && <p className="world-kicker">{games.map(({ name }) => name).join(" · ")}</p>}
+            {games.length > 0 && <p className="world-kicker">{games.map((entry) => messages.gameName(entry)).join(" · ")}</p>}
           </div>
           <DrawMachine />
         </div>
@@ -93,10 +97,10 @@ function World({ country, games = [], children }: {
   );
 }
 
-function GameInfo({ game }: { game: Game }) {
+function GameInfo({ messages, game }: { messages: Messages; game: Game }) {
   const { main, extra } = game.rule;
   return (
-    <section className="panel info" aria-label={`${game.name} ${messages.rules} · ${messages.buy}`}>
+    <section className="panel info" aria-label={`${messages.gameName(game)} ${messages.rules} · ${messages.buy}`}>
       <div>
         <h3>{messages.rules}</h3>
         <p>{messages.ruleRange(messages.mainNumbers, main.min, main.max, main.count)}</p>
@@ -116,8 +120,8 @@ function GameInfo({ game }: { game: Game }) {
         <h3>{messages.buy}</h3>
         <ul className="notice">{messages.buyNotice.map((line) => <li key={line}>{line}</li>)}</ul>
         <ul className="links">
-          {game.buyLinks.map(({ label, url }) => (
-            <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{label}</a></li>
+          {game.buyLinks.map((link) => (
+            <li key={link.url}><a href={link.url} target="_blank" rel="noopener noreferrer">{messages.buyLinkLabel(link)}</a></li>
           ))}
         </ul>
         <p className="source">{messages.sources[game.country]}</p>
@@ -127,6 +131,7 @@ function GameInfo({ game }: { game: Game }) {
 }
 
 async function Recommendations({ game }: { game: Game }) {
+  const messages = await serverMessages();
   const recommendation = await readBackend<Recommendation>(apiPaths.recommendations(game)).catch(() => undefined);
   if (!recommendation) {
     return <p className="state">{recommendation === null ? messages.readySoon : messages.loadFailed}</p>;
@@ -136,12 +141,27 @@ async function Recommendations({ game }: { game: Game }) {
   return (
     <>
       <p className="meta">{messages.targetDraw} <time dateTime={drawDate}>{drawDate}</time></p>
-      <NumberSets sets={sets} />
+      <NumberSets sets={sets} extraLabel={extraLabel(messages, game)} />
       <div className="reason">
         <h3>{messages.aiReason}</h3>
-        <p>{strategy.reason}</p>
+        <p>{reason(messages, strategy)}</p>
         {strategy.fallback && <p className="meta">{messages.fallback}</p>}
       </div>
     </>
   );
+}
+
+const extraLabel = (messages: Messages, game: Game) =>
+  game.rule.extra.pool === "SAME" ? messages.bonusNumbers : messages.extraNumbers;
+
+// 백엔드 설명 원문은 한국어다. 한국어 페이지는 원문을, 다른 언어는 숫자로 그 언어 문장을 만든다 (U-10).
+function reason(messages: Messages, strategy: Recommendation["strategy"]) {
+  if (messages.lang === "ko") {
+    return strategy.reason;
+  }
+  const { replayDraws, armHitRate, randomHitRate } = strategy;
+  if (replayDraws != null && armHitRate != null && randomHitRate != null) {
+    return messages.aiReplay(replayDraws, armHitRate, randomHitRate);
+  }
+  return messages.strategyValues(strategy.coldWeight, strategy.hotWeight, strategy.recentWindow);
 }

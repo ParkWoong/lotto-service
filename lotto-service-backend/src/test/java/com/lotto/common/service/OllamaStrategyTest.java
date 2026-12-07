@@ -295,6 +295,9 @@ class OllamaStrategyTest {
 
             final Strategy strategy = service.prepareNext(GAME);
 
+            assertThat(strategy.getReplayDraws()).isEqualTo(10);
+            assertThat(strategy.getArmHitRate()).isEqualByComparingTo("0.100000");
+            assertThat(strategy.getRandomHitRate()).isEqualByComparingTo("0.072464");
             final boolean refined = scenario == BanditScenario.INSIDE;
             assertThat(strategy.getColdWeight()).isEqualByComparingTo(refined ? "0.35" : "0.25");
             assertThat(strategy.getHotWeight()).isEqualByComparingTo(refined ? "0.40" : "0.50");

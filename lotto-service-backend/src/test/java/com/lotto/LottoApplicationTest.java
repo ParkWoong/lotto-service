@@ -38,6 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.mock;
@@ -53,6 +54,7 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppC
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
@@ -548,7 +550,7 @@ class LottoApplicationTest {
             @Autowired final StatsService grading, @Autowired final StrategyService recommendations,
             @Autowired final BanditService bandit, @Autowired final BanditArmRepository arms,
             @Autowired final BanditStateRepository states, @Autowired final AiProperties ai,
-            @Autowired final GameProperties games) {
+            @Autowired final GameProperties games) throws Exception {
         final Clock clock = Clock.systemUTC();
         final String game = "loto6";
         final LocalDate firstDate = LocalDate.parse("2000-10-05");
@@ -567,9 +569,18 @@ class LottoApplicationTest {
             final List<BanditArm> first = arms.findByGameOrderByColdWeightAscHotWeightAscRecentWindowAsc(game);
             final long trialsPerDraw = 6L * ai.bandit().setsPerDraw();
             assertThat(first).hasSize(125).allSatisfy(arm -> assertThat(arm.trials()).isEqualTo(trialsPerDraw));
-            assertThat(strategies.findByGameAndDrawDate(game, new DrawScheduleService(
-                    new GameRuleService(games, clock), clock).nextDrawDate(game)).orElseThrow().getReason())
-                    .contains("1회 재생");
+            final Strategy strategy = strategies.findByGameAndDrawDate(game, new DrawScheduleService(
+                    new GameRuleService(games, clock), clock).nextDrawDate(game)).orElseThrow();
+            assertThat(strategy.getReason()).contains("1회 재생");
+            assertThat(strategy.getReplayDraws()).isEqualTo(1);
+            assertThat(first).anySatisfy(arm -> assertThat(strategy.getArmHitRate()).isEqualByComparingTo(
+                    BigDecimal.valueOf(arm.hitRate()).setScale(6, RoundingMode.HALF_UP)));
+            assertThat(strategy.getRandomHitRate()).isEqualByComparingTo("0.139535");
+            mvc.perform(get("/api/japan/loto6/recommendations"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.strategy.replayDraws").value(1))
+                    .andExpect(jsonPath("$.strategy.armHitRate").value(strategy.getArmHitRate().doubleValue()))
+                    .andExpect(jsonPath("$.strategy.randomHitRate").value(0.139535));
 
             draws.save(Draw.builder().game(game).drawDate(secondDate).source("ADMIN")
                     .mainNumbers(List.of(7, 8, 9, 10, 11, 12)).extraNumbers(List.of(13)).createdAt(created).build());
@@ -717,6 +728,9 @@ class LottoApplicationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.drawDate").value(strategy.getDrawDate().toString()))
                 .andExpect(jsonPath("$.strategy.fallback").value(true))
+                .andExpect(jsonPath("$.strategy.replayDraws").value(nullValue()))
+                .andExpect(jsonPath("$.strategy.armHitRate").value(nullValue()))
+                .andExpect(jsonPath("$.strategy.randomHitRate").value(nullValue()))
                 .andExpect(jsonPath("$.strategy.createdAt", endsWith("Z")))
                 .andExpect(jsonPath("$.sets.length()").value(5));
     }

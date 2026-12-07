@@ -73,6 +73,9 @@ export type Recommendation = PickSets & {
     model: string | null;
     fallback: boolean;
     createdAt: string;
+    replayDraws: number | null;
+    armHitRate: number | null;
+    randomHitRate: number | null;
   };
 };
 

@@ -2,19 +2,21 @@ import Link from "next/link";
 import { Suspense } from "react";
 import type { DrawStats, Game, LatestDraw } from "@/api-contract";
 import { readBackend } from "@/backend";
-import { messages } from "@/messages";
+import { serverMessages } from "@/messages/server";
 import { apiPaths, rankColumns, routes } from "@/settings";
 import GameEmblem from "./game-emblem";
 import NumberChips from "./number-chips";
 
 // 와이어프레임 "로또별 결과": 로고 · 최신 당첨 번호 · 최근 회차별 1~5등 카운트.
-export default function GameResults({ game }: { game: Game }) {
+export default async function GameResults({ game }: { game: Game }) {
+  const messages = await serverMessages();
+  const name = messages.gameName(game);
   return (
     <section className="panel result" aria-labelledby={`result-${game.game}`}>
       <div className="result-head">
-        <GameEmblem game={game} />
+        <GameEmblem name={name} game={game} />
         <div>
-          <h3 id={`result-${game.game}`}><Link href={routes.game(game)}>{game.name}</Link></h3>
+          <h3 id={`result-${game.game}`}><Link href={routes.game(messages.lang, game)}>{name}</Link></h3>
           <p className="meta">{messages.nextDraw} <time dateTime={game.nextDrawAt}>{game.nextDrawDate}</time></p>
         </div>
       </div>
@@ -29,6 +31,7 @@ export default function GameResults({ game }: { game: Game }) {
 }
 
 async function ResultBody({ game }: { game: Game }) {
+  const messages = await serverMessages();
   const [latest, stats] = await Promise.all([
     readBackend<LatestDraw>(apiPaths.latest(game)).catch(() => undefined),
     readBackend<DrawStats>(apiPaths.drawStats(game)).catch(() => undefined),
@@ -48,6 +51,7 @@ async function ResultBody({ game }: { game: Game }) {
               <NumberChips
                 main={latest.main}
                 extra={latest.extra}
+                mainLabel={messages.mainNumbers}
                 extraLabel={game.rule.extra.pool === "SAME" ? messages.bonusNumbers : messages.extraNumbers}
               />
             </p>
@@ -58,7 +62,7 @@ async function ResultBody({ game }: { game: Game }) {
       {stats && (
         <div className="ranks table-wrap">
           <table className="stats">
-            <caption>{game.name} {messages.stats}</caption>
+            <caption>{messages.gameName(game)} {messages.stats}</caption>
             <thead>
               <tr>
                 <th scope="col">{messages.drawDate}</th>

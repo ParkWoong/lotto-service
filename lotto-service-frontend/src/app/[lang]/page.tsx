@@ -5,11 +5,13 @@ import { readBackend } from "@/backend";
 import GameEmblem from "@/components/game-emblem";
 import NumberChips from "@/components/number-chips";
 import DrawMachine from "@/components/draw-machine";
-import { messages } from "@/messages";
+import { serverMessages } from "@/messages/server";
+import type { Messages } from "@/messages";
 import { apiPaths, countries, routes, type CountryKey } from "@/settings";
 
 // 메인: 가운데 서비스 이름 + 추첨기 그림, 아래 나라별 카드. 각 카드에 그 나라 게임의 최신 당첨 번호를 싣고, 자세한 건 나라 페이지로 보낸다.
-export default function HomePage() {
+export default async function HomePage() {
+  const messages = await serverMessages();
   return (
     <main className="home">
       <div className="shell home-hero">
@@ -27,22 +29,23 @@ export default function HomePage() {
 }
 
 async function Countries() {
+  const messages = await serverMessages();
   const games = await readBackend<Game[]>(apiPaths.games).catch(() => null);
   return (
     <div className="country-cards">
       {countries.map((country) => (
-        <CountryCard key={country} country={country} games={games?.filter((game) => game.country === country)} />
+        <CountryCard key={country} messages={messages} country={country} games={games?.filter((game) => game.country === country)} />
       ))}
     </div>
   );
 }
 
-function CountryCard({ country, games }: { country: CountryKey; games?: Game[] }) {
+function CountryCard({ messages, country, games }: { messages: Messages; country: CountryKey; games?: Game[] }) {
   const name = messages.countries[country];
   return (
     <section className="panel country-card" data-country={country} aria-labelledby={`card-${country}`}>
       <div className="country-card-head">
-        <h2 id={`card-${country}`}><Link href={routes.country(country)}>{name}</Link></h2>
+        <h2 id={`card-${country}`}><Link href={routes.country(messages.lang, country)}>{name}</Link></h2>
       </div>
       {!games && <p className="state">{messages.loadFailed}</p>}
       {games?.length === 0 && <p className="state">{messages.readySoon}</p>}
@@ -50,9 +53,9 @@ function CountryCard({ country, games }: { country: CountryKey; games?: Game[] }
         <ul className="country-games" aria-label={messages.gamesHere}>
           {games.map((game) => (
             <li key={game.game}>
-              <GameEmblem game={game} />
+              <GameEmblem name={messages.gameName(game)} game={game} />
               <div>
-                <h3><Link href={routes.game(game)}>{game.name}</Link></h3>
+                <h3><Link href={routes.game(messages.lang, game)}>{messages.gameName(game)}</Link></h3>
                 {game.ready ? (
                   <Suspense fallback={<p className="state">{messages.loading}</p>}>
                     <Latest game={game} />
@@ -64,12 +67,13 @@ function CountryCard({ country, games }: { country: CountryKey; games?: Game[] }
           ))}
         </ul>
       )}
-      <Link className="button country-enter" href={routes.country(country)}>{messages.enterCountry(name)}</Link>
+      <Link className="button country-enter" href={routes.country(messages.lang, country)}>{messages.enterCountry(name)}</Link>
     </section>
   );
 }
 
 async function Latest({ game }: { game: Game }) {
+  const messages = await serverMessages();
   const latest = await readBackend<LatestDraw>(apiPaths.latest(game)).catch(() => undefined);
   if (!latest) {
     return <p className="state">{latest === null ? messages.readySoon : messages.loadFailed}</p>;
@@ -80,6 +84,7 @@ async function Latest({ game }: { game: Game }) {
       <NumberChips
         main={latest.main}
         extra={latest.extra}
+        mainLabel={messages.mainNumbers}
         extraLabel={game.rule.extra.pool === "SAME" ? messages.bonusNumbers : messages.extraNumbers}
       />
     </p>

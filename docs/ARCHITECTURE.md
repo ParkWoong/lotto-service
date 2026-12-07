@@ -477,3 +477,4 @@ sequenceDiagram
 | 2026-12-07 | – | §8-1 | 동행복권 API 요청 방식 확인 (회차 커서, T-014) |
 | 2026-12-07 | T-015 | §3 · §8-1 | 호주 5게임 수집 (Lotterywest). Weekday Windfall = WA Millionaire Medley(같은 회차 · 요일 · 1등 전국 당첨자 일치), Saturday Lotto 회차는 2씩 증가 |
 | 2026-12-07 | T-017 | §6-4-0 | L2 상세: 후보 격자 · 반사실 재생 · Thompson Sampling, AI 없으면 고른 후보 그대로 |
+| 2026-12-07 | U-10 · T-018 | §11 · API | 다국어 `/ko` · `/ja` · `/en`, 페이지마다 한 언어(게임 이름 포함). 추천 응답에 재생 숫자(`replayDraws` · `armHitRate` · `randomHitRate`, V3) |

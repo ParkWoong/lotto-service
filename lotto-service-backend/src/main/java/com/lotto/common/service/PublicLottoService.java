@@ -193,7 +193,8 @@ public class PublicLottoService {
 
         return new Recommendation(game, date, new StrategySummary(strategy.getColdWeight(), strategy.getHotWeight(),
                 strategy.getRecentWindow(), strategy.getReason(), strategy.getModel(), strategy.isFallback(),
-                strategy.getCreatedAt().toInstant(ZoneOffset.UTC)), sets);
+                strategy.getCreatedAt().toInstant(ZoneOffset.UTC), strategy.getReplayDraws(),
+                strategy.getArmHitRate(), strategy.getRandomHitRate()), sets);
     }
 
     private void requireCountry(final String expected, final String country, final String game) {
@@ -282,6 +283,7 @@ public class PublicLottoService {
     }
 
     public record StrategySummary(BigDecimal coldWeight, BigDecimal hotWeight, short recentWindow, String reason,
-                                  String model, boolean fallback, Instant createdAt) {
+                                  String model, boolean fallback, Instant createdAt, Integer replayDraws,
+                                  BigDecimal armHitRate, BigDecimal randomHitRate) {
     }
 }

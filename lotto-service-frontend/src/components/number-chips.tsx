@@ -1,14 +1,13 @@
-import { messages } from "@/messages";
-
-export default function NumberChips({ main, extra, extraLabel = messages.extraNumbers }: {
+export default function NumberChips({ main, extra, mainLabel, extraLabel }: {
   main: number[];
   extra: number[];
-  extraLabel?: string;
+  mainLabel: string;
+  extraLabel: string;
 }) {
   return (
     <span className="slip">
       <span className="slip-group">
-        <span className="slip-label">{messages.mainNumbers}</span>{" "}
+        <span className="slip-label">{mainLabel}</span>{" "}
         {main.map((number) => <span key={`m${number}`} className="ball">{number}</span>)}
       </span>
       {extra.length > 0 && (

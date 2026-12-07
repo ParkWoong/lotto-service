@@ -18,10 +18,10 @@ export const gameIcons: Partial<Record<GameKey, string>> = {
 };
 
 export const routes = {
-  home: "/",
-  chat: "/chat",
-  country: (country: string) => `/${country}`,
-  game: ({ country, game }: Game) => `/${country}/${game}`,
+  home: (lang: string) => `/${lang}`,
+  chat: (lang: string) => `/${lang}/chat`,
+  country: (lang: string, country: string) => `/${lang}/${country}`,
+  game: (lang: string, { country, game }: Game) => `/${lang}/${country}/${game}`,
 };
 
 const gameApi = ({ country, game }: Game) => `/api/${country}/${game}`;

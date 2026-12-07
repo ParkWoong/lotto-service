@@ -64,6 +64,7 @@ import lombok.extern.slf4j.Slf4j;
 public class StrategyService {
 
     private static final byte AI_STATUS_ID = 1;
+    private static final int HIT_RATE_SCALE = 6;
     static final int WEIGHT_SCALE = 3;
 
     private final AiProperties ai;
@@ -100,17 +101,19 @@ public class StrategyService {
                 .map(draw -> new PastDraw(draw.getDrawDate(), new Numbers(draw.getMainNumbers(), draw.getExtraNumbers())))
                 .toList();
         final long started = System.nanoTime();
-        final Result result = existing != null ? null : request(game, date, rule, history);
-        final Prepared prepared = transaction.execute(status -> persist(game, date, history, result, started));
+        final RequestedStrategy requested = existing != null ? null : request(game, date, rule, history);
+        final Prepared prepared = transaction.execute(status -> persist(game, date, history, requested, started));
         alerts.send(prepared.notice());
         return prepared.strategy();
     }
 
-    private Result request(final String game, final LocalDate date, final Rule rule, final List<PastDraw> history) {
+    private RequestedStrategy request(
+            final String game, final LocalDate date, final Rule rule, final List<PastDraw> history) {
         final Selection selection = bandit.select(game, date, rule, random);
         final double randomRate = (double) rule.main().count() / (rule.main().max() - rule.main().min() + 1);
         if (!ai.enabled()) {
-            return applySelection(Result.fallback(Failure.DISABLED), selection, randomRate);
+            return new RequestedStrategy(applySelection(Result.fallback(Failure.DISABLED), selection, randomRate),
+                    selection, randomRate);
         }
         final String template;
         try {
@@ -129,7 +132,8 @@ public class StrategyService {
                 selection == null ? "-" : selection.top().stream().map(this::armSummary)
                         .collect(Collectors.joining(" | ")),
                 randomRate * 100, ai.bandit().refineWeightDelta(), ai.bandit().refineWindowDelta());
-        return applySelection(ollama.recommend(game, date, prompt), selection, randomRate);
+        final Result result = applySelection(ollama.recommend(game, date, prompt), selection, randomRate);
+        return new RequestedStrategy(result, selection, randomRate);
     }
 
     private Result applySelection(final Result result, final Selection selection, final double randomRate) {
@@ -161,14 +165,14 @@ public class StrategyService {
                 compact(arm.getHotWeight()), arm.getRecentWindow(), arm.hitRate() * 100);
     }
 
-    private Prepared persist(final String game, final LocalDate date, final List<PastDraw> history, final Result result,
-                             final long started) {
+    private Prepared persist(final String game, final LocalDate date, final List<PastDraw> history,
+                             final RequestedStrategy requested, final long started) {
         // 잠금은 저장 구간에만 잡아 배치가 겹쳐도 같은 회차 추천이 중복되지 않게 한다.
         final AiStatus aiStatus = aiStatuses.findAiStatusById(AI_STATUS_ID).orElseThrow();
         final LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         final Prepared prepared = strategies.findByGameAndDrawDate(game, date)
                 .map(strategy -> new Prepared(strategy, null))
-                .orElseGet(() -> saveStrategy(game, date, now, result, aiStatus, started));
+                .orElseGet(() -> saveStrategy(game, date, now, requested, aiStatus, started));
         final Strategy strategy = prepared.strategy();
         final int remaining = pickProperties.maxCount() - picks.countByStrategyIdAndAlgorithm(strategy.getId(),
                 WEIGHTED_AI);
@@ -191,8 +195,10 @@ public class StrategyService {
     }
 
     private Prepared saveStrategy(
-            final String game, final LocalDate date, final LocalDateTime now, final Result result,
+            final String game, final LocalDate date, final LocalDateTime now, final RequestedStrategy requested,
             final AiStatus status, final long started) {
+        final Result result = requested.result();
+        final Selection selection = requested.selection();
         final Failure failure = result.failure();
         final Defaults defaults = ai.defaults();
         final Decision decision = result.decision() != null ? result.decision() : new Decision(
@@ -207,6 +213,9 @@ public class StrategyService {
                 .model(failure == null ? ai.model() : defaults.model())
                 .fallback(failure != null)
                 .fallbackReason(failure == null ? null : failure.name())
+                .replayDraws(selection == null ? null : Math.toIntExact(selection.replayedDraws()))
+                .armHitRate(selection == null ? null : roundedHitRate(selection.arm().hitRate()))
+                .randomHitRate(selection == null ? null : roundedHitRate(requested.randomRate()))
                 .totalDurationMs(result.totalMs())
                 .loadDurationMs(result.loadMs())
                 .evalCount(result.evalCount())
@@ -238,6 +247,13 @@ public class StrategyService {
                 result.totalMs(), result.loadMs(), result.evalCount(), strategy.getColdWeight(), strategy.getHotWeight(),
                 strategy.getRecentWindow(), strategy.isFallback(), failure, status.getConsecutiveFailures());
         return new Prepared(strategy, notice);
+    }
+
+    private BigDecimal roundedHitRate(final double rate) {
+        return BigDecimal.valueOf(rate).setScale(HIT_RATE_SCALE, RoundingMode.HALF_UP);
+    }
+
+    private record RequestedStrategy(Result result, Selection selection, double randomRate) {
     }
 
     private record Prepared(Strategy strategy, Notice notice) {

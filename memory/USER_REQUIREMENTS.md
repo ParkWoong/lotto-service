@@ -68,3 +68,8 @@
 - Q-01 해결: 전국 게임으로 간다 → 평일 게임은 **Weekday Windfall**(전국). Millionaire Medley(WA 전용)는 넣지 않는다.
 - 사용자가 알고 있는 Saturday Lotto · Oz Lotto · Powerball도 모두 전국 게임 (A§3 표 그대로, Set for Life 포함).
 - `dev` push는 했고, `main` 병합은 Phase 2 진행 중 나중에 함께 (사용자).
+  - **보충 (T-015, 2026-12-07):** Lotterywest에서 Weekday Windfall은 WA 이름 Millionaire Medley로 나오며 같은 추첨(회차 · 요일 · 1등 전국 당첨자 일치)이다 → 데이터는 Millionaire Medley에서 받고 화면 이름은 Weekday Windfall. 전국 게임이라는 결정은 그대로.
+
+## U-10 다국어: 페이지마다 한 언어만 (2026-12-07)
+- `/ko` · `/ja` · `/en`으로 나누고, 각 페이지에는 그 언어만 보인다. **게임 이름까지 번역** (로또6 · ロト6 · Loto 6). 출처 · 구매 사이트 이름 같은 고유명사만 예외 (영문 표기 Lotterywest · The Lott 등).
+- 언어 없는 주소는 브라우저 언어로 보낸다 (ja → ja, ko → ko, 그 밖 en).

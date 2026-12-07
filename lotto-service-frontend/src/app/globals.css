@@ -36,6 +36,18 @@
 .country-tabs a[aria-current="page"] { color: var(--world-ink); background: var(--world); border-color: var(--world); }
 .country-tabs a[aria-current="page"]::before { background: var(--world-ink); }
 
+/* 언어 전환: 나라 탭보다 한 단계 조용하게. 각 언어 이름은 그 언어로 적는다 */
+.wordmark { margin-right: auto; }
+.language-switch { display: flex; align-items: center; }
+.language-switch a {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--space-sm);
+  color: var(--color-muted); font-size: var(--text-sm); font-weight: 600; text-decoration: none;
+  transition: color var(--dur-micro);
+}
+.language-switch a + a { border-left: 1px solid var(--color-line); }
+.language-switch a:hover { color: var(--color-ink); }
+.language-switch a[aria-current="true"] { color: var(--color-ink); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+
 .site-footer { border-top: 1px solid var(--color-line); background: var(--color-void-2); padding-block: var(--space-lg); }
 .site-footer p { font-weight: 500; color: var(--color-muted); }
 

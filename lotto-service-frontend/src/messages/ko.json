@@ -25,7 +25,7 @@
   "noStats": "판정이 끝난 회차가 없습니다.",
   "probability": "추첨은 무작위이며 어떤 방식도 당첨 확률을 바꾸지 않습니다.",
   "sources": {
-    "japan": "출처: 비공식 집계 사이트, 공식 결과는 みずほ銀行에서 확인",
+    "japan": "출처: 비공식 집계 사이트, 공식 결과는 미즈호은행에서 확인",
     "usa": "출처: NY Open Data",
     "korea": "출처: 동행복권",
     "australia": "출처: Lotterywest (서호주 복권청, 전국 공동 추첨)"
@@ -77,5 +77,30 @@
   "chatSend": "보내기",
   "chatInvalid": "닉네임은 1~{nickname}자, 메시지는 1~{message}자로 입력해 주세요.",
   "chatReceiveFailed": "채팅 응답을 읽지 못했습니다.",
-  "chatSendFailed": "메시지를 보내지 못했습니다."
+  "chatSendFailed": "메시지를 보내지 못했습니다.",
+  "games": {
+    "loto6": "로또6",
+    "loto7": "로또7",
+    "powerball": "파워볼",
+    "megamillions": "메가밀리언",
+    "lotto645": "로또 6/45",
+    "saturdaylotto": "새터데이 로또",
+    "ozlotto": "오즈 로또",
+    "powerballau": "파워볼",
+    "setforlife": "셋 포 라이프",
+    "weekdaywindfall": "위크데이 윈드폴"
+  },
+  "buyLinks": {
+    "www.dhlottery.co.kr": "동행복권",
+    "www.takarakuji-official.jp": "일본 복권 공식 사이트",
+    "www.powerball.com": "파워볼 공식 사이트",
+    "www.megamillions.com": "메가밀리언 공식 사이트",
+    "www.thelott.com": "The Lott",
+    "www.lotterywest.wa.gov.au": "Lotterywest"
+  },
+  "languageNav": "언어",
+  "pickInvalid": "입력값을 확인해 주세요.",
+  "chatRejected": "메시지를 보낼 수 없습니다.",
+  "aiReplay": "과거 {draws}회 재생에서 고른 후보의 본번호 적중률은 {hit}, 무작위 기대 적중률은 {random}입니다.",
+  "strategyValues": "전략값: 미출현 가중치 {cold} · 빈출 가중치 {hot} · 최근 {window}회"
 }

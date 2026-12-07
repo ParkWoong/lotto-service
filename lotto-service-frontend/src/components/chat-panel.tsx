@@ -2,19 +2,21 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ChatEvent, ChatMessage, ChatSend } from "@/api-contract";
-import { messages } from "@/messages";
+import { useMessages } from "@/messages/client";
 import { chatLimits, chatUrl } from "@/settings";
 
 const nicknameKey = "chat-nickname";
 
 export default function ChatPanel() {
+  const messages = useMessages();
   const socket = useRef<WebSocket | null>(null);
   const nicknameInput = useRef<HTMLInputElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("connecting");
   const [history, setHistory] = useState<ChatMessage[]>([]);
   const [text, setText] = useState("");
-  const [error, setError] = useState("");
+  // 문구 대신 사전 키를 두어, 연결 효과가 언어 사전에 의존하지 않게 한다.
+  const [error, setError] = useState<"" | "chatInvalid" | "chatReceiveFailed" | "chatRejected" | "chatSendFailed">("");
 
   useEffect(() => {
     try {
@@ -53,11 +55,11 @@ export default function ChatPanel() {
               setHistory((previous) => previous.filter(({ id }) => id !== event.id));
               break;
             case "ERROR":
-              setError(event.message);
+              setError("chatRejected");
               break;
           }
         } catch {
-          setError(messages.chatReceiveFailed);
+          setError("chatReceiveFailed");
         }
       };
     }, 0);
@@ -92,7 +94,7 @@ export default function ChatPanel() {
     const body = text.trim();
     if (!nickname || Array.from(nickname).length > chatLimits.nickname
       || !body || Array.from(body).length > chatLimits.message) {
-      setError(messages.chatInvalid);
+      setError("chatInvalid");
       return;
     }
 
@@ -102,7 +104,7 @@ export default function ChatPanel() {
       setText("");
       setError("");
     } catch {
-      setError(messages.chatSendFailed);
+      setError("chatSendFailed");
     }
   }
 
@@ -155,7 +157,7 @@ export default function ChatPanel() {
         </p>
         <button className="button button-primary" type="submit" disabled={status !== "connected"}>{messages.chatSend}</button>
       </form>
-      {error && <p className="alert" role="alert">{error}</p>}
+      {error && <p className="alert" role="alert">{messages[error]}</p>}
     </section>
   );
 }
