@@ -1,14 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import type { Game, LatestDraw, Recommendation } from "@/api-contract";
+import type { Game, Recommendation } from "@/api-contract";
 import { readBackend } from "@/backend";
 import { messages } from "@/messages";
-import { apiPaths, emptySkySize, hasSource, isCountryKey, routes, type CountryKey } from "@/settings";
+import { apiPaths, hasSource, isCountryKey, routes, type CountryKey } from "@/settings";
 import GameResults from "./game-results";
 import NumberSets from "./number-sets";
 import PickForm from "./pick-form";
-import NumberSky from "./number-sky";
 
 type Params = Promise<{ country: string; game?: string }>;
 
@@ -43,7 +42,7 @@ async function CountryDetails({ params }: { params: Params }) {
   }
 
   return (
-    <World country={country} games={countryGames} game={game}>
+    <World country={country} games={countryGames}>
       {countryGames.length > 1 && (
         <nav className="game-switch" aria-label={messages.game}>
           {countryGames.map((entry) => (
@@ -71,10 +70,9 @@ async function CountryDetails({ params }: { params: Params }) {
   );
 }
 
-function World({ country, games = [], game, children }: {
+function World({ country, games = [], children }: {
   country: CountryKey;
   games?: Game[];
-  game?: Game;
   children: React.ReactNode;
 }) {
   return (
@@ -85,22 +83,11 @@ function World({ country, games = [], game, children }: {
             {games.length > 0 && <p className="world-kicker">{games.map(({ name }) => name).join(" · ")}</p>}
             <h1>{messages.countries[country]}</h1>
           </div>
-          {game?.ready ? (
-            <Suspense fallback={<NumberSky max={game.rule.main.max} />}>
-              <GameSky game={game} />
-            </Suspense>
-          ) : <NumberSky max={game?.rule.main.max ?? emptySkySize} />}
         </div>
       </div>
       <div className="shell page">{children}</div>
     </main>
   );
-}
-
-export async function GameSky({ game }: { game: Game }) {
-  const latest = await readBackend<LatestDraw>(apiPaths.latest(game)).catch(() => null);
-  const extra = game.rule.extra.pool === "SAME" ? latest?.extra : [];
-  return <NumberSky max={game.rule.main.max} main={latest?.main} extra={extra} />;
 }
 
 function GameInfo({ game }: { game: Game }) {

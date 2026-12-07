@@ -223,3 +223,10 @@
 - 등수: `drawStatsLimit` 10 → 5, 최근 5회 × 1~5등 표 (총 번호 수 · 6등 이하 · 회차 열 제거).
 - 행성 그림(`world-art`) → `number-sky`: 1~max 별 격자 + 최신 당첨 번호 별자리. 메인 카드 · 나라 히어로.
 - **검증:** tsc · lint · build, Playwright 1/1, 1440 · 390 스크린샷. 360px에서는 AI 세트가 가로 스크롤.
+
+## T-013 우주 그림 제거 · 메인 추첨기 (U-08) — DONE (2026-12-07, Claude)
+
+- **수정 파일:** `lotto-service-frontend/` 의 `src/**`, `DESIGN.md`
+- 별 배경 · `number-sky` 제거, 나라 히어로 · 메인 카드는 나라 색 그라데이션. 나라 색을 `--color-korea` 등 토큰으로 분리.
+- 메인: 가운데 서비스 이름 + `draw-machine.tsx`(SVG 추첨기, 호버 · 누름 시 CSS 애니메이션, reduced-motion이면 정지).
+- **검증:** tsc · lint · build, Playwright 1/1, 호버 시 공 transform 변화 확인, 1440 · 390 스크린샷.

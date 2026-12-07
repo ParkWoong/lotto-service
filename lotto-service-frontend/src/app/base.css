@@ -12,14 +12,6 @@ body {
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   background-color: var(--color-void);
-  /* 별: 크기가 다른 점 세 겹을 서로 다른 간격으로 반복 */
-  background-image:
-    radial-gradient(1px 1px at 20px 30px, var(--color-star), transparent),
-    radial-gradient(1px 1px at 140px 90px, oklch(96% 0.01 270 / 0.7), transparent),
-    radial-gradient(1.5px 1.5px at 90px 160px, oklch(96% 0.01 270 / 0.5), transparent),
-    radial-gradient(1px 1px at 230px 210px, oklch(90% 0.05 250 / 0.6), transparent),
-    radial-gradient(2px 2px at 310px 60px, oklch(96% 0.02 80 / 0.45), transparent);
-  background-size: 260px 260px, 330px 330px, 410px 410px, 520px 520px, 640px 640px;
 }
 body > main { flex: 1; }
 ::selection { background: color-mix(in oklab, var(--world) 40%, transparent); color: var(--color-ink); }

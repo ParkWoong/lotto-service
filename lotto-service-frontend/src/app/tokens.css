@@ -29,7 +29,14 @@
   --z-sticky: 200;
 }
 
-[data-country="korea"] { --world: oklch(78% 0.12 190); --world-2: oklch(64% 0.19 25); }
-[data-country="japan"] { --world: oklch(66% 0.2 22); --world-2: oklch(85% 0.05 20); }
-[data-country="usa"] { --world: oklch(72% 0.13 250); --world-2: oklch(66% 0.19 25); }
-[data-country="australia"] { --world: oklch(82% 0.13 80); --world-2: oklch(68% 0.14 45); }
+/* 나라 색 */
+:root {
+  --color-korea: oklch(78% 0.12 190);
+  --color-japan: oklch(66% 0.2 22);
+  --color-usa: oklch(72% 0.13 250);
+  --color-australia: oklch(82% 0.13 80);
+}
+[data-country="korea"] { --world: var(--color-korea); --world-2: oklch(64% 0.19 25); }
+[data-country="japan"] { --world: var(--color-japan); --world-2: oklch(85% 0.05 20); }
+[data-country="usa"] { --world: var(--color-usa); --world-2: oklch(66% 0.19 25); }
+[data-country="australia"] { --world: var(--color-australia); --world-2: oklch(68% 0.14 45); }

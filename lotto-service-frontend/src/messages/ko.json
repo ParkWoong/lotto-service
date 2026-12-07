@@ -1,6 +1,6 @@
 {
   "title": "Lotto Service",
-  "tagline": "네 나라의 복권 하늘을 한눈에. 당첨 번호는 별이 되어 그 회차의 별자리를 그립니다.",
+  "tagline": "한국 · 일본 · 미국 · 호주 복권의 당첨 번호를 한곳에서 확인하고, 내 번호를 만들어 보세요.",
   "countriesNav": "나라 선택",
   "countries": {
     "korea": "한국",
