@@ -367,3 +367,29 @@
 
 - fallback 문구 제거(사전 `fallback` 키 삭제), 추첨기 `draw-machine.tsx` 클라이언트 컴포넌트화 — 포인터를 떼면 현재 위치(`getComputedStyle` transform)에서 Web Animations로 0.9초 + 공마다 70ms씩 늦게 가라앉음, reduced-motion이면 생략. 메인 카드 버튼을 제목 옆으로, `settings.countryLang`으로 메인 카드 · 나라 탭 링크가 나라 언어로 이동.
 - 확인: `tsc` · `lint` · `next build`, Playwright 4/4(한국어 시나리오를 미국 → `/en/usa` → 한국어 전환으로 수정), 가라앉는 중간 화면 캡처로 확인.
+
+## T-021 운영 배포 준비: 컨테이너 · compose · 백업/복원 스크립트 (U-13)
+
+- **작업 목표:** `docs/DEPLOY.md` §9 1~6. 맥 Docker에서 운영 구성(`compose.prod.yml`)을 그대로 띄워 health · 번호 생성 · 채팅(IP 제한) · 백업 → 빈 DB 복원까지 확인한다. 미니 PC 설치 · Cloudflare 설정 · main 병합은 범위 밖 (사용자 승인 후).
+- **담당:** Codex (write, effort medium) → Claude 빌드 · 리뷰 · Docker 실행 확인 (Codex 샌드박스는 Docker · 네트워크 불가, T-003).
+- **참조:** `docs/DEPLOY.md` §1 · §4 · §5 · §6 · §7 · §9, `AGENTS.md` §4 · §5, `common/chat/ChatHandler.java`(`remoteIp` shortcut), 프론트 `src/settings.ts`(`chatUrl`) · `src/backend-url.ts` · `next.config.ts`.
+- **수정 가능 파일:** `lotto-service-backend/src/main/java/com/lotto/common/chat/` · `common/properties/`, `src/main/resources/application.yml`(chat), `src/test/`, `lotto-service-backend/Dockerfile` · `.dockerignore`, `lotto-service-frontend/Dockerfile` · `.dockerignore` · `next.config.ts` · `src/settings.ts` · `src/components/chat-panel.tsx`(주소 사용부만), `deploy/`(새 폴더).
+- **작업 범위:**
+  1. **채팅 실제 IP:** `lotto.chat.trusted-proxies`(CIDR 목록, 기본 빈 목록 = 헤더 무시, env `CHAT_TRUSTED_PROXIES`). 직접 연결 주소가 목록 안일 때만 `CF-Connecting-IP`(헤더 이름도 설정값)를 쓰고, 헤더가 없거나 IP 형식이 아니면 직접 주소. `shortcut:` 주석 제거. 테스트: 신뢰 프록시 + 헤더 → 헤더 IP로 제한 · 차단, 신뢰 안 하는 주소 + 헤더 → 헤더 무시, 잘못된 헤더 값 → 직접 주소.
+  2. **채팅 WebSocket 주소:** `NEXT_PUBLIC_CHAT_WS_URL` 없으면 브라우저 현재 주소(`https:` → `wss:`, 그 외 `ws:`) + 채팅 경로. 서버 렌더링 중에는 계산하지 않는다(브라우저에서만).
+  3. `next.config.ts` `output: "standalone"`.
+  4. **Dockerfile 2개:** 멀티 스테이지, root 아닌 사용자.
+     - 백엔드: Gradle wrapper로 `bootJar`(테스트 제외 — Testcontainers는 빌드 컨테이너에서 못 돈다) → JRE 17. `JAVA_TOOL_OPTIONS=-Xmx768m`. healthcheck용 도구가 필요하면 최소로.
+     - 프론트: `next build` → standalone 실행. **빌드 인자** `BACKEND_URL`(rewrites가 빌드 때 고정) · `NEXT_PUBLIC_SITE_URL`.
+  5. **`deploy/`:**
+     - `compose.prod.yml`: `mysql:8.4`(이름 있는 볼륨, `--innodb-buffer-pool-size=256M`, `TZ=Asia/Seoul`, 앱 계정 = `MYSQL_USER`/`MYSQL_PASSWORD`, root 따로, 포트 열지 않음) · backend · frontend · cloudflared(`TUNNEL_TOKEN`). healthcheck 전부, `restart: unless-stopped`, 로그 `json-file` 10m × 5, 공개 포트는 `127.0.0.1:`만. **`container_name` 쓰지 않음**(맥 개발 `lotto-mysql`과 충돌). 이미지 태그 `${IMAGE_TAG}`. 내부망 서브넷 고정 + **cloudflared 고정 IP** → `CHAT_TRUSTED_PROXIES`는 그 IP 하나(/32). 맥 확인 때는 cloudflared 없이 `up mysql backend frontend`.
+     - `.env.prod`: 비밀값 없는 운영 값(§5 표). 도메인 미정 값은 주석으로 표시. 비밀 키 목록은 README에.
+     - `deploy.ps1`: `git pull`(main만, 다른 브랜치면 중단) → 커밋 해시 태그로 build → up → health(최대 3분, `docker compose ps` 상태) → 실패 시 직전 태그(`deploy/.last-tag`, Git 제외)로 복귀 + Slack(`SLACK_WEBHOOK_URL`, URL은 출력 · 로그 금지).
+     - `backup.ps1`: 컨테이너 안에서 `mysqldump --single-transaction --routines lotto | gzip` → `BACKUP_DIR`로 복사(`lotto-yyyyMMdd-HHmm.sql.gz`), 30일 지난 파일 삭제. 비밀번호는 컨테이너 env로만 (명령줄 · 출력에 노출 금지).
+     - `restore.ps1`: 수동. 인자로 파일 지정(없으면 `BACKUP_DIR` 최신). backend 정지 → `lotto` 스키마의 모든 테이블 행 수 확인, **하나라도 행이 있으면 중단** → 복원 → backend 시작 → health.
+     - `README.md`(한국어): 준비 · 첫 배포 · 업데이트 · 백업 등록(작업 스케줄러 04:30) · 복원 절차, `.env.secret` 키 목록(`DB_PASSWORD` · `MYSQL_ROOT_PASSWORD` · `ADMIN_TOKEN` · `SLACK_WEBHOOK_URL` · `CLOUDFLARE_TUNNEL_TOKEN`).
+     - compose 명령은 `--env-file .env.prod --env-file .env.secret`. 스크립트는 pwsh 7 기준(맥에서도 실행 가능하게 경로는 `Join-Path`).
+  6. 운영 프로필(`application-prod.yml`)은 바꾸지 않는다 — compose `env_file`로 동작하는지 Claude가 확인.
+- **완료 조건:** `./gradlew build` 통과(IP 테스트 포함). 맥 Docker: 이미지 2개 빌드, `compose.prod.yml`로 mysql · backend · frontend healthy, 번호 생성 · 채팅 · 신뢰 프록시 IP 제한 확인, `backup.ps1` → 빈 DB에 `restore.ps1` 복원(행 수 일치), 데이터 있는 DB에는 복원 거부. pwsh가 없으면 PARTIAL.
+- **금지:** `*.example` 파일, 비밀값 · 덤프 커밋, `.env.secret` 수정, 화면 디자인 변경, 하드코딩(경로 · 헤더 이름 · CIDR은 설정값), 커밋. 샌드박스 Gradle · Docker 불가면 한 번만 시도하고 보고.
+- **보고:** M§7 형식.

@@ -1,6 +1,7 @@
 # 미니 PC 운영 배포 가이드
 
-> 2026-12-07 작성 (프로젝트 상태: T-015까지 진행, Spring Boot 4.2 · Java 17 · Next.js 16).
+> 2026-12-07 작성 · 갱신 (프로젝트 상태: T-020까지 `dev`에 push, `main`은 Phase 1 병합 시점. Spring Boot 4.2 · Java 17 · Next.js 16).
+> 결정: 외부 접속은 **Cloudflare에서 산 도메인 + Cloudflare Tunnel**, MySQL은 미니 PC Docker + **Google Drive 동기화 폴더로 백업**.
 > 이 문서는 **배포 방법의 기준**이다. 실제 파일(Dockerfile · compose · 스크립트)은 배포 Task에서 만든다 (§9).
 
 ## 1. 목표 구성
@@ -33,6 +34,8 @@ flowchart LR
 | cloudflared | Docker 컨테이너 | 공유기 포트 개방 없이 외부 접속, 집 IP가 노출되지 않는다 |
 
 **외부에 열리는 것은 Cloudflare Tunnel 하나뿐이다.** MySQL · Ollama · 백엔드 포트는 인터넷에 열지 않는다.
+
+**Tailscale의 역할:** 운영 요청 경로에는 없다 (방문자 → Cloudflare, 백엔드 → 같은 PC의 Ollama). 사용자 전용 통로로만 쓴다 — 맥 개발 환경의 Ollama 호출, 맥에서 미니 PC 원격 관리(원격 데스크톱 · 관리자 API · 로그), 비밀값 파일 전달(Taildrop).
 
 ## 2. 메모리 예산 (16GB)
 
@@ -86,39 +89,51 @@ flowchart LR
 - root 비밀번호와 앱 계정(`lotto` DB 전용 권한)을 따로 만든다. 앱은 root를 쓰지 않는다.
 - 스키마는 백엔드가 시작할 때 Flyway가 만든다 (`ddl-auto: validate` 유지).
 - 옵션: `--innodb-buffer-pool-size=256M`, 컨테이너 `TZ=Asia/Seoul`.
-- **처음 데이터:** 맥의 개발 DB를 옮기지 않는다. 운영 DB는 비어서 시작하고 관리자 수집 API로 일본 · 미국 · 한국 과거 회차를 받는다 (호주는 최근 10회부터 쌓임). 한국은 10회씩 나눠 받으므로 요청 간격을 둔다.
+- **처음 데이터:** 맥의 개발 DB는 옮기지 않는다 (테스트 번호 · 실험 전략이 섞여 AI vs 랜덤 비교가 왜곡된다). 운영 DB는 비어서 시작하고 관리자 수집 API로 일본 · 미국 · 한국 과거 회차를 받는다. 한국은 10회씩 나눠 받으므로 요청 간격을 둔다.
+- **예외 — 호주:** 출처가 최근 10회만 준다. 맥 DB의 호주 `draw`가 그보다 많으면 **호주 `draw` 행만** 덤프해 운영 DB에 넣는다 (`--where`로 게임 한정, 넣은 뒤 개수 확인).
 
 ### 4-1. 백업 (필수)
 | 항목 | 값 |
 |---|---|
-| 방법 | `docker exec lotto-mysql mysqldump --single-transaction --routines lotto` → gzip |
+| 방법 | `docker compose exec mysql`에서 `mysqldump --single-transaction --routines lotto` → gzip (컨테이너 이름을 고정하지 않는다 — 맥 개발용 `lotto-mysql`과 겹침) |
 | 주기 | 매일 04:30 (Windows 작업 스케줄러, `deploy/backup.ps1`) |
-| 보관 | 미니 PC 14일 + **주 1회 미니 PC 밖으로 복사** (맥 · 클라우드 드라이브 등). 디스크가 죽으면 같은 PC 백업도 같이 죽는다 |
+| 보관 | **Google Drive 데스크톱 앱의 동기화 폴더**(경로는 `.env.prod`의 `BACKUP_DIR`)에 저장 → 자동으로 클라우드에 올라간다. 30일 지난 파일은 스크립트가 지운다. 압축 덤프는 수 MB라 무료 15GB로 충분 |
+| 복원 | `deploy/restore.ps1` — **수동 실행만.** 백업 폴더의 최신(또는 지정한) 파일을 **비어 있는** MySQL에 넣고 backend를 켠다. DB에 데이터가 있으면 멈춘다 (덮어쓰기 금지) |
 | 확인 | 처음 한 번, 그리고 분기마다 **빈 DB에 복원해 본다** |
 
 AI 추천 · 전략(`strategy`, AI `pick`)은 영구 보관 데이터라 다시 만들 수 없다. 백업이 꼭 필요한 이유다.
+
+| 상황 | 할 일 |
+|---|---|
+| 정전 · 재부팅 | **없음.** 데이터는 Docker 볼륨에 남고 컨테이너가 자동으로 다시 뜬다 |
+| 디스크 고장 · PC 교체 · 데이터 손상 | 새 PC에 §3 · §5 준비 → `restore.ps1` → `deploy.ps1` |
 
 ## 5. 백엔드 · 프론트엔드 컨테이너
 
 | 항목 | backend | frontend |
 |---|---|---|
 | 빌드 | 멀티 스테이지: Gradle로 `bootJar` → JRE 17 이미지 | 멀티 스테이지: `next build`(`output: "standalone"`) → Node 런타임 |
-| 실행 | `SPRING_PROFILES_ACTIVE=prod`, `JAVA_TOOL_OPTIONS=-Xmx768m` | `BACKEND_URL=http://backend:8080` |
+| 실행 | `SPRING_PROFILES_ACTIVE=prod`, `JAVA_TOOL_OPTIONS=-Xmx768m` | **빌드 인자** `BACKEND_URL=http://backend:8080` · `NEXT_PUBLIC_SITE_URL=https://<도메인>` (Next.js가 rewrites · `NEXT_PUBLIC_*`를 빌드 때 고정하므로 실행 환경 변수로는 안 바뀐다) |
 | 상태 확인 | `/actuator/health` (healthcheck) | `/` 응답 |
 | 재시작 | `restart: unless-stopped` | 같음 |
 | 로그 | stdout → Docker `json-file` (`max-size: 10m`, `max-file: 5`) | 같음 |
 
-**운영 환경 변수** (미니 PC의 `deploy/.env.prod`, Git 제외 · `.env.prod.example`만 커밋)
+**운영 환경 변수** — U-01 규칙 그대로: 비밀값 없는 `.env.prod`는 **커밋**, 비밀값은 `.env.secret`(Git 제외)에만. `*.example` 템플릿은 만들지 않고 키 목록은 `deploy/README.md`에 적는다. compose는 두 파일을 `env_file`로 읽는다.
 
 | 키 | 운영 값 |
 |---|---|
-| `DB_URL` · `DB_USERNAME` · `DB_PASSWORD` | `jdbc:mysql://mysql:3306/lotto…` · 앱 계정 |
+| `DB_URL` · `DB_USERNAME` (`.env.prod`) | `jdbc:mysql://mysql:3306/lotto…` · 앱 계정 |
+| `DB_PASSWORD` · `MYSQL_ROOT_PASSWORD` (`.env.secret`) | **운영용으로 새로 만든다** (개발 값 재사용 금지) |
+| `BACKUP_DIR` (`.env.prod`) | Google Drive 동기화 폴더 안의 백업 경로 |
 | `OLLAMA_URL` | `http://host.docker.internal:11434` |
 | `AI_ENABLED` · `SCHEDULER_ENABLED` | `true` · `true` (운영에서만 켠다) |
 | `SCHEDULER_ZONE` | `Asia/Seoul` |
 | `CHAT_ALLOWED_ORIGINS` | `https://<도메인>` |
-| `SLACK_WEBHOOK_URL` · `ADMIN_TOKEN` | 비밀값 |
-| `CLOUDFLARE_TUNNEL_TOKEN` | 비밀값 (§7) |
+| `SLACK_WEBHOOK_URL` (`.env.secret`) | 개발 값 그대로 써도 됨 (운영 전용 채널 웹훅이면 더 좋음) |
+| `ADMIN_TOKEN` (`.env.secret`) | **운영용으로 새로 만든다** |
+| `CLOUDFLARE_TUNNEL_TOKEN` (`.env.secret`) | 미니 PC에서만 발급 · 보관 (§7) |
+
+**비밀값 전달:** 맥 → 미니 PC는 Tailscale Taildrop(`tailscale file cp .env.secret <미니PC>:`)만 쓴다. Git(저장소가 PUBLIC) · 메신저 · 메일 · Google Drive 금지. 받은 파일은 `deploy/.env.secret`에 두고 본인 계정만 읽게 권한을 줄인다. 원본은 비밀번호 관리자에 보관 (백업 폴더에 넣지 않는다).
 
 - **맥 개발 환경은 `AI_ENABLED=false`를 기본으로 둔다.** 맥과 운영이 같은 N100 Ollama를 동시에 부르면 둘 다 느려진다. 맥에서는 AI를 시험할 때만 켠다.
 - 번역 프로젝트의 배치 시각을 로또 배치(21:00)와 겹치지 않게 한다.
@@ -126,7 +141,7 @@ AI 추천 · 전략(`strategy`, AI `pick`)은 영구 보관 데이터라 다시 
 ## 6. 배포 흐름
 
 ```
-맥 (dev 작업) → 사용자 승인 → main 병합 → 원격 저장소(비공개) push
+맥 (dev 작업) → 사용자 승인 → main 병합 → GitHub(PUBLIC) push
    → 미니 PC: deploy/deploy.ps1
         1. git pull (main만)
         2. docker compose build   ← 이미지 태그 = 커밋 해시, 직전 태그 보관
@@ -135,14 +150,15 @@ AI 추천 · 전략(`strategy`, AI `pick`)은 영구 보관 데이터라 다시 
         5. 실패하면 직전 태그로 되돌림 + Slack 알림
 ```
 
-- 원격 저장소(GitHub 비공개 등) 생성과 push는 **사용자 승인 후** (MASTER_PROMPT §10).
+- `main` 병합과 push는 **사용자 승인 후** (MASTER_PROMPT §10). 첫 배포 전에 `dev`(T-011~T-020 + 배포 Task)를 `main`에 병합한다.
+- 저장소가 PUBLIC이므로 커밋 전 `.env.secret` · 덤프 파일 · 토큰이 들어가지 않았는지 확인한다.
 - 미니 PC에서는 코드 수정 · 커밋을 하지 않는다. 받기만 한다.
 - DB 스키마 변경은 Flyway 새 버전으로만 (되돌리기는 코드 롤백으로 안 되므로, 파괴적 변경 전에는 백업부터).
 
 ## 7. Cloudflare (외부 접속)
 
-1. 도메인이 Cloudflare DNS에 있어야 한다 (Cloudflare에서 샀으면 이미 됨).
-2. Zero Trust → Networks → **Tunnels → Create (cloudflared)** → 토큰을 `.env.prod`의 `CLOUDFLARE_TUNNEL_TOKEN`에.
+1. 도메인은 **Cloudflare Registrar에서 산다** (.com 약 $11.17/년, 2026-11 기준). Cloudflare 계정은 2단계 인증을 켠다.
+2. Zero Trust → Networks → **Tunnels → Create (cloudflared)** → 토큰을 `deploy/.env.secret`의 `CLOUDFLARE_TUNNEL_TOKEN`에 (비밀값, §5).
 3. Public Hostname (위에서부터 매칭):
    | 호스트 | 경로 | 서비스 |
    |---|---|---|
@@ -175,15 +191,15 @@ AI 추천 · 전략(`strategy`, AI `pick`)은 영구 보관 데이터라 다시 
 | 2 | **채팅 WebSocket 주소** | `NEXT_PUBLIC_CHAT_WS_URL` 기본값 `ws://localhost:8080/ws/chat` (빌드 시 고정됨) | 값이 없으면 브라우저의 현재 주소로 만든다 (`https`면 `wss://<현재 호스트>/ws/chat`). 이미지 하나로 어느 도메인에서도 동작 |
 | 3 | Next.js 독립 실행 빌드 | 없음 | `next.config.ts`에 `output: "standalone"` |
 | 4 | Dockerfile 2개 | 없음 | `lotto-service-backend/Dockerfile`, `lotto-service-frontend/Dockerfile` (멀티 스테이지, root가 아닌 사용자로 실행) |
-| 5 | 운영 compose · 스크립트 | 없음 | `deploy/compose.prod.yml`, `deploy/.env.prod.example`, `deploy/deploy.ps1`, `deploy/backup.ps1`, `deploy/README.md`(한국어 절차) |
-| 6 | 운영 프로필 | `application-prod.yml`이 작업 폴더의 `.env.prod` 파일을 읽음 | 컨테이너에서는 compose `env_file`로 환경 변수를 넣으므로 그대로 둬도 동작 — 실제로 확인만 |
+| 5 | 운영 compose · 스크립트 | 없음 | `deploy/compose.prod.yml`, `deploy/.env.prod`(비밀값 없음, 커밋), `deploy/deploy.ps1`, `deploy/backup.ps1`, `deploy/restore.ps1`, `deploy/README.md`(한국어 절차 · 필요한 키 목록). `*.example` 금지(U-01) |
+| 6 | 운영 프로필 | `application-prod.yml`이 작업 폴더의 `.env.prod` · `.env.secret` 파일을 읽음 | 컨테이너에서는 compose `env_file`로 넣으므로 그대로 둬도 동작 — 실제로 확인만 |
 
 ## 10. 작업 순서 (체크리스트)
 
 1. [ ] §9 코드 변경 (맥, CLI Task) → 맥 Docker에서 `compose.prod.yml`로 한 번 띄워 확인
 2. [ ] 미니 PC 기본 설정 §3, Ollama 상시 실행 §3-1
-3. [ ] 원격 저장소 생성 · push (사용자 승인) → 미니 PC clone
-4. [ ] `.env.prod` 작성 → `docker compose up -d mysql` → 백업 스크립트 등록 · 복원 시험
+3. [ ] `dev` → `main` 병합 · push (사용자 승인) → 미니 PC에서 clone (`main`)
+4. [ ] `deploy/.env.secret` 준비 (Taildrop으로 받은 파일에 운영용 `DB_PASSWORD` · `MYSQL_ROOT_PASSWORD` · `ADMIN_TOKEN`을 새로 채움) → `docker compose up -d mysql` → `backup.ps1` 작업 스케줄러 등록 → Google Drive에 올라갔는지 확인 → `restore.ps1`로 복원 시험
 5. [ ] backend · frontend 올리기 → 미니 PC에서 `http://localhost:3000` 확인 → 관리자 수집으로 과거 회차 적재
 6. [ ] Cloudflare Tunnel · WAF §7 → LTE로 외부 확인
 7. [ ] 재부팅 시험: 미니 PC를 껐다 켜서 **손대지 않고** 모든 것이 다시 뜨는지 (Ollama · Docker · 사이트 · 채팅)

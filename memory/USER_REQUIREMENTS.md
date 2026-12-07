@@ -82,3 +82,10 @@
 - 추첨기: 마우스를 떼면 공이 그 자리에서 천천히 가라앉는다 (바로 원위치 X).
 - 메인 나라 카드의 "○○ 페이지로" 버튼은 나라 이름 옆에 둔다.
 - 나라로 들어가면 그 나라 언어 페이지로 간다: 한국 → ko, 일본 → ja, 미국 · 호주 → en (U-10 보완, 언어 전환으로 바꿀 수 있음).
+
+## U-13 미니 PC 운영 배포 (2026-12-07)
+- 기준 문서 `docs/DEPLOY.md`. 미니 PC(Windows 11 · N100 · 16GB)에서 Docker로 운영한다.
+- 외부 접속: **Cloudflare Registrar 도메인 + Cloudflare Tunnel** (들어오는 포트 없음, `/api/admin` WAF 차단). Tailscale은 관리 · 개발 통로로만.
+- DB: **MySQL 8.4 Docker** (이름 있는 볼륨). 운영 DB는 비어서 시작 (호주 `draw`만 예외로 옮김).
+- 백업: 매일 gzip 덤프를 **Google Drive 동기화 폴더**(`BACKUP_DIR`)에, 30일 보관. 복원은 **수동**(`restore.ps1`), 빈 DB에만.
+- 설정: 비밀값 없는 `deploy/.env.prod` 커밋, 비밀값은 `deploy/.env.secret`(Git 제외, Taildrop으로만 전달). `*.example` 없음(U-01).

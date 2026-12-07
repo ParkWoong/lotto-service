@@ -4,6 +4,10 @@
 .env.secret
 application-local.yml
 
+# 운영: DB 덤프 · 배포 상태 파일은 공개 저장소에 올리지 않는다 (U-13)
+*.sql.gz
+deploy/.last-tag
+
 # OS · IDE
 .DS_Store
 .idea/
