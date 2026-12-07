@@ -2,19 +2,21 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ChatEvent, ChatMessage, ChatSend } from "@/api-contract";
-import { messages } from "@/messages";
+import { useMessages } from "@/messages/client";
 import { chatLimits, chatUrl } from "@/settings";
 
 const nicknameKey = "chat-nickname";
 
-export default function ChatPage() {
+export default function ChatPanel() {
+  const messages = useMessages();
   const socket = useRef<WebSocket | null>(null);
   const nicknameInput = useRef<HTMLInputElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("connecting");
   const [history, setHistory] = useState<ChatMessage[]>([]);
   const [text, setText] = useState("");
-  const [error, setError] = useState("");
+  // 문구 대신 사전 키를 두어, 연결 효과가 언어 사전에 의존하지 않게 한다.
+  const [error, setError] = useState<"" | "chatInvalid" | "chatReceiveFailed" | "chatRejected" | "chatSendFailed">("");
 
   useEffect(() => {
     try {
@@ -30,7 +32,7 @@ export default function ChatPage() {
     let connection: WebSocket | undefined;
     const start = window.setTimeout(() => {
       try {
-        connection = new WebSocket(chatUrl);
+        connection = new WebSocket(chatUrl(window.location));
       } catch {
         setStatus("disconnected");
         return;
@@ -53,11 +55,11 @@ export default function ChatPage() {
               setHistory((previous) => previous.filter(({ id }) => id !== event.id));
               break;
             case "ERROR":
-              setError(event.message);
+              setError("chatRejected");
               break;
           }
         } catch {
-          setError(messages.chatReceiveFailed);
+          setError("chatReceiveFailed");
         }
       };
     }, 0);
@@ -92,7 +94,7 @@ export default function ChatPage() {
     const body = text.trim();
     if (!nickname || Array.from(nickname).length > chatLimits.nickname
       || !body || Array.from(body).length > chatLimits.message) {
-      setError(messages.chatInvalid);
+      setError("chatInvalid");
       return;
     }
 
@@ -102,15 +104,15 @@ export default function ChatPage() {
       setText("");
       setError("");
     } catch {
-      setError(messages.chatSendFailed);
+      setError("chatSendFailed");
     }
   }
 
   return (
-    <main className="shell page chat">
-      <div className="page-head">
-      <h1>{messages.chat}</h1>
-      <p className="meta" role="status" data-status={status}>
+    <section className="panel chat" aria-labelledby="chat-heading">
+      <div className="chat-head">
+      <h2 id="chat-heading">{messages.chat}</h2>
+      <p className="meta chat-status" role="status" data-status={status}>
         {{
           connecting: messages.chatConnecting,
           connected: messages.chatConnected,
@@ -121,7 +123,8 @@ export default function ChatPage() {
         <button className="button button-small" type="button" onClick={reconnect}>{messages.chatReconnect}</button>
       )}
       </div>
-      <div className="panel chat-log" role="log" aria-label={messages.chat}>
+      <div className="chat-log" role="log" aria-label={messages.chat}>
+        {history.length === 0 && <p className="state">{messages.chatEmpty}</p>}
         <ul>
           {history.map(({ id, nickname, text }) => (
             <li key={id}><strong>{nickname}</strong>{" "}{text}</li>
@@ -154,7 +157,7 @@ export default function ChatPage() {
         </p>
         <button className="button button-primary" type="submit" disabled={status !== "connected"}>{messages.chatSend}</button>
       </form>
-      {error && <p className="alert" role="alert">{error}</p>}
-    </main>
+      {error && <p className="alert" role="alert">{messages[error]}</p>}
+    </section>
   );
 }

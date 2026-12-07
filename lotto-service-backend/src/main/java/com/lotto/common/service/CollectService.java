@@ -29,6 +29,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 
 import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Service;
@@ -62,11 +63,14 @@ public class CollectService {
     public List<CollectResult> collect(final String game) {
         if (game != null) {
             requireGame(game);
-            return List.of(collect(game, collector(game).orElseThrow(() -> new LottoException(ErrorCode.NOT_FOUND))));
+            final DrawCollector source = collector(game).orElseThrow(() -> new LottoException(ErrorCode.NOT_FOUND));
+            return List.of(collect(game, source, source::fetch));
         }
+        final Map<DrawCollector, Function<String, Optional<List<DrawInput>>>> runs = new HashMap<>();
         return games.games().keySet().stream()
                 .sorted()
-                .flatMap(key -> collector(key).stream().map(source -> collect(key, source)))
+                .flatMap(key -> collector(key).stream()
+                        .map(source -> collect(key, source, runs.computeIfAbsent(source, DrawCollector::startRun))))
                 .toList();
     }
 
@@ -128,7 +132,8 @@ public class CollectService {
                 .orElse(null);
     }
 
-    private CollectResult collect(final String game, final DrawCollector collector) {
+    private CollectResult collect(final String game, final DrawCollector collector,
+                                  final Function<String, Optional<List<DrawInput>>> fetch) {
         synchronized (lock(game)) {
             final long started = System.nanoTime();
             log.info("""
@@ -146,8 +151,8 @@ public class CollectService {
             }
             final Optional<List<DrawInput>> batch;
             try {
-                batch = collector.fetch(game);
-                batch.ifPresent(rows -> validateBatch(game, collector.source(), rows));
+                batch = fetch.apply(game);
+                batch.ifPresent(rows -> validateBatch(game, collector.source(), collector.drawNoStep(game), rows));
             } catch (final LottoException failure) {
                 return failure(game, failure.getMessageKey(), started, failure.getMessageArguments());
             } catch (final IllegalArgumentException failure) {
@@ -178,17 +183,37 @@ public class CollectService {
         return time != null && time.isAfter(cutoff);
     }
 
-    private void validateBatch(final String game, final Source source, final List<DrawInput> rows) {
+    private void validateBatch(final String game, final Source source, final int step, final List<DrawInput> rows) {
         final Set<LocalDate> dates = new HashSet<>();
-        int expectedDrawNo = 1;
+        final boolean numbered = source.hasDrawNumbers();
+        final int storedMax = (source == Source.DH_LOTTERY || (source == Source.LOTTERYWEST && !rows.isEmpty()))
+                ? draws.findFirstByGameAndDrawNoIsNotNullOrderByDrawNoDesc(game).map(Draw::getDrawNo).orElse(0)
+                : 0;
+        final long nextStoredDrawNo = storedMax + (long) step;
+        long expectedDrawNo = nextStoredDrawNo;
+        if (source == Source.LOTTERYWEST && !rows.isEmpty()) {
+            final Integer firstDrawNo = rows.get(0).drawNo();
+            if (firstDrawNo == null || firstDrawNo < nextStoredDrawNo) {
+                throw new IllegalArgumentException();
+            }
+            expectedDrawNo = firstDrawNo;
+        }
+        final long firstExpectedDrawNo = expectedDrawNo;
         for (final DrawInput row : rows) {
             if (!game.equals(row.game()) || !dates.add(row.drawDate())
-                    || (source == Source.CHAOS_WORLD && !Integer.valueOf(expectedDrawNo).equals(row.drawNo()))
+                    || (numbered && (row.drawNo() == null || row.drawNo() != expectedDrawNo))
                     || (source == Source.NY_OPEN_DATA && row.drawNo() != null)) {
                 throw new IllegalArgumentException();
             }
             validate(row);
-            expectedDrawNo++;
+            expectedDrawNo += step;
+        }
+        if (storedMax > 0 && firstExpectedDrawNo > nextStoredDrawNo) {
+            log.warn("""
+
+                    [COLLECT] 수집 원본 범위 밖 누락 회차
+                      game    : {}
+                      missing : {}~{}""", game, nextStoredDrawNo, firstExpectedDrawNo - step);
         }
     }
 

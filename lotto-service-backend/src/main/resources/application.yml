@@ -41,6 +41,19 @@ lotto:
     batch-cron: "${SCHEDULER_BATCH_CRON:0 0 21 * * *}"
     cleanup-cron: "${SCHEDULER_CLEANUP_CRON:0 0 4 * * *}"
   games:
+    lotto645:
+      country: korea
+      name: 로또 6/45
+      timezone: Asia/Seoul
+      draw-days: [SATURDAY]
+      draw-time: "20:35"
+      rules:
+        - valid-from: 2002-12-07
+          main:  { min: 1, max: 45, count: 6 }
+          extra: { min: 1, max: 45, count: 1, pool: SAME }
+          divisions: [[6,0],[5,1],[5,0],[4,0],[3,0]]
+      buy-links:
+        - { label: 동행복권, url: "https://www.dhlottery.co.kr/" }
     loto6:
       country: japan
       name: ロト6
@@ -111,6 +124,76 @@ lotto:
           divisions: [[5,1],[5,0],[4,1],[4,0],[3,1],[3,0],[2,1],[1,1],[0,1]]
       buy-links:
         - { label: Mega Millions 공식 사이트, url: "https://www.megamillions.com/" }
+    saturdaylotto:
+      country: australia
+      name: Saturday Lotto
+      timezone: Australia/Sydney
+      draw-days: [SATURDAY]
+      draw-time: "20:30"    # 미확인
+      rules:
+        - valid-from: 2026-09-01
+          main:  { min: 1, max: 45, count: 6 }
+          extra: { min: 1, max: 45, count: 2, pool: SAME }
+          divisions: [[6,0],[5,1],[5,0],[4,0],[3,1],[3,0]]
+      buy-links:
+        - { label: The Lott, url: "https://www.thelott.com/" }
+        - { label: Lotterywest, url: "https://www.lotterywest.wa.gov.au/" }
+    ozlotto:
+      country: australia
+      name: Oz Lotto
+      timezone: Australia/Sydney
+      draw-days: [TUESDAY]
+      draw-time: "20:30"    # 미확인
+      rules:
+        - valid-from: 2026-09-01
+          main:  { min: 1, max: 47, count: 7 }
+          extra: { min: 1, max: 47, count: 3, pool: SAME }
+          divisions: [[7,0],[6,1],[6,0],[5,1],[5,0],[4,0],[3,1]]
+      buy-links:
+        - { label: The Lott, url: "https://www.thelott.com/" }
+        - { label: Lotterywest, url: "https://www.lotterywest.wa.gov.au/" }
+    powerballau:
+      country: australia
+      name: Powerball
+      timezone: Australia/Sydney
+      draw-days: [THURSDAY]
+      draw-time: "20:30"    # 미확인
+      rules:
+        - valid-from: 2026-09-01
+          main:  { min: 1, max: 35, count: 7 }
+          extra: { min: 1, max: 20, count: 1, pool: SEPARATE }
+          divisions: [[7,1],[7,0],[6,1],[6,0],[5,1],[4,1],[5,0],[3,1],[2,1]]
+      buy-links:
+        - { label: The Lott, url: "https://www.thelott.com/" }
+        - { label: Lotterywest, url: "https://www.lotterywest.wa.gov.au/" }
+    setforlife:
+      country: australia
+      name: Set for Life
+      timezone: Australia/Sydney
+      draw-days: [MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY]
+      draw-time: "20:30"    # 미확인
+      rules:
+        - valid-from: 2026-09-01
+          main:  { min: 1, max: 44, count: 7 }
+          extra: { min: 1, max: 44, count: 2, pool: SAME }
+          divisions: [[7,0],[6,1],[6,0],[5,1],[5,0],[4,1],[4,0],[3,1]]
+      buy-links:
+        - { label: The Lott, url: "https://www.thelott.com/" }
+        - { label: Lotterywest, url: "https://www.lotterywest.wa.gov.au/" }
+    weekdaywindfall:
+      country: australia
+      name: Weekday Windfall
+      timezone: Australia/Sydney
+      draw-days: [MONDAY, WEDNESDAY, FRIDAY]
+      draw-time: "20:30"    # 미확인
+      rules:
+        - valid-from: 2026-09-01
+          main:  { min: 1, max: 45, count: 6 }
+          extra: { min: 1, max: 45, count: 2, pool: SAME }
+          divisions: [[6,0],[5,1],[5,0],[4,0],[3,1],[1,2]]
+      buy-links:
+        - { label: The Lott, url: "https://www.thelott.com/" }
+        - { label: Lotterywest, url: "https://www.lotterywest.wa.gov.au/" }
   ai:
     enabled: ${AI_ENABLED:false}
     url: ${OLLAMA_URL:http://localhost:11434}
@@ -130,6 +213,16 @@ lotto:
     debug-response-chars: 300
     bounds: { min-weight: 0, max-weight: 1, min-window: 5, max-window: 50, max-reason-chars: 200 }
     defaults: { cold-weight: 0.5, hot-weight: 0.5, recent-window: 10, model: fallback }
+    bandit:
+      enabled: true
+      cold-weights: [0, 0.25, 0.5, 0.75, 1]
+      hot-weights: [0, 0.25, 0.5, 0.75, 1]
+      windows: [5, 10, 20, 30, 50]
+      sets-per-draw: 5
+      seed: 42
+      refine-weight-delta: 0.1
+      refine-window-delta: 5
+      summary-arms: 3
   collector:
     timeout: 15s
     max-response-size: 8MB
@@ -152,6 +245,29 @@ lotto:
       games:
         powerball: { dataset-id: d6yy-54nr, extra-number: LAST_IN_WINNING_NUMBERS }
         megamillions: { dataset-id: 5xaw-6ayf, extra-number: MEGA_BALL }
+    korea:
+      base-url: https://www.dhlottery.co.kr/
+      path: lt645/selectPstLt645InfoNew.do
+      direction-parameter: srchDir
+      draw-parameter: srchLtEpsd
+      cursor-parameter: srchCursorLtEpsd
+      center-direction: center
+      latest-direction: latest
+      first-draw-no: 1
+      page-interval: 3s   # 2026-12-07 확인 요청 몇십 번 뒤 사이트 연결이 끊김 → 넉넉하게
+      max-pages: 200
+      games: [lotto645]
+    australia:
+      base-url: https://www.lotterywest.wa.gov.au/
+      path: api/games
+      games:
+        saturdaylotto: "5127"
+        ozlotto: "5130"
+        powerballau: "5132"
+        setforlife: "5237"
+        weekdaywindfall: "5303"
+      draw-no-steps:          # 없으면 1
+        saturdaylotto: 2      # 실측: 4717, 4719, … 4735 (다른 게임과 회차 번호를 나눠 씀)
   notify:
     failure-threshold: 3
     delay-grace: 2h
@@ -160,6 +276,8 @@ lotto:
       timeout: 5s
   chat:
     path: /ws/chat
+    client-ip-header: "${CHAT_CLIENT_IP_HEADER:CF-Connecting-IP}"
+    trusted-proxies: "${CHAT_TRUSTED_PROXIES:}"
     message-interval: 5s
     max-message-length: 200
     max-nickname-length: 12
@@ -181,7 +299,11 @@ lotto:
       ai-stats: /api/stats/ai
       japan: '/api/{country:japan}/{game}'
       usa: '/api/{country:usa}/{game}'
+      korea: '/api/{country:korea}/{game}'
+      australia: '/api/{country:australia}/{game}'
       latest-draw: /draws/latest
+      draw-by-date: '/draws/{drawDate}'
+      draw-dates: /draws
       picks: /picks
       recommendations: /recommendations
       admin-chat-message: '/api/admin/chat/messages/{id}'

@@ -2,6 +2,7 @@ package com.lotto.common.service;
 
 import com.lotto.common.properties.GameProperties;
 
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import org.springframework.stereotype.Service;
@@ -19,6 +20,7 @@ public class LottoBatchService {
     private final CollectService collector;
     private final StatsService stats;
     private final StrategyService strategies;
+    private final BanditService bandit;
     private final GameProperties games;
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -33,9 +35,11 @@ public class LottoBatchService {
             collector.collect(null);
             collector.checkDelays();
             stats.gradePending();
-            games.games().keySet().stream()
+            final List<String> gameKeys = games.games().keySet().stream()
                     .sorted()
-                    .forEach(this::prepareNext);
+                    .toList();
+            gameKeys.forEach(this::replay);
+            gameKeys.forEach(this::prepareNext);
             completed = true;
         } finally {
             log.info("""
@@ -43,6 +47,14 @@ public class LottoBatchService {
                     [SCHEDULER] 배치 종료
                       completed : {}
                       elapsed   : {}ms""", completed, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
+        }
+    }
+
+    private void replay(final String game) {
+        try {
+            bandit.replay(game);
+        } catch (final RuntimeException failure) {
+            log.error("[AI] game: {}, replay failed", game, failure);
         }
     }
 

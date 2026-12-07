@@ -22,6 +22,8 @@ public record ApiProperties(
             String drawStats,
             String aiStats,
             String latestDraw,
+            String drawByDate,
+            String drawDates,
             String picks,
             String recommendations,
             String adminCollect,
@@ -29,6 +31,8 @@ public record ApiProperties(
             String adminCollectStatus,
             String japan,
             String usa,
+            String korea,
+            String australia,
             String adminChatMessage,
             String adminChatBans) {
     }

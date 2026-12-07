@@ -4,6 +4,10 @@
 .env.secret
 application-local.yml
 
+# 운영: DB 덤프 · 배포 상태 파일은 공개 저장소에 올리지 않는다 (U-13)
+*.sql.gz
+deploy/.last-tag
+
 # OS · IDE
 .DS_Store
 .idea/
@@ -26,3 +30,6 @@ test-results/
 
 # 개인 사이트 원본 파일은 public 저장소에 올리지 않는다 (테스트는 잘라낸 일부만)
 harness/data-raw/chaosworld/
+
+# 디자인 참고 이미지 (다른 사이트 캡처 등, 공개 저장소에 올리지 않음)
+design-ref/

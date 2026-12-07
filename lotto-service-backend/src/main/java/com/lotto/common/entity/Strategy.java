@@ -57,6 +57,15 @@ public class Strategy {
     @Column(name = "fallback_reason", length = 30)
     private String fallbackReason;
 
+    @Column(name = "replay_draws")
+    private Integer replayDraws;
+
+    @Column(name = "arm_hit_rate", precision = 7, scale = 6)
+    private BigDecimal armHitRate;
+
+    @Column(name = "random_hit_rate", precision = 7, scale = 6)
+    private BigDecimal randomHitRate;
+
     @Column(name = "total_duration_ms")
     private Integer totalDurationMs;
 

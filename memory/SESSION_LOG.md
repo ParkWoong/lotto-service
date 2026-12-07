@@ -51,3 +51,22 @@
 - **T-009 DONE · Phase 1 보고:** M§9 13 DONE · 1 PARTIAL(Slack 실전송). FLOW · README 갱신(Codex). 로컬 전략 4게임 새 프롬프트로 재생성
 - **사용자 승인:** Slack 웹훅을 `.env.secret`에 등록(값 기록 안 함) → 직접 전송 `ok` · 앱 알림 SENT. T-010 디자인 · Push · main 병합 진행 승인
 - **T-010 DONE:** Hallmark redesign(Carnival, 시스템 글꼴), DESIGN.md 작성
+- **Push · 병합 (사용자 승인):** 전체 이력 비밀값 검사 0건 → GitHub `ParkWoong/lotto-service` public 생성, dev · main push, `dev` → `main` --no-ff 병합(`5d9dd10`), 기본 브랜치 main
+- **세션 종료 (2026-12-06):** 로컬 확인 후 사용자 결정 — 디자인 · UI를 전면 재작업한다 (다음 세션). 번호 생성이 백엔드 `PickEngine`에 있는 이유 설명. 서버 8080 · 3000 해제, 미커밋 없음
+
+## 2026-12-07
+- **U-06:** 사용자 와이어프레임 PDF(`design-ref/`) + 우주 테마 · 나라별 페이지 · 문구 JSON · 로고 요청 → 문서 반영
+- **T-011 DONE (Claude):** 화면 전면 재작업. 로고는 미국 2개만 확보(일본은 공식 사이트가 JS 렌더링, みずほ는 접근 거부 → 우회하지 않음). Docker Desktop 재시작 1회(종료 직후 재실행으로 멈춤)
+- **U-07 · T-012 DONE (Claude):** 사용자 수정 요청 6건 반영(이름은 후보만 제안). AI 모델이 9b로 바뀜(사용자, 느리면 4b 호출 허용) — 이번 작업은 AI 호출 없음
+- **U-08 · T-013 DONE (Claude):** "우주"는 색감만이라는 사용자 정정 → 별 · 별자리 제거, 메인 추첨기(호버 시 공 움직임). 이름 후보 2차 제안, 결정 대기
+- **사용자 결정:** 서비스 이름 `AI 로또 생성기`. 나라 페이지 추첨기는 이름 오른쪽에 크게 (T-013)
+- **Phase 2 시작:** dev push(비밀값 검사 0건). U-09 호주 전국(Weekday Windfall), Q-01 해결. 동행복권 API 실측(`harness/data-raw/T-014_dhlottery_api.md`) → T-014 블록 → Codex
+- **T-014 PARTIAL:** 빌드 77/77, 실수집은 동행복권 TCP 연결 불가로 대기 (확인 요청 뒤 일시 차단 추정, 우회 안 함). 페이지 간격 3s
+- **T-014 DONE:** 연결 복구 후 1253건 수집(386초), 재실행 NO_NEW. 다음 4B vs 9B 비교 (T-015, 미니 PC Ollama 재시작 대기)
+- **T-015 DONE:** 호주 5게임 Lotterywest 수집(실행당 1요청). Weekday Windfall = WA Millionaire Medley. Saturday 회차 2씩 → draw-no-steps 설정. 엠블럼 긴 단어 축소. T-016(4B vs 9B)은 Ollama 연결 대기
+- **T-017 DONE:** L2 재생 · Thompson. 실데이터 배치 17초, 1위 적중률은 랜덤 기대와 비슷(정상). 화면 문구 '기본 전략' → 'AI 연결 없이 코드가 고른 전략'. 다음: 다국어
+- **T-018 DONE:** 다국어 /ko · /ja · /en (U-10, 게임 이름까지 번역). next/root-params · proxy.ts. 다음: SEO
+- **T-019 DONE:** SEO (메타 · hreflang · 회차별 페이지 · sitemap 2.6만 주소). 사용자 질문 '이걸로 끝?' → 남은 것: AI 성적 페이지 · AI 연결 · 배포(미설계) · AdSense · 채팅은 나중
+- U-11: AI 성적 페이지 안 만듦(사용자). 사용자 확인용으로 로컬 서버 띄워 둠(백엔드 8080 · 프론트 3000 next start)
+- T-020 DONE (U-12): fallback 문구 제거 · 추첨기 가라앉기 · 카드 버튼 위치 · 나라 언어로 이동. 사용자 질문: 회차별 AI 전략 저장? → strategy 테이블에 게임 × 회차로 이미 저장(모델 · fallback 여부 포함)
+- U-13 · T-021: 배포 파일 완성(PARTIAL). 사용자: 맥에서 운영 띄우기 불필요 → 미니 PC 첫 배포 때 확인. 다음: main 병합 승인 → 미니 PC §3 설정 · 도메인 구매

@@ -6,6 +6,7 @@ import com.lotto.common.ai.OllamaClient.Failure;
 import com.lotto.common.ai.OllamaClient.Result;
 import com.lotto.common.config.PropertiesConfig;
 import com.lotto.common.entity.AiStatus;
+import com.lotto.common.entity.BanditArm;
 import com.lotto.common.entity.Draw;
 import com.lotto.common.entity.DrawPickStats;
 import com.lotto.common.entity.Strategy;
@@ -19,6 +20,7 @@ import com.lotto.common.repository.DrawPickStatsRepository;
 import com.lotto.common.repository.DrawRepository;
 import com.lotto.common.repository.PickRepository;
 import com.lotto.common.repository.StrategyRepository;
+import com.lotto.common.service.BanditService.Selection;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -36,6 +38,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.Queue;
@@ -232,8 +235,8 @@ class OllamaStrategyTest {
                                     null, null, null, null));
             final StrategyRepository strategies = mock(StrategyRepository.class);
             when(strategies.save(any())).thenAnswer(call -> call.getArgument(0));
-            final StrategyService service = new StrategyService(ai, pickProperties, new DrawScheduleService(rules, CLOCK),
-                    rules, new PickEngine(rules, pickProperties, CLOCK), mock(DrawRepository.class),
+            final StrategyService service = new StrategyService(ai, pickProperties, mock(BanditService.class),
+                    new DrawScheduleService(rules, CLOCK), rules, new PickEngine(rules, pickProperties, CLOCK), mock(DrawRepository.class),
                     mock(DrawPickStatsRepository.class), strategies, mock(PickRepository.class), statuses,
                     ollama, messages, CLOCK, immediateTransaction(), alerts);
             service.prepareNext("loto6");
@@ -252,13 +255,82 @@ class OllamaStrategyTest {
         });
     }
 
+    @ParameterizedTest
+    @EnumSource(BanditScenario.class)
+    void appliesBanditChoiceAndLimitsOllamaRefinement(final BanditScenario scenario) {
+        CONFIG.withPropertyValues("lotto.ai.enabled=" + (scenario != BanditScenario.DISABLED)).run(context -> {
+            final AiProperties ai = context.getBean(AiProperties.class);
+            final PickProperties pickProperties = context.getBean(PickProperties.class);
+            final GameRuleService rules = GameFixtures.rules(CLOCK);
+            final OllamaClient ollama = mock(OllamaClient.class);
+            final BanditService bandit = mock(BanditService.class);
+            final LocalDateTime now = DATE.atStartOfDay();
+            final BanditArm arm = new BanditArm(GAME, new BigDecimal("0.25"), new BigDecimal("0.50"), (short) 10, now);
+            arm.record(25, 225, now);
+            when(bandit.select(anyString(), any(), any(), any())).thenReturn(new Selection(arm, List.of(arm), 10));
+            final Result result = switch (scenario) {
+                case DISABLED -> null;
+                case UNAVAILABLE -> Result.fallback(Failure.UNAVAILABLE);
+                case INSIDE -> new Result(new Decision(new BigDecimal("0.35"), new BigDecimal("0.40"), 15,
+                        "조정 설명"), null, null, null, null);
+                case OUTSIDE_WEIGHT -> new Result(new Decision(new BigDecimal("0.36"), new BigDecimal("0.40"), 15,
+                        "조정 설명"), null, null, null, null);
+                case OUTSIDE_WINDOW -> new Result(new Decision(new BigDecimal("0.35"), new BigDecimal("0.40"), 16,
+                        "조정 설명"), null, null, null, null);
+            };
+            when(ollama.recommend(anyString(), any(), anyString())).thenReturn(result);
+            final AiStatusRepository statuses = mock(AiStatusRepository.class);
+            when(statuses.findAiStatusById((byte) 1)).thenReturn(Optional.of(mock(AiStatus.class)));
+            final StrategyRepository strategies = mock(StrategyRepository.class);
+            when(strategies.save(any(Strategy.class))).thenAnswer(call -> {
+                final Strategy strategy = call.getArgument(0);
+                ReflectionTestUtils.setField(strategy, "id", 1L);
+                return strategy;
+            });
+            final StrategyService service = new StrategyService(ai, pickProperties, bandit,
+                    new DrawScheduleService(rules, CLOCK), rules, new PickEngine(rules, pickProperties, CLOCK),
+                    mock(DrawRepository.class), mock(DrawPickStatsRepository.class), strategies,
+                    mock(PickRepository.class), statuses, ollama, messageSource(), CLOCK,
+                    immediateTransaction(), mock(CollectAlertService.class));
+
+            final Strategy strategy = service.prepareNext(GAME);
+
+            assertThat(strategy.getReplayDraws()).isEqualTo(10);
+            assertThat(strategy.getArmHitRate()).isEqualByComparingTo("0.100000");
+            assertThat(strategy.getRandomHitRate()).isEqualByComparingTo("0.072464");
+            final boolean refined = scenario == BanditScenario.INSIDE;
+            assertThat(strategy.getColdWeight()).isEqualByComparingTo(refined ? "0.35" : "0.25");
+            assertThat(strategy.getHotWeight()).isEqualByComparingTo(refined ? "0.40" : "0.50");
+            assertThat(strategy.getRecentWindow()).isEqualTo((short) (refined ? 15 : 10));
+            if (refined) {
+                assertThat(strategy.getReason()).isEqualTo("조정 설명");
+            } else {
+                assertThat(strategy.getReason()).contains("10회", "10.00%", "7.25%");
+            }
+            final Failure failure = scenario == BanditScenario.DISABLED ? Failure.DISABLED : result.failure();
+            assertThat(strategy.isFallback()).isEqualTo(failure != null);
+            assertThat(strategy.getFallbackReason()).isEqualTo(failure == null ? null : failure.name());
+            if (scenario == BanditScenario.DISABLED) {
+                verifyNoInteractions(ollama);
+            } else {
+                verify(ollama).recommend(anyString(), any(), contains("선택 0.25/0.5/10 10.00%, 상위 "
+                        + "0.25/0.5/10 10.00%, 랜덤 기대 7.25%"));
+            }
+        });
+    }
+
+    private enum BanditScenario {
+        DISABLED, UNAVAILABLE, INSIDE, OUTSIDE_WEIGHT, OUTSIDE_WINDOW
+    }
+
     @Test
     @Tag("live")
     void receivesValidStructuredStrategyFromOllama() {
         CONFIG.run(context -> {
             final AiProperties ai = context.getBean(AiProperties.class);
             final String prompt = ai.prompt().getContentAsString(StandardCharsets.UTF_8)
-                    .formatted("Powerball", 5, 1, 69, 1, 1, 26, "SEPARATE", 0, "-", "-", "-");
+                    .formatted("Powerball", 5, 1, 69, 1, 1, 26, "SEPARATE", 0, "-", "-", "-",
+                            "-", "-", 100.0 * 5 / 69, ai.bandit().refineWeightDelta(), ai.bandit().refineWindowDelta());
             final var result = new OllamaClient(WebClient.builder(), MAPPER, ai).recommend(GAME, DATE, prompt);
             assertThat(result.failure()).isNull();
             assertThat(result.decision()).isNotNull();
@@ -271,8 +343,8 @@ class OllamaStrategyTest {
                                     final AiStatusRepository statuses, final DrawRepository draws,
                                     final DrawPickStatsRepository stats) {
         final GameRuleService rules = GameFixtures.rules(CLOCK);
-        return new StrategyService(ai, pickProperties, new DrawScheduleService(rules, CLOCK), rules,
-                new PickEngine(rules, pickProperties, CLOCK), draws, stats, strategies, picks, statuses,
+        return new StrategyService(ai, pickProperties, mock(BanditService.class),
+                new DrawScheduleService(rules, CLOCK), rules, new PickEngine(rules, pickProperties, CLOCK), draws, stats, strategies, picks, statuses,
                 aiClient, messageSource(), CLOCK, immediateTransaction(), mock(CollectAlertService.class));
     }
 

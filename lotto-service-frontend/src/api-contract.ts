@@ -1,7 +1,9 @@
 export type ApiError = { code: string; message: string };
 
-export type Country = "japan" | "usa";
-export type GameKey = "loto6" | "loto7" | "powerball" | "megamillions";
+export type Country = "japan" | "usa" | "korea" | "australia";
+export type GameKey =
+  | "loto6" | "loto7" | "powerball" | "megamillions" | "lotto645"
+  | "saturdaylotto" | "ozlotto" | "powerballau" | "setforlife" | "weekdaywindfall";
 
 type NumberRule = { min: number; max: number; count: number };
 
@@ -52,6 +54,10 @@ export type LatestDraw = Numbers & {
   source: string;
 };
 
+export type DrawDetail = LatestDraw & { prevDrawDate: string | null; nextDrawDate: string | null };
+
+export type DrawDates = { game: GameKey; dates: string[] };
+
 export type PickRequest = { count: number } & (
   | { algorithm: "RANDOM" }
   | { algorithm: "SEEDED"; birthday: string }
@@ -71,6 +77,9 @@ export type Recommendation = PickSets & {
     model: string | null;
     fallback: boolean;
     createdAt: string;
+    replayDraws: number | null;
+    armHitRate: number | null;
+    randomHitRate: number | null;
   };
 };
 

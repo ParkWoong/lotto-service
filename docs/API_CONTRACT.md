@@ -82,6 +82,26 @@ AI vs 랜덤 누적 성적 (A§6-4). 화면은 Phase 2, API는 Phase 1.
   "main": [3, 11, 19, 25, 38, 42], "extra": [7], "source": "CHAOS_WORLD" }
 ```
 
+### GET `/api/{country}/{game}/draws/{drawDate}`
+
+`drawDate`는 게임 현지 날짜이며 `yyyy-MM-dd` 형식이다. 날짜 형식이 틀리거나 달력에 없는 날짜면 400, 해당 날짜의 회차가 없거나 나라와 게임이 맞지 않으면 404다.
+
+```json
+{ "game": "loto6", "drawDate": "2026-12-03", "drawNo": 2160,
+  "main": [3, 11, 19, 25, 38, 42], "extra": [7], "source": "CHAOS_WORLD",
+  "prevDrawDate": "2026-11-30", "nextDrawDate": null }
+```
+
+`draws/latest` 응답 필드에 `prevDrawDate`와 `nextDrawDate`를 추가한다. 각각 같은 게임에 저장된 바로 앞 회차와 바로 뒤 회차 날짜이며, 해당 방향에 회차가 없으면 `null`이다.
+
+### GET `/api/{country}/{game}/draws`
+
+```json
+{ "game": "loto6", "dates": ["2026-12-03", "2026-11-30"] }
+```
+
+게임에 저장된 전체 회차 날짜를 최신순으로 반환한다. 회차가 없으면 `dates`는 빈 배열이다. 나라와 게임이 맞지 않으면 404다.
+
 ### POST `/api/{country}/{game}/picks`
 요청:
 ```json
@@ -119,12 +139,15 @@ AI vs 랜덤 누적 성적 (A§6-4). 화면은 Phase 2, API는 Phase 1.
   "strategy": {
     "coldWeight": 0.2, "hotWeight": 0.3, "recentWindow": 5,
     "reason": "최근 5회 데이터에서 자주 나온 번호를 높게 반영했습니다.",
-    "model": "qwen3.5:4b", "fallback": false, "createdAt": "2026-12-04T10:05:12.000Z"
+    "model": "qwen3.5:4b", "fallback": false, "createdAt": "2026-12-04T10:05:12.000Z",
+    "replayDraws": 2160, "armHitRate": 0.1364, "randomHitRate": 0.139535
   },
   "sets": [ { "main": [2, 9, 15, 27, 33, 41], "extra": [] } ]
 }
 ```
-- `reason`은 화면에 "AI 설명"으로 표시한다 (A§6-3-1 주의). `fallback=true`면 기본값 전략이며 `reason`은 설정 문구.
+- `fallback=true`면 AI 연결 없이 선택한 후보 또는 기본값을 사용했고, `reason`은 설정 문구다. 화면 표시 방식은 T-018 및 A§6-3-1을 따른다.
+- `replayDraws`는 선택한 후보의 재생 회차 수다. `armHitRate`는 그 후보의 본번호 적중률, `randomHitRate`는 무작위 추첨의 본번호 기대 적중률이다. 적중률은 0~1 사이의 소수로 제공한다.
+- AI가 가중치를 조정해도 재생 통계는 선택한 후보를 기준으로 한다. 후보가 없거나 이 통계를 저장하기 전에 만든 전략이면 세 필드 모두 `null`이다.
 
 ## 2. 관리자 API (`X-Admin-Token` 필수)
 

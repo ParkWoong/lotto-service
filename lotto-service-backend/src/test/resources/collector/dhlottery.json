@@ -1,0 +1,30 @@
+{
+  "resultCode": null,
+  "resultMessage": null,
+  "data": {
+    "list": [
+      {
+        "ltEpsd": 1204,
+        "ltRflYmd": "20251227",
+        "tm1WnNo": 8,
+        "tm2WnNo": 16,
+        "tm3WnNo": 28,
+        "tm4WnNo": 30,
+        "tm5WnNo": 31,
+        "tm6WnNo": 44,
+        "bnsWnNo": 27
+      },
+      {
+        "ltEpsd": 1203,
+        "ltRflYmd": "20251220",
+        "tm1WnNo": 3,
+        "tm2WnNo": 6,
+        "tm3WnNo": 18,
+        "tm4WnNo": 29,
+        "tm5WnNo": 35,
+        "tm6WnNo": 39,
+        "bnsWnNo": 24
+      }
+    ]
+  }
+}

@@ -89,3 +89,40 @@
 ## T-010 화면 디자인 — DONE (2026-12-06, Claude)
 
 - Hallmark Carnival: 메인 게임 패널(최신 번호 칩 + 등수 표), 게임 페이지(번호 만들기 · AI 추천 본문 + 규칙 · 구매 · 출처 옆 칸), 채팅 패널. sloplint 0 FAIL, Playwright 1/1.
+
+## T-011 화면 전면 재작업 — DONE (2026-12-07, Claude)
+
+- U-06: 우주 테마, 나라별 페이지(색 · 행성 그림 다름), 와이어프레임 배치(번호 만들기 · AI 추천 · 로또별 결과 · 따라오는 채팅), 문구 JSON, 미국 게임 로고. tsc · lint · build, Playwright 1/1.
+
+## T-012 화면 수정 — DONE (2026-12-07, Claude)
+
+- U-07: 채팅 옆 칸 제거, 결과 먼저, AI 세트 한 줄 · 모델 제거, 최근 5회 등수, 행성 → 번호 별자리. Playwright 1/1.
+
+## T-013 우주 그림 제거 · 메인 추첨기 — DONE (2026-12-07, Claude)
+
+- U-08: 별 · 별자리 제거, 나라 색 그라데이션, 메인 가운데 이름 + 호버 추첨기. Playwright 1/1.
+
+## T-014 한국 수집기 — DONE (2026-12-07)
+
+- 코드 · 테스트 77/77 · 프론트 계약. 연결 복구 후 실수집 1253건, 재실행 NO_NEW (중복 0).
+
+## T-015 호주 수집기 — DONE (2026-12-07)
+
+- Lotterywest 5게임(Saturday Lotto · Oz Lotto · Powerball · Set for Life · Weekday Windfall), 실행당 1요청. 83/83, 실수집 각 10건 · 재실행 NO_NEW.
+
+## T-017 AI L2 백테스트 + Thompson Sampling — DONE (2026-12-07)
+
+- 125후보 재생 · 선택, AI 없으면 고른 후보 + 수치 이유. 92/92, 실데이터 배치 17초(재생 최대 1.4초).
+
+## T-018 다국어 — DONE (2026-12-07)
+
+- `/ko` · `/ja` · `/en`, 페이지마다 한 언어(게임 이름 포함, U-10). 백엔드 V3 재생 숫자 → 다른 언어 AI 설명. 92/92, Playwright 3/3, next build 통과.
+
+## T-019 SEO — DONE (2026-12-07)
+
+- 페이지별 언어 제목 · 설명 · hreflang, 회차별 페이지, sitemap(2.6만 주소) · robots. 93/93, Playwright 4/4, next build 통과.
+
+## T-021 운영 배포 준비 — PARTIAL (2026-12-07)
+
+- Dockerfile · compose · 배포/백업/복원 스크립트 · 채팅 실제 IP 완료. 97/97, 이미지 빌드 성공.
+- 실행 확인(health · 채팅 IP · 백업 → 복원)은 사용자 결정으로 맥에서 생략 → 미니 PC 첫 배포 때 확인.

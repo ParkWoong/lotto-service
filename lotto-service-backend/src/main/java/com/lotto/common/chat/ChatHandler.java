@@ -6,8 +6,6 @@ import com.lotto.common.properties.ChatProperties;
 
 import java.io.IOException;
 import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.net.UnknownHostException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -40,6 +38,7 @@ public class ChatHandler extends TextWebSocketHandler {
     private final ObjectMapper mapper;
     private final MessageSource messages;
     private final Clock clock;
+    private final ChatClientIp clientIp;
     private final Deque<ChatMessage> history = new ArrayDeque<>();
     private final Map<InetAddress, Instant> bans = new HashMap<>();
     private final Map<InetAddress, Instant> nextAllowed = new HashMap<>();
@@ -135,7 +134,7 @@ public class ChatHandler extends TextWebSocketHandler {
     public synchronized void ban(final String address) {
         final Instant now = clock.instant();
         prune(now);
-        bans.put(parseIp(address), now.plus(properties.banDuration()));
+        bans.put(ChatClientIp.parseIp(address), now.plus(properties.banDuration()));
         log.info("[CHAT] action: banned, ip: ***");
     }
 
@@ -204,44 +203,7 @@ public class ChatHandler extends TextWebSocketHandler {
     }
 
     private InetAddress remoteIp(final WebSocketSession session) {
-        // shortcut: 직접 연결의 원격 주소만 사용한다. 신뢰 프록시를 도입할 때 전달 헤더 정책을 추가한다.
-        final InetSocketAddress remote = session.getRemoteAddress();
-        return remote == null ? null : remote.getAddress();
-    }
-
-    private InetAddress parseIp(final String address) {
-        if (address == null || address.isEmpty()) {
-            throw new IllegalArgumentException();
-        }
-        try {
-            if (address.indexOf(':') >= 0) {
-                if (!address.chars().allMatch(ch -> ch == ':' || ch == '.'
-                        || ch < 128 && Character.digit(ch, 16) >= 0)) {
-                    throw new IllegalArgumentException();
-                }
-                return InetAddress.getByName(address);
-            }
-            final String[] parts = address.split("\\.", -1);
-            if (parts.length != 4) {
-                throw new IllegalArgumentException();
-            }
-            final byte[] bytes = new byte[parts.length];
-            for (int i = 0; i < parts.length; i++) {
-                final String part = parts[i];
-                if (part.isEmpty() || part.length() > 3 || (part.length() > 1 && part.charAt(0) == '0')
-                        || !part.chars().allMatch(ch -> ch >= '0' && ch <= '9')) {
-                    throw new IllegalArgumentException();
-                }
-                final int octet = Integer.parseInt(part);
-                if (octet > 255) {
-                    throw new IllegalArgumentException();
-                }
-                bytes[i] = (byte) octet;
-            }
-            return InetAddress.getByAddress(bytes);
-        } catch (final UnknownHostException invalid) {
-            throw new IllegalArgumentException();
-        }
+        return clientIp.resolve(session);
     }
 
     private record ChatMessage(String id, String nickname, String text, Instant sentAt) {

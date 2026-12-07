@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import type { ApiError, PickRequest, PickResponse } from "@/api-contract";
-import { messages } from "@/messages";
+import type { PickRequest, PickResponse } from "@/api-contract";
+import { useMessages } from "@/messages/client";
 import { pickCounts } from "@/settings";
 import NumberSets from "./number-sets";
 
-export default function PickForm({ endpoint, timezone }: { endpoint: string; timezone: string }) {
+export default function PickForm({ endpoint, timezone, extraLabel }: { endpoint: string; timezone: string; extraLabel: string }) {
+  const messages = useMessages();
   const [algorithm, setAlgorithm] = useState<PickRequest["algorithm"]>("RANDOM");
   const [count, setCount] = useState(pickCounts[0]);
   const [birthday, setBirthday] = useState("");
@@ -44,8 +45,8 @@ export default function PickForm({ endpoint, timezone }: { endpoint: string; tim
         body: JSON.stringify(request),
       });
       if (response.status === 400) {
-        const error: ApiError = await response.json();
-        setError(error.message);
+        // 백엔드 문구는 한국어라 쓰지 않고, 페이지 언어의 문구를 보인다 (U-10).
+        setError(messages.pickInvalid);
       } else if (response.ok) {
         setResult(await response.json());
       } else {
@@ -60,7 +61,7 @@ export default function PickForm({ endpoint, timezone }: { endpoint: string; tim
 
   return (
     <section className="panel" aria-labelledby="pick-heading">
-      <h2 id="pick-heading">{messages.picks}</h2>
+      <h2 id="pick-heading">{messages.picksHeading}</h2>
       <form className="pick-form" onSubmit={generate}>
         <fieldset className="field-row" disabled={pending}>
           <p>
@@ -108,10 +109,11 @@ export default function PickForm({ endpoint, timezone }: { endpoint: string; tim
         </fieldset>
       </form>
       {error && <p className="alert" role="alert">{error}</p>}
+      {!result && !error && <p className="state">{messages.pickEmpty}</p>}
       {result && (
         <>
           <p className="meta">{messages.targetDraw} <time dateTime={result.drawDate}>{result.drawDate}</time></p>
-          <NumberSets sets={result.sets} />
+          <NumberSets sets={result.sets} extraLabel={extraLabel} />
         </>
       )}
     </section>

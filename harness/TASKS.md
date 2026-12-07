@@ -205,3 +205,198 @@
 - Hallmark 2.0 `redesign` full · app scope, 테마 Carnival(cold-snap) 배정 1/3, 글꼴은 시스템 한국어(외부 요청 없음). 시그니처: 번호 쪽지 칩. 기준 문서 `lotto-service-frontend/DESIGN.md`.
 - 유지: 링크 4/4 · 핸들러 11/11 · 접근성 레이블 · 테스트 hook. 바뀐 문구 없음 — 구매 고지(A§9)는 가운뎃점 문자열 대신 같은 세 문구의 목록으로 표시(Floor 10).
 - 검증: sloplint `--kept --scope app` before 2 FAIL · 2 REFLEX → 0 · 0, tsc · lint · build, Playwright 1/1, 1440 · 390 스크린샷 확인. sloplint 렌더 단계는 puppeteer-core가 없어 Playwright 스크린샷으로 대신, finish review(별도 검토)는 생략.
+
+## T-011 화면 전면 재작업 (U-06) — DONE (2026-12-07, Claude)
+
+- **작업 목표:** U-06 와이어프레임 · 우주 테마 · 나라별 페이지 · 문구 JSON · 게임 로고. 웹 디자인은 Claude 담당(M§2.1-1)이라 Codex 위임 없음.
+- **수정 파일:** `lotto-service-frontend/` 의 `src/**`, `public/lotto-icons/`, `tests/lotto.spec.ts`, `DESIGN.md`
+- **구조:** `/` 나라 카드 4개(행성 그림 · 게임 로고 · 최신 번호), `/[country]` · `/[country]/[game]` 같은 나라 페이지(게임 전환 탭, 첫 게임 기본), 한국 · 호주는 "준비 중". `/chat`은 같은 `ChatPanel` 재사용.
+- **문구:** `src/messages.ts` → `src/messages/ko.json` + `index.ts`(`{key}` 자리 채움). 호출부 `messages.xxx` 그대로.
+- **로고:** Powerball(위키미디어 퍼블릭 도메인) · Mega Millions(위키백과 공정 이용) SVG. ロト6 · 7은 공식 사이트가 JS로만 그려 받지 못함 → 글자 엠블럼. `settings.ts` `gameIcons`에 추가하면 바뀜.
+- **검증:** tsc · lint · build 통과, Playwright 1/1(새 구조로 갱신), 1440 · 390 스크린샷(메인 · 일본 · 미국 · 한국 · 호주). 3000 · 8080 해제.
+
+## T-012 화면 수정 (U-07) — DONE (2026-12-07, Claude)
+
+- **수정 파일:** `lotto-service-frontend/` 의 `src/**`, `tests/lotto.spec.ts`, `DESIGN.md`
+- 나라 페이지 옆 채팅 제거(`ChatPanel` · `/chat` 유지), 순서 = 게임 탭 → 선택 게임 결과 → [번호 만들기 | AI 추천] → 규칙 · 구매.
+- AI 세트 한 줄(라벨은 화면에서만 숨김, 추가 번호는 색), 모델 줄 제거(기본 전략일 때만 표시).
+- 등수: `drawStatsLimit` 10 → 5, 최근 5회 × 1~5등 표 (총 번호 수 · 6등 이하 · 회차 열 제거).
+- 행성 그림(`world-art`) → `number-sky`: 1~max 별 격자 + 최신 당첨 번호 별자리. 메인 카드 · 나라 히어로.
+- **검증:** tsc · lint · build, Playwright 1/1, 1440 · 390 스크린샷. 360px에서는 AI 세트가 가로 스크롤.
+
+## T-013 우주 그림 제거 · 메인 추첨기 (U-08) — DONE (2026-12-07, Claude)
+
+- **수정 파일:** `lotto-service-frontend/` 의 `src/**`, `DESIGN.md`
+- 별 배경 · `number-sky` 제거, 나라 히어로 · 메인 카드는 나라 색 그라데이션. 나라 색을 `--color-korea` 등 토큰으로 분리.
+- 메인 · 나라 페이지 상단 가운데: 추첨기 `draw-machine.tsx`(SVG, 호버 · 누름 시 CSS 애니메이션, reduced-motion이면 정지) + 서비스 이름. 나라 페이지는 그 아래 나라 이름(나라 색) · 게임 이름.
+- **검증:** tsc · lint · build, Playwright 1/1, 호버 시 공 transform 변화 확인, 1440 · 390 스크린샷.
+
+## T-014 한국 수집기: 로또 6/45 (Phase 2)
+
+- **작업 목표:** 한국 로또 6/45를 1회부터 최신 회차까지 DB에 넣고, 이후 매주 새 회차만 받는다. 공개 API(`/api/korea/lotto645/...`)로 일본 · 미국과 똑같이 보인다.
+- **담당:** Codex (write) → Claude 빌드 · 실제 수집 · 프론트 연결(계약 맞추기, `Country`에 korea 추가 · 출처 문구) · 리뷰
+- **참조:** A§3(게임 표 한국 행) · §4-2 · §8-1, `harness/data-raw/T-014_dhlottery_api.md`(요청 · 응답 실측), `harness/data-raw/T-014_dhlottery_sample.json`, T-005 블록(수집 구조 · 검증 · 테스트 방식), `AGENTS.md` §4 · §5
+- **수정 가능 파일:** `lotto-service-backend/src/main/java/com/lotto/`(`common/` · 새 `korea/` 패키지), `src/main/resources/`(`application.yml` · `messages.properties` · `META-INF/jpa-named-queries.properties`), `src/test/`
+- **작업 범위:**
+  1. **게임 설정** `lotto.games.lotto645`: country `korea`, name `로또 6/45`, timezone `Asia/Seoul`, draw-days `[SATURDAY]`, draw-time `"20:35"`, rules `valid-from: 2002-12-07` · main 1~45 × 6 · extra 1~45 × 1 `SAME` · divisions `[[6,0],[5,1],[5,0],[4,0],[3,0]]`, buy-links `{ label: 동행복권, url: "https://www.dhlottery.co.kr/" }`.
+  2. **수집 설정** `lotto.collector.korea`: base-url `https://www.dhlottery.co.kr/`, path `lt645/selectPstLt645InfoNew.do`, 파라미터 이름(`srchDir` · `srchLtEpsd` · `srchCursorLtEpsd`)과 값(`center` · `latest`), 첫 페이지 기준 회차 `1`, **페이지 사이 간격**(예: `1s`), 한 번 실행의 최대 페이지 수(예: `200`), 게임 목록(`lotto645`). 기존 `CollectorProperties` 레코드에 `Korea` 추가.
+  3. **`korea/collector/DhLotteryClient`** (`DrawCollector`, 새 `Source.DH_LOTTERY`): DB의 그 게임 최대 회차 M을 읽는다 (파생 메서드). 없으면 `center&srchLtEpsd=1`(1~10회) 한 번, 있으면 커서 = M. 그 뒤 `latest&srchCursorLtEpsd=현재 최대`를 빈 목록이 올 때까지(또는 최대 페이지 수) 반복. 응답은 내림차순이므로 회차 오름차순으로 정리하고 M 이하는 버린다. 매핑: `ltEpsd`→drawNo, `ltRflYmd`(`yyyyMMdd`)→drawDate, `tm1WnNo`~`tm6WnNo`→main, `bnsWnNo`→extra. 기존 `CollectorHttpClient`(타임아웃 · 최대 크기) 재사용. `latest&srchCursorLtEpsd=1`은 실측에서 응답이 없었으므로 쓰지 않는다.
+  4. **검증 (`CollectService.validateBatch`):** 한국은 회차가 **(DB 최대 회차 + 1)부터 빠짐없이 1씩** 이어져야 한다 (일본은 지금처럼 1부터). 그 밖(개수 · 범위 · 중복 · 날짜 중복 · 하나라도 틀리면 전체 버림 · 기존 회차 덮어쓰기 거부)은 T-005 그대로. 출처별 분기가 늘면 `Source`에 성질(회차 있음 · 전체/증분)을 두는 식으로 정리해도 된다 — 단 일본 · 미국 동작은 바꾸지 않는다.
+  5. **`korea/controller/KoreaLottoController`** (일본 · 미국과 같은 모양) + `lotto.api.path.korea: '/api/{country:korea}/{game}'`.
+  6. **로그 (U-04):** 기존 `[COLLECT]` 블록 그대로. 페이지별 요청은 `debug` 한 줄(커서 · 받은 건수).
+- **완료 조건:** `./gradlew build` 통과. 테스트: ① 파서/매핑 — 샘플 JSON(테스트 리소스로 앞 2회차만), 필드 빠짐 · 날짜 형식 틀림 → 실패 ② 클라이언트 — JDK `HttpServer`로: 빈 DB → center 1 → latest 커서 반복 → 빈 목록에서 멈춤, DB 최대 M → M 이하 버림, 최대 페이지 수에서 멈춤, HTTP 403 · 타임아웃 ③ 통합(Testcontainers) — 같은 수집 2회 → 행 수 그대로, 회차가 이어지지 않으면 저장 0건 · 실패 수 증가 ④ `GET /api/games`에 `lotto645` 포함, `/api/korea/lotto645/draws/latest` 200, `/api/japan/lotto645/...` 404.
+- **필수 테스트:** 샌드박스에서 Gradle이 안 되면 한 번만 시도하고 보고만 한다. Claude가 `./gradlew build`와 **실제 수집(로컬 `lotto-mysql`, 1회부터 최신까지) · 2회 실행 중복 확인**을 한다.
+- **금지:** 프론트엔드 수정(Claude 담당), 호주(다음 Task), User-Agent 위장 · 차단 우회, 페이지 간격 없이 연속 요청, 응답 전체 · 당첨금 필드 저장, 하드코딩, Java 안 `@Query` 문자열, 커밋.
+- **보고:** M§7 형식.
+
+### T-014 결과 — PARTIAL (2026-12-07)
+
+- Codex: `korea/collector/DhLotteryClient`(빈 DB → center 1 → latest 커서 반복, DB 최대 회차 이하 버림, 페이지 간격 · 최대 페이지 설정) · `KoreaLottoController` · `Source.DH_LOTTERY`(`hasDrawNumbers`) · 검증(한국은 DB 최대 + 1부터 연속) · yml 게임 · 수집 설정 · 테스트. 샌드박스 Gradle 불가 → PARTIAL 보고.
+- Claude: `./gradlew build` **77/77 통과**. 리뷰 지적 없음 (일본 · 미국 동작 그대로, 하드코딩 없음 — 응답 필드 이름은 파서 계약).
+- **Claude 직접 수정:** ① 프론트 계약(`Country` · `GameKey`에 korea · lotto645, 출처 "동행복권", 회차 번호는 `drawNo`가 있으면 표시) ② `page-interval` 1s → 3s.
+- **실제 수집 BLOCKED:** 1 · 2회 모두 첫 요청 15초 타임아웃(`FAILED`, 저장 0건). curl로도 사이트 전체(결과 페이지 포함) TCP 연결 실패, 다른 사이트 · DNS는 정상 → 앞서 API 확인 요청 몇십 번 뒤 이 PC가 일시 차단된 것으로 추정 (원인 미확인). 우회하지 않음. **연결이 돌아오면 Claude가 실제 수집 · 2회 중복 확인 후 DONE.**
+- **2026-12-07 실제 수집 → DONE:** 연결 복구 후 1차 `SUCCESS` 1253건(386초, 3s 간격), 2차 `NO_NEW` 0건. DB: 1~1253회 1253행, 회차 · 날짜 중복 0. 1회 2002-12-07 `10,23,29,33,37,40`+16, 1253회 2026-12-05 `6,12,16,20,32,41`+18. `/api/korea/lotto645/draws/latest` 정상, `/korea` 화면 확인, Playwright 1/1.
+
+## T-015 호주 수집기: Saturday Lotto · Oz Lotto · Powerball · Set for Life · Weekday Windfall (Phase 2, U-09)
+
+- **작업 목표:** 호주 전국 로또 5게임을 Lotterywest 공개 JSON에서 받아 쌓는다 (과거 백필 불가 — 처음 실행 때 게임별 최근 10회, 이후 새 회차만). 공개 API(`/api/australia/{game}/...`)로 다른 나라와 똑같이 보인다.
+- **담당:** Codex (write) → Claude 빌드 · 실제 수집 · 프론트 연결(계약 · 출처 문구) · 리뷰
+- **참조:** A§3(호주 행) · §4-2 · §8-1, **`harness/data-raw/T-015_lotterywest_api.md`**(구조 · 게임 ID · 규칙 실측), `harness/data-raw/T-015_lotterywest_games.json`(원본), T-014 블록(구조 · 검증 · 테스트 방식 — 그대로 따라 한다), `AGENTS.md` §4 · §5
+- **수정 가능 파일:** `lotto-service-backend/src/main/java/com/lotto/`(`common/` · 새 `australia/` 패키지), `src/main/resources/`(`application.yml` · `messages.properties` · `META-INF/jpa-named-queries.properties`), `src/test/`
+- **작업 범위:**
+  1. **게임 설정** (`lotto.games.*`, country `australia`, timezone `Australia/Sydney`, rules `valid-from: 2026-09-01` — 실측 자료 시작 전, 더 이전 규칙은 미확인이라 넣지 않음, buy-links `{ label: The Lott, url: "https://www.thelott.com/" }` · `{ label: Lotterywest, url: "https://www.lotterywest.wa.gov.au/" }`). draw-time은 공식 원문 미확인 → 모두 `"20:30"` + 주석 `# 미확인`.
+     | key | name | draw-days | main | extra | divisions |
+     |---|---|---|---|---|---|
+     | `saturdaylotto` | Saturday Lotto | SATURDAY | 1~45 × 6 | 1~45 × 2 SAME | data-raw 표 그대로 |
+     | `ozlotto` | Oz Lotto | TUESDAY | 1~47 × 7 | 1~47 × 3 SAME | 〃 |
+     | `powerballau` | Powerball | THURSDAY | 1~35 × 7 | 1~20 × 1 SEPARATE | 〃 |
+     | `setforlife` | Set for Life | 7요일 전부 | 1~44 × 7 | 1~44 × 2 SAME | 〃 |
+     | `weekdaywindfall` | Weekday Windfall | MONDAY · WEDNESDAY · FRIDAY | 1~45 × 6 | 1~45 × 2 SAME | 〃 (Millionaire Medley 행) |
+  2. **수집 설정** `lotto.collector.australia`: base-url `https://www.lotterywest.wa.gov.au/`, path `api/games`, **게임 key → Lotterywest ID** 맵(`saturdaylotto: 5127`, `ozlotto: 5130`, `powerballau: 5132`, `setforlife: 5237`, `weekdaywindfall: 5303`). `CollectorProperties`에 `Australia` 레코드.
+  3. **`australia/collector/LotterywestClient`** (`DrawCollector`, 새 `Source.LOTTERYWEST`): `/api/games` 한 번 받아 `data.{ID}.results`를 매핑. 한 번의 수집 실행에서 5게임이 같은 응답을 쓰도록 **요청은 실행당 1번**이 바람직하나, 기존 `DrawCollector.fetch(game)` 구조를 크게 바꿔야 하면 게임당 1번(하루 5번)도 허용 — 어느 쪽인지 보고. 매핑: `draw_num`→drawNo, `draw_date`→drawDate, `winning_numbers`(키 "1","2",… 숫자 순서로, 값 문자열 → int)→main, `supplementary_numbers`→extra. DB 최대 회차 이하는 버리고 오름차순 정리. 당첨금(`divisions`) · 표시 문자열은 저장하지 않는다.
+  4. **검증 (`CollectService.validateBatch`):** 받은 행끼리 회차가 **1씩 이어져야** 한다. 시작 회차: DB가 비어 있으면 받은 첫 회차, 있으면 **DB 최대 + 1**. 단 수집이 오래 멈춰 10회 넘게 밀리면(예: Set for Life 11일) 영원히 막히므로 — 첫 새 회차가 DB 최대 + 1보다 크면 **저장하되 `[COLLECT]` 경고 로그에 빠진 회차 범위를 남긴다** (관리자 직접 입력으로 채울 수 있음). 그 밖(개수 · 범위 · 중복 · 하나라도 틀리면 전체 버림 · 덮어쓰기 거부)은 그대로. 일본 · 미국 · 한국 동작은 바꾸지 않는다.
+  5. **`australia/controller/AustraliaLottoController`** + `lotto.api.path.australia: '/api/{country:australia}/{game}'`.
+  6. **로그 (U-04):** 기존 `[COLLECT]` 블록 그대로.
+- **완료 조건:** `./gradlew build` 통과. 테스트: ① 매핑 — 원본에서 줄인 테스트 리소스(5게임 × 2회): 키 순서가 문자열 정렬과 다를 때(`"10"` 이후) 숫자 순서, 값이 숫자 아님 · 필드 빠짐 · 날짜 형식 틀림 → 실패 ② 클라이언트 — JDK `HttpServer`: 정상, 게임 ID 없음 → 실패, HTTP 403 · 타임아웃 ③ 통합(Testcontainers) — 빈 DB 첫 수집 10건, 같은 수집 2회 → 행 수 그대로, 행끼리 회차가 끊기면 저장 0건, DB 최대보다 많이 밀린 경우 저장 + 경고 ④ `GET /api/games`에 5게임, `/api/australia/powerballau/draws/latest` 200, `/api/usa/powerballau/...` 404, 미국 `powerball` 그대로.
+- **필수 테스트:** 샌드박스에서 Gradle이 안 되면 한 번만 시도하고 보고만. Claude가 `./gradlew build`와 실제 수집(로컬 `lotto-mysql`) · 2회 실행 중복 확인.
+- **금지:** 프론트엔드 수정(Claude 담당), The Lott 접근(403), User-Agent 위장 · 차단 우회, 당첨금 저장, 하드코딩, Java 안 `@Query` 문자열, 커밋.
+- **보고:** M§7 형식.
+
+### T-015 결과 — DONE (2026-12-07)
+
+- Codex(PARTIAL, 샌드박스 Gradle 불가): `australia/collector/LotterywestClient`(**실행당 1요청**을 5게임이 공유 — `DrawCollector.startRun()` 기본 메서드 + `Mono.cache`), `AustraliaLottoController`, `Source.LOTTERYWEST`, 검증(행끼리 연속 · DB 최대보다 밀리면 저장 + `[COLLECT]` 누락 회차 경고), yml 5게임 · 수집 설정, 테스트. **발견된 문제:** Saturday Lotto 회차가 2씩 증가(4717, 4719, … 4735) → 연속 검증에서 거부됨.
+- **Claude 직접 수정 (리뷰 지적의 작은 수정):** ① 게임별 회차 증가 폭 — `DrawCollector.drawNoStep(game)`(기본 1), `lotto.collector.australia.draw-no-steps.saturdaylotto: 2`, 검증 · 누락 경고가 증가 폭 사용, 통합 테스트를 Saturday 수집 성공으로 수정 ② 프론트 계약(`Country`에 australia, 5게임 `GameKey`, 출처 문구, 네 나라 모두 출처가 생겨 `hasSource` 삭제) ③ 긴 한 단어 게임 이름(Powerball · Windfall) 글자 엠블럼이 잘림 → 7자 넘는 단어가 있으면 칸 너비(cqi)에 맞춰 줄임.
+- `./gradlew build` **83/83 통과**. 실제 수집(전체 `collect`): 1차 호주 5게임 각 10건 `SUCCESS`, 2차 전부 `NO_NEW`. DB 회차 범위 ozlotto 1702~1711 · powerballau 1585~1594 · saturdaylotto 4717~4735(2씩) · setforlife 4131~4140 · weekdaywindfall 4782~4791, 중복 0. `/api/australia/powerballau/draws/latest` 정상, `/australia` · 메인 화면 확인, Playwright 1/1.
+- 남은 것: 추첨 시각(모두 20:30 시드니, 미확인), Weekday Windfall 6등 `[1,2]` 엔진 한계(data-raw 메모), 번호 자체의 외부 대조(ozlotteries 403).
+
+## T-017 AI L2: 백테스트 + Thompson Sampling (Phase 2)
+
+- **작업 목표:** AI 전략값(cold · hot · window)을 고정 기본값 대신 **과거 재생으로 측정한 후보 중에서 고른다.** Ollama가 없어도 동작해야 한다 (지금 미니 PC 연결 불가).
+- **담당:** Codex (write, effort medium) → Claude 빌드 · 실데이터 재생 확인 · 리뷰 · 화면 문구
+- **참조:** **A§6-4-0**(L2 설계), §6-4 · §6-3-1, `common/service/StrategyService` · `PickEngine` · `GradeService` · `LottoBatchService`, `AGENTS.md` §4 · §5
+- **수정 가능 파일:** `lotto-service-backend/src/main/java/com/lotto/common/`, `src/main/resources/`(`application.yml` · `messages.properties` · `prompts/` · `META-INF/jpa-named-queries.properties` · 새 Flyway `db/migration/V2__bandit.sql`), `src/test/`
+- **작업 범위:**
+  1. **설정** `lotto.ai.bandit`: `enabled`(기본 true), 격자 `cold-weights` · `hot-weights` · `windows`(예: `[0, 0.25, 0.5, 0.75, 1]` · 같음 · `[5, 10, 20, 30, 50]` → 125후보), 후보당 회차별 세트 수(`sets-per-draw`, 예: 5), 시드(`seed`), AI 조정 폭(`refine-weight-delta` 0.1 · `refine-window-delta` 5), 프롬프트에 넣을 상위 후보 수(`summary-arms` 3). 숫자는 전부 yml.
+  2. **저장 (Flyway V2):** `bandit_arm`(game, cold_weight, hot_weight, recent_window, hits, misses, updated_at, UNIQUE(game, cold, hot, window)) + 게임별 진행 상태(`bandit_state`: game PK, rule_valid_from, grid_signature, last_draw_date, updated_at). 엔티티 · 파생 메서드 리포지토리.
+  3. **재생 서비스** (`common/service/BanditService` 같은 이름): 게임별로 — 상태가 없거나 규칙 시대(`valid_from`)나 격자 서명이 바뀌었으면 후보를 지우고 처음부터, 아니면 `last_draw_date` 이후 회차만. 각 회차 D에서 **D 이전 기록만** `PastDraw` 목록으로 만들고(미래 데이터 금지), 후보마다 `PickEngine.weighted`로 `sets-per-draw`세트(시드 고정 `RandomGenerator`) → 실제 본번호와 겹친 수를 hits, 나머지를 misses에 더한다 (추가번호는 L2 대상 아님 — 주석). **성능:** 한국 1,253회 × 125후보에서 회차마다 이력 전체를 다시 세면 느리다 → 회차마다 `numberHistory`를 한 번 계산해 같은 window의 후보끼리 재사용하는 등, 한 게임 전체 재생이 로컬에서 수십 초 안에 끝나게. 걸린 시간을 `[AI]` 로그 블록에 남긴다. 외부 호출 없음, DB 쓰기는 짧은 트랜잭션.
+  4. **연결:** `LottoBatchService.runOnce()`에서 판정(`gradePending`) 뒤 · 전략 준비 전에 재생 갱신. `StrategyService.request`: Thompson Sampling(베타 표본, 표본용 난수는 `SecureRandom` 그대로)으로 후보 선택 → AI 켜짐이면 프롬프트(`prompts/strategy.txt`에 고른 후보 · 상위 후보 성적 · 랜덤 기대 적중률 자리 추가)로 조정 요청, 조정값이 폭을 넘으면 고른 값 그대로 · AI 꺼짐/실패면 고른 값 + `fallback=true` + `fallback_reason` 그대로 + 이유 문장은 `messages.properties` 템플릿(재생 회차 수 · 후보 적중률 · 랜덤 기대). 후보가 없을 때(`enabled: false` 포함)만 지금의 고정 기본값. L1 피드백(최근 성적)은 유지.
+  5. **로그 (U-04):** 재생 시작 · 결과(게임 · 회차 수 · 후보 수 · 소요 · 1위 후보와 적중률)는 `[AI]` 여러 줄 블록, 회차별은 `debug`.
+- **완료 조건:** `./gradlew build` 통과. 테스트: ① 재생이 D의 결과를 D 이전 판단에 쓰지 않음(미래 데이터 누설 없음 — 예: 조작된 이력으로 확인) ② 같은 시드 → 같은 hits/misses ③ 이어서 재생 = 처음부터 재생과 같은 결과 ④ 규칙 시대 · 격자 바뀌면 초기화 ⑤ Thompson 선택: 한 후보가 압도적이면 그 후보 ⑥ AI 꺼짐 → 고른 후보 · `fallback=true` · 템플릿 이유, AI 조정 폭 안 → 반영, 폭 밖 → 고른 값 ⑦ 후보 없음 → 기존 기본값 ⑧ 통합(Testcontainers): 배치 한 번에 상태 · 후보 행 생성, 두 번째 배치는 새 회차만.
+- **필수 테스트:** 샌드박스 Gradle이 안 되면 한 번만 시도하고 보고. Claude가 빌드와 **로컬 실데이터(9게임) 재생 시간 · 결과**를 확인.
+- **금지:** 프론트엔드 수정(Claude 담당), Ollama 실제 호출, "확률을 높인다" 류 문구, 하드코딩, Java 안 `@Query` 문자열, 기존 V1 마이그레이션 수정, 커밋.
+- **보고:** M§7 형식.
+
+### T-017 결과 — DONE (2026-12-07)
+
+- Codex(PARTIAL, 샌드박스 Gradle 불가): `BanditService`(재생 · Thompson 선택, 회차별 고정 시드, window별 이력 재사용, 계산은 트랜잭션 밖 · 저장은 체크포인트 확인 후 한 트랜잭션), `BanditArm` · `BanditState` 엔티티 · 리포지토리, `V2__bandit.sql`, `PickEngine.weighted`를 이력 받는 형태로 분리, 배치에 판정 → 재생 → 전략 준비, `StrategyService` 선택 · AI 조정 폭 검사 · 템플릿 이유, yml `lotto.ai.bandit`, 테스트.
+- Claude: `./gradlew build` **92/92 통과**. 리뷰 지적 없음 (미래 데이터 누설 없음 — 회차 D는 D보다 오래된 기록만, 시드 고정, 하드코딩 없음).
+- **실데이터 배치 1회 (로컬, AI 꺼짐):** 전체 17초, 실패 0. 재생 시간 loto6 2,161회 1.4초 · powerball 1,442회 1.1초 · lotto645 1,253회 0.8초 · 호주 각 10회 0.05초. 후보 1250행(10게임 × 125). 1위 적중률 vs 랜덤 기대: loto6 14.28% / 13.95%, lotto645 13.80% / 13.33%, powerball 7.58% / 7.25%, megamillions 8.28% / 7.14%(174회) — 125개 중 최고값이라 기대보다 조금 높은 것이 정상(잡음). 호주는 10회뿐이라 차이가 큼(잡음).
+- 새 전략: 고른 후보 + `fallback=true` + 이유 "과거 1,253회 재생에서 선택한 후보의 본번호 적중률은 13.64%였습니다. 무작위 추첨의 기대 적중률은 13.33%입니다." (`/api/korea/lotto645/recommendations` 확인).
+- **Claude 직접 수정:** 화면 문구 `fallback` "기본 전략" → "AI 연결 없이 코드가 고른 전략" (이제 대부분 재생 후보라 "기본"이 틀린 말).
+- 남은 것: 실제 AI 조정 경로는 Ollama 연결 후 확인(T-016과 함께).
+
+## T-018 다국어 (ko · ja · en, 페이지마다 한 언어만) (Phase 2, U-10)
+
+- **사용자 결정 (U-10):** `/ko` · `/ja` · `/en` 주소로 나누고, 각 페이지에는 그 언어만 보인다 — **게임 이름까지 번역** (로또6 · ロト6 · Loto 6). 출처 사이트 이름 같은 고유명사만 예외.
+- **담당:** 프론트(라우팅 · 사전 · 번역 · 언어 전환) = Claude. 백엔드 = Codex (아래 T-018-B).
+- **방식:** Next 16 공식 방식 — `app/[lang]/` 아래로 이동, `proxy.ts`가 언어 없는 주소를 `Accept-Language`(ja → ja, ko → ko, 그 밖 en)로 리다이렉트, 사전 `messages/{ko,ja,en}.json`(같은 키, 타입은 ko 기준). 백엔드 문구를 그대로 띄우던 곳은 바꾼다: 오류는 `code`로 사전 문구, 게임 이름 · 구매 링크 이름은 사전, AI 설명은 숫자로 화면이 만든 문장(ko 페이지만 AI가 쓴 원문도 표시).
+
+### T-018-B 백엔드: 추천 설명용 숫자 내보내기
+
+- **담당:** Codex (write, effort medium) → Claude 빌드 · 리뷰
+- **참조:** A§6-4-0, T-017 결과, `common/service/StrategyService` · `BanditService` · `PublicLottoService`, `docs/API_CONTRACT.md`(추천 응답), `AGENTS.md` §4 · §5
+- **수정 가능 파일:** `lotto-service-backend/src/main/java/com/lotto/common/`, `src/main/resources/`(새 `db/migration/V3__strategy_replay_stats.sql`), `src/test/`, `docs/API_CONTRACT.md`
+- **작업 범위:** `strategy`에 `replay_draws INT NULL` · `arm_hit_rate DECIMAL(7,6) NULL` · `random_hit_rate DECIMAL(7,6) NULL` (V3). 재생 후보로 전략을 만들 때(AI 조정 여부와 무관) 세 값을 저장, 후보가 없으면 null. 추천 응답 `strategy`에 `replayDraws` · `armHitRate` · `randomHitRate`(소수, 예 0.1364) 추가. 기존 필드 · 동작은 그대로. API 계약 문서 갱신.
+- **완료 조건:** `./gradlew build` 통과. 테스트: 재생 후보 선택 시 세 값 저장 · 응답 포함, 후보 없음 → null.
+- **금지:** 프론트 수정, 기존 V1 · V2 수정, 하드코딩, 커밋. 샌드박스 Gradle 불가면 한 번만 시도하고 보고.
+- **보고:** M§7 형식.
+
+### T-018 결과 — DONE (2026-12-07)
+
+- **T-018-B (Codex, PARTIAL — 샌드박스 Gradle 불가):** V3 `strategy.replay_draws` · `arm_hit_rate` · `random_hit_rate`, 재생 후보로 만든 전략에 저장, 추천 응답에 `replayDraws` · `armHitRate` · `randomHitRate`, API 계약 갱신. Claude `./gradlew build` **92/92 통과**.
+- **프론트 (Claude):** `app/[lang]/` 아래로 이동(`generateStaticParams` ko · ja · en), `next/root-params`로 서버 컴포넌트가 언어를 읽음(`messages/server.ts`), 클라이언트는 `useParams`(`messages/client.ts`), `proxy.ts`가 언어 없는 주소를 `Accept-Language`로 리다이렉트(`/api` · `_next` · 정적 파일 제외). 사전 `ko` · `ja` · `en.json`(키 일치 확인, ja · en에 한글 0). 게임 이름 · 구매 링크 이름(호스트 기준)은 사전, 오류는 백엔드 한국어 문구 대신 사전 문구(`pickInvalid` · `chatRejected`, 채팅 오류는 사전 키로 보관해 연결 효과가 언어에 의존하지 않게), AI 설명은 ko 페이지만 원문 · 다른 언어는 재생 숫자로 만든 문장(숫자가 없는 옛 전략은 전략값 문장). 헤더에 언어 전환(각 언어 이름은 그 언어로, 현재 언어 밑줄).
+- 확인: `tsc` · `lint` · `next build` 통과, Playwright **3/3** (ko 기존 흐름 · ja 브라우저 언어 리다이렉트 + 한글 없음 · en 한글 · 가나 없음 + 언어 전환). `/` · `/usa` → `/ja…`(Accept-Language: ja) 307 확인. 화면 `design-ref/screenshots-2026-12-07/i18n-*.png`.
+
+## T-019 SEO: 메타 태그 · hreflang · 회차별 페이지 · sitemap (Phase 2)
+
+- **작업 목표:** 검색으로 들어올 수 있게 — 페이지별 언어 제목 · 설명, ko · ja · en 같은 페이지 연결(hreflang), **회차별 당첨 번호 페이지**, sitemap.xml · robots.txt.
+- **담당:** 프론트(메타 · 회차 페이지 · sitemap · robots) = Claude. 백엔드 = Codex (T-019-B).
+
+### T-019-B 백엔드: 회차 하나 · 회차 날짜 목록 API
+
+- **담당:** Codex (write, effort medium) → Claude 빌드 · 리뷰
+- **참조:** `docs/API_CONTRACT.md`(`draws/latest`), `common/controller/CountryLottoController` · `common/service/PublicLottoService` · `DrawRepository`, `AGENTS.md` §4 · §5
+- **수정 가능 파일:** `lotto-service-backend/src/main/java/com/lotto/common/`, `src/main/resources/application.yml`(경로) · `messages.properties`, `src/test/`, `docs/API_CONTRACT.md`
+- **작업 범위:**
+  1. `GET /api/{country}/{game}/draws/{drawDate}` (`yyyy-MM-dd`) → `draws/latest`와 같은 필드 + `prevDrawDate` · `nextDrawDate`(같은 게임의 바로 앞 · 뒤 회차 날짜, 없으면 null). 없는 날짜 · 형식 틀림 → 기존 오류 형식 404 / 400. 나라 · 게임 검사는 `latest`와 같게.
+  2. `GET /api/{country}/{game}/draws` → `{ "game": "...", "dates": ["2026-12-05", ...] }` 최신순 전체 날짜 (sitemap용, 게임당 최대 수천 개 — 날짜만이라 한 번에). 
+  3. 경로는 yml `lotto.api.path`에 (`draw-by-date` · `draw-dates`). 파생 메서드 쿼리 (앞 · 뒤 회차는 `findFirstBy…DrawDateLessThan…Desc` / `GreaterThan…Asc`, 날짜 목록은 필요한 열만 — 엔티티 전체를 수천 개 읽지 않게 프로젝션이나 named query).
+  4. API 계약 문서 갱신.
+- **완료 조건:** `./gradlew build` 통과. 테스트: 정상 · 앞뒤 null(첫 · 마지막 회차) · 없는 날짜 404 · 형식 400 · 다른 나라 경로 404 · 날짜 목록 최신순.
+- **금지:** 프론트 수정, 기존 응답 변경, 하드코딩, Java 안 `@Query` 문자열, 커밋. 샌드박스 Gradle 불가면 한 번만 시도하고 보고.
+- **보고:** M§7 형식.
+
+### T-019 결과 — DONE (2026-12-07)
+
+- **T-019-B (Codex, PARTIAL — 샌드박스 Gradle 불가):** `GET /api/{country}/{game}/draws/{drawDate}`(최신과 같은 필드 + `prevDrawDate` · `nextDrawDate`), `GET /api/{country}/{game}/draws`(날짜만, 최신순, 인터페이스 프로젝션), 날짜 파서는 생일 파서를 `parseDate`로 일반화해 재사용, API 계약 갱신.
+- **Claude 직접 수정:** 새 통합 테스트가 1건 실패 — `jsonPath(...).value(List.of(...))`가 배열을 null로 비교(이 Spring 버전) → Hamcrest `contains`로 변경. 실제 API는 처음부터 정상(curl 확인). `./gradlew build` **93/93**.
+- **프론트 (Claude):** 레이아웃 `metadataBase`(`NEXT_PUBLIC_SITE_URL`, 기본 localhost) · 제목 템플릿 `%s | 서비스 이름` · OG, 홈 · 나라 · 게임 · 회차 페이지별 제목 · 설명(언어별 사전 `seo*`), `alternates`(canonical + ko · ja · en + x-default, `src/seo.ts`). 회차 페이지 `/[lang]/[country]/[game]/draws/[date]`(경로 · 큰 번호 · 이전/다음 `rel` · 번호 만들기 버튼), 최신 결과 날짜가 회차 페이지로 연결. `sitemap.xml`(언어마다 한 줄 + alternates, 현재 26,346 주소 · 11MB — 한 파일 한도 5만 주소 · 50MB 안, 연 약 3천 주소씩 늘어 수년 뒤 `generateSitemaps`로 나눠야 함) · `robots.txt`(`/api/` 제외).
+- 확인: `tsc` · `lint` · `next build` 통과, Playwright **4/4**(회차 페이지 · hreflang · 제목 · 이전 회차 이동 추가). 화면 `design-ref/screenshots-2026-12-07/seo-draw-*.png`.
+
+### T-020 화면 다듬기 (U-12) — DONE (2026-12-07, Claude 직접 — 웹 디자인 담당)
+
+- fallback 문구 제거(사전 `fallback` 키 삭제), 추첨기 `draw-machine.tsx` 클라이언트 컴포넌트화 — 포인터를 떼면 현재 위치(`getComputedStyle` transform)에서 Web Animations로 0.9초 + 공마다 70ms씩 늦게 가라앉음, reduced-motion이면 생략. 메인 카드 버튼을 제목 옆으로, `settings.countryLang`으로 메인 카드 · 나라 탭 링크가 나라 언어로 이동.
+- 확인: `tsc` · `lint` · `next build`, Playwright 4/4(한국어 시나리오를 미국 → `/en/usa` → 한국어 전환으로 수정), 가라앉는 중간 화면 캡처로 확인.
+
+## T-021 운영 배포 준비: 컨테이너 · compose · 백업/복원 스크립트 (U-13)
+
+- **작업 목표:** `docs/DEPLOY.md` §9 1~6. 맥 Docker에서 운영 구성(`compose.prod.yml`)을 그대로 띄워 health · 번호 생성 · 채팅(IP 제한) · 백업 → 빈 DB 복원까지 확인한다. 미니 PC 설치 · Cloudflare 설정 · main 병합은 범위 밖 (사용자 승인 후).
+- **담당:** Codex (write, effort medium) → Claude 빌드 · 리뷰 · Docker 실행 확인 (Codex 샌드박스는 Docker · 네트워크 불가, T-003).
+- **참조:** `docs/DEPLOY.md` §1 · §4 · §5 · §6 · §7 · §9, `AGENTS.md` §4 · §5, `common/chat/ChatHandler.java`(`remoteIp` shortcut), 프론트 `src/settings.ts`(`chatUrl`) · `src/backend-url.ts` · `next.config.ts`.
+- **수정 가능 파일:** `lotto-service-backend/src/main/java/com/lotto/common/chat/` · `common/properties/`, `src/main/resources/application.yml`(chat), `src/test/`, `lotto-service-backend/Dockerfile` · `.dockerignore`, `lotto-service-frontend/Dockerfile` · `.dockerignore` · `next.config.ts` · `src/settings.ts` · `src/components/chat-panel.tsx`(주소 사용부만), `deploy/`(새 폴더).
+- **작업 범위:**
+  1. **채팅 실제 IP:** `lotto.chat.trusted-proxies`(CIDR 목록, 기본 빈 목록 = 헤더 무시, env `CHAT_TRUSTED_PROXIES`). 직접 연결 주소가 목록 안일 때만 `CF-Connecting-IP`(헤더 이름도 설정값)를 쓰고, 헤더가 없거나 IP 형식이 아니면 직접 주소. `shortcut:` 주석 제거. 테스트: 신뢰 프록시 + 헤더 → 헤더 IP로 제한 · 차단, 신뢰 안 하는 주소 + 헤더 → 헤더 무시, 잘못된 헤더 값 → 직접 주소.
+  2. **채팅 WebSocket 주소:** `NEXT_PUBLIC_CHAT_WS_URL` 없으면 브라우저 현재 주소(`https:` → `wss:`, 그 외 `ws:`) + 채팅 경로. 서버 렌더링 중에는 계산하지 않는다(브라우저에서만).
+  3. `next.config.ts` `output: "standalone"`.
+  4. **Dockerfile 2개:** 멀티 스테이지, root 아닌 사용자.
+     - 백엔드: Gradle wrapper로 `bootJar`(테스트 제외 — Testcontainers는 빌드 컨테이너에서 못 돈다) → JRE 17. `JAVA_TOOL_OPTIONS=-Xmx768m`. healthcheck용 도구가 필요하면 최소로.
+     - 프론트: `next build` → standalone 실행. **빌드 인자** `BACKEND_URL`(rewrites가 빌드 때 고정) · `NEXT_PUBLIC_SITE_URL`.
+  5. **`deploy/`:**
+     - `compose.prod.yml`: `mysql:8.4`(이름 있는 볼륨, `--innodb-buffer-pool-size=256M`, `TZ=Asia/Seoul`, 앱 계정 = `MYSQL_USER`/`MYSQL_PASSWORD`, root 따로, 포트 열지 않음) · backend · frontend · cloudflared(`TUNNEL_TOKEN`). healthcheck 전부, `restart: unless-stopped`, 로그 `json-file` 10m × 5, 공개 포트는 `127.0.0.1:`만. **`container_name` 쓰지 않음**(맥 개발 `lotto-mysql`과 충돌). 이미지 태그 `${IMAGE_TAG}`. 내부망 서브넷 고정 + **cloudflared 고정 IP** → `CHAT_TRUSTED_PROXIES`는 그 IP 하나(/32). 맥 확인 때는 cloudflared 없이 `up mysql backend frontend`.
+     - `.env.prod`: 비밀값 없는 운영 값(§5 표). 도메인 미정 값은 주석으로 표시. 비밀 키 목록은 README에.
+     - `deploy.ps1`: `git pull`(main만, 다른 브랜치면 중단) → 커밋 해시 태그로 build → up → health(최대 3분, `docker compose ps` 상태) → 실패 시 직전 태그(`deploy/.last-tag`, Git 제외)로 복귀 + Slack(`SLACK_WEBHOOK_URL`, URL은 출력 · 로그 금지).
+     - `backup.ps1`: 컨테이너 안에서 `mysqldump --single-transaction --routines lotto | gzip` → `BACKUP_DIR`로 복사(`lotto-yyyyMMdd-HHmm.sql.gz`), 30일 지난 파일 삭제. 비밀번호는 컨테이너 env로만 (명령줄 · 출력에 노출 금지).
+     - `restore.ps1`: 수동. 인자로 파일 지정(없으면 `BACKUP_DIR` 최신). backend 정지 → `lotto` 스키마의 모든 테이블 행 수 확인, **하나라도 행이 있으면 중단** → 복원 → backend 시작 → health.
+     - `README.md`(한국어): 준비 · 첫 배포 · 업데이트 · 백업 등록(작업 스케줄러 04:30) · 복원 절차, `.env.secret` 키 목록(`DB_PASSWORD` · `MYSQL_ROOT_PASSWORD` · `ADMIN_TOKEN` · `SLACK_WEBHOOK_URL` · `CLOUDFLARE_TUNNEL_TOKEN`).
+     - compose 명령은 `--env-file .env.prod --env-file .env.secret`. 스크립트는 pwsh 7 기준(맥에서도 실행 가능하게 경로는 `Join-Path`).
+  6. 운영 프로필(`application-prod.yml`)은 바꾸지 않는다 — compose `env_file`로 동작하는지 Claude가 확인.
+- **완료 조건:** `./gradlew build` 통과(IP 테스트 포함). 맥 Docker: 이미지 2개 빌드, `compose.prod.yml`로 mysql · backend · frontend healthy, 번호 생성 · 채팅 · 신뢰 프록시 IP 제한 확인, `backup.ps1` → 빈 DB에 `restore.ps1` 복원(행 수 일치), 데이터 있는 DB에는 복원 거부. pwsh가 없으면 PARTIAL.
+- **금지:** `*.example` 파일, 비밀값 · 덤프 커밋, `.env.secret` 수정, 화면 디자인 변경, 하드코딩(경로 · 헤더 이름 · CIDR은 설정값), 커밋. 샌드박스 Gradle · Docker 불가면 한 번만 시도하고 보고.
+- **보고:** M§7 형식.
+
+### T-021 결과 — PARTIAL (2026-12-07): 코드 · 파일 완료, 실행 확인은 미니 PC에서
+
+- **Codex 구현:** `ChatClientIp`(신뢰 CIDR `CHAT_TRUSTED_PROXIES`에서 온 연결만 `CF-Connecting-IP`, 헤더 이름 설정값, shortcut 제거, 테스트 4개), `chatUrl(location)`(env 없으면 현재 주소, https → wss) + 로컬 개발용 `/ws/chat` rewrite(운영은 cloudflared가 `/ws`를 백엔드로 직접), `output: "standalone"`, Dockerfile 2개(비root, 백엔드 `-Xmx768m` · 프론트 빌드 인자), `deploy/`(compose · `.env.prod` · `common.ps1` · deploy/backup/restore.ps1 · README).
+- **Claude 리뷰 · 수정:** compose 프로젝트 이름 `lotto-prod` 고정. DEPLOY.md 불일치 3건은 문서 커밋에서 정리. `.gitignore`에 `*.sql.gz` · `deploy/.last-tag`.
+- **확인한 것:** `./gradlew build` **97/97**, `tsc` · `lint` · `next build`(standalone `server.js` 생성), `docker compose config` 통과, **운영 이미지 2개 Docker 빌드 성공**(확인 뒤 삭제).
+- **안 한 것 (사용자 결정 "맥에서는 운영을 띄우지 않아도 괜찮아"):** 맥에서 compose 기동 · health · 번호 생성 · 채팅 IP 제한 · `backup.ps1` → 빈 DB `restore.ps1`. 맥에 pwsh 없음. → **DEPLOY §10 4~5단계에서 미니 PC로 처음 확인**한다 (README 절차대로).
