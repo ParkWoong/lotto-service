@@ -362,3 +362,8 @@
 - **Claude 직접 수정:** 새 통합 테스트가 1건 실패 — `jsonPath(...).value(List.of(...))`가 배열을 null로 비교(이 Spring 버전) → Hamcrest `contains`로 변경. 실제 API는 처음부터 정상(curl 확인). `./gradlew build` **93/93**.
 - **프론트 (Claude):** 레이아웃 `metadataBase`(`NEXT_PUBLIC_SITE_URL`, 기본 localhost) · 제목 템플릿 `%s | 서비스 이름` · OG, 홈 · 나라 · 게임 · 회차 페이지별 제목 · 설명(언어별 사전 `seo*`), `alternates`(canonical + ko · ja · en + x-default, `src/seo.ts`). 회차 페이지 `/[lang]/[country]/[game]/draws/[date]`(경로 · 큰 번호 · 이전/다음 `rel` · 번호 만들기 버튼), 최신 결과 날짜가 회차 페이지로 연결. `sitemap.xml`(언어마다 한 줄 + alternates, 현재 26,346 주소 · 11MB — 한 파일 한도 5만 주소 · 50MB 안, 연 약 3천 주소씩 늘어 수년 뒤 `generateSitemaps`로 나눠야 함) · `robots.txt`(`/api/` 제외).
 - 확인: `tsc` · `lint` · `next build` 통과, Playwright **4/4**(회차 페이지 · hreflang · 제목 · 이전 회차 이동 추가). 화면 `design-ref/screenshots-2026-12-07/seo-draw-*.png`.
+
+### T-020 화면 다듬기 (U-12) — DONE (2026-12-07, Claude 직접 — 웹 디자인 담당)
+
+- fallback 문구 제거(사전 `fallback` 키 삭제), 추첨기 `draw-machine.tsx` 클라이언트 컴포넌트화 — 포인터를 떼면 현재 위치(`getComputedStyle` transform)에서 Web Animations로 0.9초 + 공마다 70ms씩 늦게 가라앉음, reduced-motion이면 생략. 메인 카드 버튼을 제목 옆으로, `settings.countryLang`으로 메인 카드 · 나라 탭 링크가 나라 언어로 이동.
+- 확인: `tsc` · `lint` · `next build`, Playwright 4/4(한국어 시나리오를 미국 → `/en/usa` → 한국어 전환으로 수정), 가라앉는 중간 화면 캡처로 확인.

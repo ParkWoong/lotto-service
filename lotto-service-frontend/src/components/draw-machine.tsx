@@ -1,6 +1,9 @@
-import type { CSSProperties } from "react";
+"use client";
 
-// 추첨기 그림. 마우스를 올리면(터치는 누르는 동안) 공이 유리구 안을 돈다. 장식이므로 스크린 리더에서 숨긴다.
+import { useRef, useState, type CSSProperties } from "react";
+
+// 추첨기 그림. 마우스를 올리면(터치는 누르는 동안) 공이 유리구 안을 돌고, 떼면 그 자리에서 천천히 가라앉는다.
+// 장식이므로 스크린 리더에서 숨긴다.
 // 공 색은 네 나라 색 + 흰색. 좌표는 유리구(중심 110,92 · 반지름 72) 안쪽만 쓴다.
 const resting = [
   [84, 140], [102, 146], [120, 146], [138, 140], [75, 123],
@@ -12,9 +15,52 @@ const waypoints = [
 ];
 const colors = ["white", "korea", "japan", "usa", "australia"];
 
+// 가라앉는 시간: 공마다 조금씩 늦게 내려와 한꺼번에 툭 떨어지지 않게 한다.
+const settleMs = 900;
+const settleStaggerMs = 70;
+const settleEasing = "cubic-bezier(0.22, 1, 0.36, 1)";
+
 export default function DrawMachine() {
+  const svg = useRef<SVGSVGElement>(null);
+  const settling = useRef<Animation[]>([]);
+  const [spinning, setSpinning] = useState(false);
+
+  function spin() {
+    settling.current.forEach((animation) => animation.cancel());
+    settling.current = [];
+    setSpinning(true);
+  }
+
+  function settle() {
+    if (!spinning || !svg.current) {
+      return;
+    }
+    setSpinning(false);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    // 도는 애니메이션이 꺼지기 전 지금 위치를 읽어, 거기서 제자리로 내려오게 한다.
+    const balls = Array.from(svg.current.querySelectorAll<SVGCircleElement>(".machine-ball-moving"));
+    settling.current = balls.map((ball, index) => ball.animate(
+      [{ transform: getComputedStyle(ball).transform }, { transform: "translate(0, 0)" }],
+      { duration: settleMs + index * settleStaggerMs, easing: settleEasing },
+    ));
+  }
+
   return (
-    <svg className="machine" viewBox="0 0 220 250" aria-hidden="true" focusable="false">
+    <svg
+      ref={svg}
+      className="machine"
+      viewBox="0 0 220 250"
+      aria-hidden="true"
+      focusable="false"
+      data-spinning={spinning || undefined}
+      onPointerEnter={(event) => event.pointerType === "mouse" && spin()}
+      onPointerLeave={settle}
+      onPointerDown={spin}
+      onPointerUp={(event) => event.pointerType !== "mouse" && settle()}
+      onPointerCancel={settle}
+    >
       <path d="M 92 160 L 128 160 L 136 196 L 84 196 Z" className="machine-neck" />
       <rect x="52" y="196" width="116" height="26" rx="6" className="machine-base" />
       <path d="M 168 209 L 196 209 L 196 230" className="machine-chute" />

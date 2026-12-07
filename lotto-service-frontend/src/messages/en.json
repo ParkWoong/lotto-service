@@ -59,7 +59,6 @@
   "copyFailed": "Couldn't copy the numbers.",
   "ai": "AI picks for this draw",
   "aiReason": "AI explanation",
-  "fallback": "Strategy chosen by code, without the AI",
   "buy": "Where to buy",
   "buyNotice": [
     "External site",

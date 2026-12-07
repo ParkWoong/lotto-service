@@ -480,3 +480,4 @@ sequenceDiagram
 | 2026-12-07 | U-10 · T-018 | §11 · API | 다국어 `/ko` · `/ja` · `/en`, 페이지마다 한 언어(게임 이름 포함). 추천 응답에 재생 숫자(`replayDraws` · `armHitRate` · `randomHitRate`, V3) |
 | 2026-12-07 | T-019 | §11 · API | SEO: 회차별 페이지 · sitemap · hreflang. API `draws/{drawDate}` · `draws`(날짜 목록) 추가 |
 | 2026-12-07 | U-11 | §11 | AI 성적 페이지 제외 (API는 유지) |
+| 2026-12-07 | U-12 · T-020 | §11 | 나라 → 그 나라 언어로 이동, fallback 문구 제거, 추첨기 가라앉기 |

@@ -1,4 +1,5 @@
 import type { Game, GameKey } from "./api-contract";
+import type { Lang } from "./messages";
 
 export const drawStatsLimit = 5;
 export const pickCounts = [1, 2, 3, 4, 5];
@@ -9,6 +10,8 @@ export const rankColumns = [1, 2, 3, 4, 5];
 // 헤더 탭 순서. 백엔드에 게임이 없는 나라는 "준비 중" 페이지로 보인다.
 export const countries = ["korea", "japan", "usa", "australia"] as const;
 export type CountryKey = (typeof countries)[number];
+// 나라로 들어가면 그 나라 언어 페이지로 간다 (한국 ko · 일본 ja · 미국 · 호주 en). 언어 전환으로 바꿀 수 있다.
+export const countryLang: Record<CountryKey, Lang> = { korea: "ko", japan: "ja", usa: "en", australia: "en" };
 export const isCountryKey = (value: string): value is CountryKey => (countries as readonly string[]).includes(value);
 
 // public/lotto-icons 의 로고. 없는 게임은 글자 엠블럼으로 보인다.

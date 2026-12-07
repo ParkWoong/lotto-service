@@ -59,7 +59,6 @@
   "copyFailed": "番号をコピーできませんでした。",
   "ai": "今回のAIおすすめ番号",
   "aiReason": "AIの説明",
-  "fallback": "AIに接続せず、コードが選んだ戦略",
   "buy": "購入する",
   "buyNotice": [
     "外部サイト",

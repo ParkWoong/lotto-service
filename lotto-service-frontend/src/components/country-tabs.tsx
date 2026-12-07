@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMessages } from "@/messages/client";
-import { countries, routes } from "@/settings";
+import { countries, countryLang, routes } from "@/settings";
 
 export default function CountryTabs() {
   const messages = useMessages();
@@ -13,7 +13,7 @@ export default function CountryTabs() {
       {countries.map((country) => (
         <Link
           key={country}
-          href={routes.country(messages.lang, country)}
+          href={routes.country(countryLang[country], country)}
           data-country={country}
           aria-current={current === country ? "page" : undefined}
         >

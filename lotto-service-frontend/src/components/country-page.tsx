@@ -145,7 +145,6 @@ async function Recommendations({ game }: { game: Game }) {
       <div className="reason">
         <h3>{messages.aiReason}</h3>
         <p>{reason(messages, strategy)}</p>
-        {strategy.fallback && <p className="meta">{messages.fallback}</p>}
       </div>
     </>
   );

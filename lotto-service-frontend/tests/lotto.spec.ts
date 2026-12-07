@@ -10,7 +10,10 @@ test.describe("한국어", () => {
       await expect(page.getByRole("heading", { name: country, exact: true })).toBeVisible();
     }
 
+    // 나라로 들어가면 그 나라 언어(미국 → 영어), 언어 전환으로 다시 한국어
     await page.getByRole("navigation", { name: "나라 선택" }).getByRole("link", { name: "미국" }).click();
+    await expect(page).toHaveURL(/\/en\/usa$/);
+    await page.getByRole("link", { name: "한국어" }).click();
     await expect(page).toHaveURL(/\/ko\/usa$/);
     await expect(page.getByRole("heading", { name: "메가밀리언", exact: true })).toBeVisible();
     await expect(page.getByRole("table", { name: "메가밀리언 최근 5회 등수별 카운트" })).toBeVisible();

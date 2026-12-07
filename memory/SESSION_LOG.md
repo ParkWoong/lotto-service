@@ -68,3 +68,4 @@
 - **T-018 DONE:** 다국어 /ko · /ja · /en (U-10, 게임 이름까지 번역). next/root-params · proxy.ts. 다음: SEO
 - **T-019 DONE:** SEO (메타 · hreflang · 회차별 페이지 · sitemap 2.6만 주소). 사용자 질문 '이걸로 끝?' → 남은 것: AI 성적 페이지 · AI 연결 · 배포(미설계) · AdSense · 채팅은 나중
 - U-11: AI 성적 페이지 안 만듦(사용자). 사용자 확인용으로 로컬 서버 띄워 둠(백엔드 8080 · 프론트 3000 next start)
+- T-020 DONE (U-12): fallback 문구 제거 · 추첨기 가라앉기 · 카드 버튼 위치 · 나라 언어로 이동. 사용자 질문: 회차별 AI 전략 저장? → strategy 테이블에 게임 × 회차로 이미 저장(모델 · fallback 여부 포함)
