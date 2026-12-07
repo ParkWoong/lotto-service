@@ -230,3 +230,21 @@
 - 별 배경 · `number-sky` 제거, 나라 히어로 · 메인 카드는 나라 색 그라데이션. 나라 색을 `--color-korea` 등 토큰으로 분리.
 - 메인 · 나라 페이지 상단 가운데: 추첨기 `draw-machine.tsx`(SVG, 호버 · 누름 시 CSS 애니메이션, reduced-motion이면 정지) + 서비스 이름. 나라 페이지는 그 아래 나라 이름(나라 색) · 게임 이름.
 - **검증:** tsc · lint · build, Playwright 1/1, 호버 시 공 transform 변화 확인, 1440 · 390 스크린샷.
+
+## T-014 한국 수집기: 로또 6/45 (Phase 2)
+
+- **작업 목표:** 한국 로또 6/45를 1회부터 최신 회차까지 DB에 넣고, 이후 매주 새 회차만 받는다. 공개 API(`/api/korea/lotto645/...`)로 일본 · 미국과 똑같이 보인다.
+- **담당:** Codex (write) → Claude 빌드 · 실제 수집 · 프론트 연결(계약 맞추기, `Country`에 korea 추가 · 출처 문구) · 리뷰
+- **참조:** A§3(게임 표 한국 행) · §4-2 · §8-1, `harness/data-raw/T-014_dhlottery_api.md`(요청 · 응답 실측), `harness/data-raw/T-014_dhlottery_sample.json`, T-005 블록(수집 구조 · 검증 · 테스트 방식), `AGENTS.md` §4 · §5
+- **수정 가능 파일:** `lotto-service-backend/src/main/java/com/lotto/`(`common/` · 새 `korea/` 패키지), `src/main/resources/`(`application.yml` · `messages.properties` · `META-INF/jpa-named-queries.properties`), `src/test/`
+- **작업 범위:**
+  1. **게임 설정** `lotto.games.lotto645`: country `korea`, name `로또 6/45`, timezone `Asia/Seoul`, draw-days `[SATURDAY]`, draw-time `"20:35"`, rules `valid-from: 2002-12-07` · main 1~45 × 6 · extra 1~45 × 1 `SAME` · divisions `[[6,0],[5,1],[5,0],[4,0],[3,0]]`, buy-links `{ label: 동행복권, url: "https://www.dhlottery.co.kr/" }`.
+  2. **수집 설정** `lotto.collector.korea`: base-url `https://www.dhlottery.co.kr/`, path `lt645/selectPstLt645InfoNew.do`, 파라미터 이름(`srchDir` · `srchLtEpsd` · `srchCursorLtEpsd`)과 값(`center` · `latest`), 첫 페이지 기준 회차 `1`, **페이지 사이 간격**(예: `1s`), 한 번 실행의 최대 페이지 수(예: `200`), 게임 목록(`lotto645`). 기존 `CollectorProperties` 레코드에 `Korea` 추가.
+  3. **`korea/collector/DhLotteryClient`** (`DrawCollector`, 새 `Source.DH_LOTTERY`): DB의 그 게임 최대 회차 M을 읽는다 (파생 메서드). 없으면 `center&srchLtEpsd=1`(1~10회) 한 번, 있으면 커서 = M. 그 뒤 `latest&srchCursorLtEpsd=현재 최대`를 빈 목록이 올 때까지(또는 최대 페이지 수) 반복. 응답은 내림차순이므로 회차 오름차순으로 정리하고 M 이하는 버린다. 매핑: `ltEpsd`→drawNo, `ltRflYmd`(`yyyyMMdd`)→drawDate, `tm1WnNo`~`tm6WnNo`→main, `bnsWnNo`→extra. 기존 `CollectorHttpClient`(타임아웃 · 최대 크기) 재사용. `latest&srchCursorLtEpsd=1`은 실측에서 응답이 없었으므로 쓰지 않는다.
+  4. **검증 (`CollectService.validateBatch`):** 한국은 회차가 **(DB 최대 회차 + 1)부터 빠짐없이 1씩** 이어져야 한다 (일본은 지금처럼 1부터). 그 밖(개수 · 범위 · 중복 · 날짜 중복 · 하나라도 틀리면 전체 버림 · 기존 회차 덮어쓰기 거부)은 T-005 그대로. 출처별 분기가 늘면 `Source`에 성질(회차 있음 · 전체/증분)을 두는 식으로 정리해도 된다 — 단 일본 · 미국 동작은 바꾸지 않는다.
+  5. **`korea/controller/KoreaLottoController`** (일본 · 미국과 같은 모양) + `lotto.api.path.korea: '/api/{country:korea}/{game}'`.
+  6. **로그 (U-04):** 기존 `[COLLECT]` 블록 그대로. 페이지별 요청은 `debug` 한 줄(커서 · 받은 건수).
+- **완료 조건:** `./gradlew build` 통과. 테스트: ① 파서/매핑 — 샘플 JSON(테스트 리소스로 앞 2회차만), 필드 빠짐 · 날짜 형식 틀림 → 실패 ② 클라이언트 — JDK `HttpServer`로: 빈 DB → center 1 → latest 커서 반복 → 빈 목록에서 멈춤, DB 최대 M → M 이하 버림, 최대 페이지 수에서 멈춤, HTTP 403 · 타임아웃 ③ 통합(Testcontainers) — 같은 수집 2회 → 행 수 그대로, 회차가 이어지지 않으면 저장 0건 · 실패 수 증가 ④ `GET /api/games`에 `lotto645` 포함, `/api/korea/lotto645/draws/latest` 200, `/api/japan/lotto645/...` 404.
+- **필수 테스트:** 샌드박스에서 Gradle이 안 되면 한 번만 시도하고 보고만 한다. Claude가 `./gradlew build`와 **실제 수집(로컬 `lotto-mysql`, 1회부터 최신까지) · 2회 실행 중복 확인**을 한다.
+- **금지:** 프론트엔드 수정(Claude 담당), 호주(다음 Task), User-Agent 위장 · 차단 우회, 페이지 간격 없이 연속 요청, 응답 전체 · 당첨금 필드 저장, 하드코딩, Java 안 `@Query` 문자열, 커밋.
+- **보고:** M§7 형식.
