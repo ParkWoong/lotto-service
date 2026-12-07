@@ -25,7 +25,8 @@ public record CollectorProperties(
         @NotNull DataSize maxResponseSize,
         @NotNull @Valid Japan japan,
         @NotNull @Valid Usa usa,
-        @NotNull @Valid Korea korea) {
+        @NotNull @Valid Korea korea,
+        @NotNull @Valid Australia australia) {
 
     public record Japan(
             @NotNull URI baseUrl,
@@ -68,5 +69,12 @@ public record CollectorProperties(
 
     public enum ExtraNumber {
         LAST_IN_WINNING_NUMBERS, MEGA_BALL
+    }
+
+    public record Australia(
+            @NotNull URI baseUrl,
+            @NotBlank String path,
+            @NotEmpty Map<@NotBlank String, @NotBlank String> games,
+            @NotNull Map<@NotBlank String, @Positive Integer> drawNoSteps) {
     }
 }

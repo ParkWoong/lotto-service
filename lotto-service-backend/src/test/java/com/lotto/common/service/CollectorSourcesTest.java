@@ -1,5 +1,6 @@
 package com.lotto.common.service;
 
+import com.lotto.australia.collector.LotterywestClient;
 import com.lotto.common.collector.CollectorHttpClient;
 import com.lotto.common.collector.DrawInput;
 import com.lotto.common.config.PropertiesConfig;
@@ -50,6 +51,8 @@ class CollectorSourcesTest {
     private static final Clock CLOCK = GameFixtures.clockAt("2026-12-06T00:00:00Z");
     private static final String KOREA_GAME = "lotto645";
     private static final String EMPTY_KOREA_PAGE = "{\"data\":{\"list\":[]}}";
+    private static final String AUSTRALIA_PATH = "/api/games";
+    private static final String AUSTRALIA_POWERBALL = "powerballau";
 
     private HttpServer server;
     private ApplicationContextRunner contextRunner;
@@ -65,6 +68,7 @@ class CollectorSourcesTest {
                         "lotto.collector.japan.base-url=" + baseUrl,
                         "lotto.collector.usa.base-url=" + baseUrl,
                         "lotto.collector.korea.base-url=" + baseUrl,
+                        "lotto.collector.australia.base-url=" + baseUrl,
                         "lotto.collector.korea.page-interval=1ms");
     }
 
@@ -300,6 +304,118 @@ class CollectorSourcesTest {
             contextRunner.withPropertyValues("lotto.collector.timeout=200ms").run(context -> {
                 final DhLotteryClient client = koreaClient(context.getBean(CollectorProperties.class), 1203);
                 assertThatThrownBy(() -> client.fetch(KOREA_GAME))
+                        .isInstanceOfSatisfying(LottoException.class,
+                                failure -> assertThat(failure.getMessageKey()).isEqualTo("collect.error.timeout"));
+            });
+        } finally {
+            releaseResponse.countDown();
+        }
+    }
+
+    @Test
+    void lotterywestMapsFiveGamesInOneRequestAndFiltersStoredDraws() throws IOException {
+        final byte[] body = sample("lotterywest.json");
+        final Queue<String> requests = new ConcurrentLinkedQueue<>();
+        server.createContext(AUSTRALIA_PATH, exchange -> {
+            requests.add(exchange.getRequestURI().toString());
+            respond(exchange, 200, body);
+        });
+        server.start();
+
+        contextRunner.run(context -> {
+            final CollectorProperties settings = context.getBean(CollectorProperties.class);
+            final DrawRepository draws = mock(DrawRepository.class);
+            final LotterywestClient client = new LotterywestClient(http(settings), settings, draws, JsonMapper.builder().build());
+            final var run = client.startRun();
+
+            assertThat(run.apply("saturdaylotto").orElseThrow()).extracting(DrawInput::drawNo)
+                    .containsExactly(4733, 4735);
+            assertThat(run.apply("ozlotto").orElseThrow()).extracting(DrawInput::drawNo).containsExactly(1710, 1711);
+            assertThat(run.apply(AUSTRALIA_POWERBALL).orElseThrow()).extracting(DrawInput::drawNo)
+                    .containsExactly(1593, 1594);
+            assertThat(run.apply("setforlife").orElseThrow()).extracting(DrawInput::drawNo).containsExactly(4139, 4140);
+            assertThat(run.apply("weekdaywindfall").orElseThrow()).extracting(DrawInput::drawNo)
+                    .containsExactly(4790, 4791);
+            assertThat(requests).containsExactly(AUSTRALIA_PATH);
+
+            when(draws.findFirstByGameAndDrawNoIsNotNullOrderByDrawNoDesc(AUSTRALIA_POWERBALL))
+                    .thenReturn(Optional.of(Draw.builder().drawNo(1593).build()));
+            assertThat(client.fetch(AUSTRALIA_POWERBALL).orElseThrow()).containsExactly(
+                    new DrawInput(AUSTRALIA_POWERBALL, LocalDate.of(2026, 12, 3), 1594,
+                            List.of(8, 1, 2, 21, 5, 33, 10), List.of(15)));
+            assertThat(requests).containsExactly(AUSTRALIA_PATH, AUSTRALIA_PATH);
+        });
+    }
+
+    @Test
+    void lotterywestOrdersKeysNumericallyAndRejectsInvalidPayloads() throws IOException {
+        final String body = new String(sample("lotterywest.json"), StandardCharsets.UTF_8);
+        final String extra = "\"supplementary_numbers\": {\"1\": \"15\"}";
+        final Queue<String> responses = new ConcurrentLinkedQueue<>(List.of(
+                body.replace(extra, """
+                        "supplementary_numbers": {"10":"20","11":"19","2":"1","1":"3","3":"4",
+                        "4":"5","5":"6","6":"7","7":"8","8":"9","9":"10"}"""),
+                body.replace("\"1\": \"15\"", "\"1\": \"NaN\""),
+                body.replace(extra, "\"unexpected\": {}"),
+                body.replace("2026-12-03", "20261203"),
+                body.replace("2026-12-03", "2026-11-31"),
+                body.replace("\"5132\":", "\"missing\":")));
+        server.createContext(AUSTRALIA_PATH, exchange ->
+                respond(exchange, 200, responses.remove().getBytes(StandardCharsets.UTF_8)));
+        server.start();
+
+        contextRunner.run(context -> {
+            final CollectorProperties settings = context.getBean(CollectorProperties.class);
+            final LotterywestClient client = new LotterywestClient(
+                    http(settings), settings, mock(DrawRepository.class), JsonMapper.builder().build());
+            assertThat(client.fetch(AUSTRALIA_POWERBALL).orElseThrow().get(1).extra())
+                    .containsExactly(3, 1, 4, 5, 6, 7, 8, 9, 10, 20, 19);
+            for (int invalid = 0; invalid < 5; invalid++) {
+                assertThatIllegalArgumentException().isThrownBy(() -> client.fetch(AUSTRALIA_POWERBALL));
+            }
+        });
+    }
+
+    @Test
+    void lotterywestReports403AndTimeout() {
+        final Queue<Integer> requests = new ConcurrentLinkedQueue<>();
+        final CountDownLatch releaseResponse = new CountDownLatch(1);
+        server.createContext(AUSTRALIA_PATH, exchange -> {
+            requests.add(1);
+            if (requests.size() == 1) {
+                respond(exchange, 403, new byte[0]);
+                return;
+            }
+            try {
+                releaseResponse.await(5, TimeUnit.SECONDS);
+            } catch (final InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            } finally {
+                exchange.close();
+            }
+        });
+        server.start();
+
+        try {
+            contextRunner.run(context -> {
+                final CollectorProperties settings = context.getBean(CollectorProperties.class);
+                final LotterywestClient client = new LotterywestClient(
+                        http(settings), settings, mock(DrawRepository.class), JsonMapper.builder().build());
+                final var run = client.startRun();
+                for (final String game : List.of(AUSTRALIA_POWERBALL, "ozlotto")) {
+                    assertThatThrownBy(() -> run.apply(game))
+                            .isInstanceOfSatisfying(LottoException.class, failure -> {
+                                assertThat(failure.getMessageKey()).isEqualTo("collect.error.http");
+                                assertThat(failure.getMessageArguments()).containsExactly(403);
+                            });
+                }
+                assertThat(requests).hasSize(1);
+            });
+            contextRunner.withPropertyValues("lotto.collector.timeout=200ms").run(context -> {
+                final CollectorProperties settings = context.getBean(CollectorProperties.class);
+                final LotterywestClient client = new LotterywestClient(
+                        http(settings), settings, mock(DrawRepository.class), JsonMapper.builder().build());
+                assertThatThrownBy(() -> client.fetch(AUSTRALIA_POWERBALL))
                         .isInstanceOfSatisfying(LottoException.class,
                                 failure -> assertThat(failure.getMessageKey()).isEqualTo("collect.error.timeout"));
             });

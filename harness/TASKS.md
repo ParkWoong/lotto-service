@@ -256,3 +256,35 @@
 - **Claude 직접 수정:** ① 프론트 계약(`Country` · `GameKey`에 korea · lotto645, 출처 "동행복권", 회차 번호는 `drawNo`가 있으면 표시) ② `page-interval` 1s → 3s.
 - **실제 수집 BLOCKED:** 1 · 2회 모두 첫 요청 15초 타임아웃(`FAILED`, 저장 0건). curl로도 사이트 전체(결과 페이지 포함) TCP 연결 실패, 다른 사이트 · DNS는 정상 → 앞서 API 확인 요청 몇십 번 뒤 이 PC가 일시 차단된 것으로 추정 (원인 미확인). 우회하지 않음. **연결이 돌아오면 Claude가 실제 수집 · 2회 중복 확인 후 DONE.**
 - **2026-12-07 실제 수집 → DONE:** 연결 복구 후 1차 `SUCCESS` 1253건(386초, 3s 간격), 2차 `NO_NEW` 0건. DB: 1~1253회 1253행, 회차 · 날짜 중복 0. 1회 2002-12-07 `10,23,29,33,37,40`+16, 1253회 2026-12-05 `6,12,16,20,32,41`+18. `/api/korea/lotto645/draws/latest` 정상, `/korea` 화면 확인, Playwright 1/1.
+
+## T-015 호주 수집기: Saturday Lotto · Oz Lotto · Powerball · Set for Life · Weekday Windfall (Phase 2, U-09)
+
+- **작업 목표:** 호주 전국 로또 5게임을 Lotterywest 공개 JSON에서 받아 쌓는다 (과거 백필 불가 — 처음 실행 때 게임별 최근 10회, 이후 새 회차만). 공개 API(`/api/australia/{game}/...`)로 다른 나라와 똑같이 보인다.
+- **담당:** Codex (write) → Claude 빌드 · 실제 수집 · 프론트 연결(계약 · 출처 문구) · 리뷰
+- **참조:** A§3(호주 행) · §4-2 · §8-1, **`harness/data-raw/T-015_lotterywest_api.md`**(구조 · 게임 ID · 규칙 실측), `harness/data-raw/T-015_lotterywest_games.json`(원본), T-014 블록(구조 · 검증 · 테스트 방식 — 그대로 따라 한다), `AGENTS.md` §4 · §5
+- **수정 가능 파일:** `lotto-service-backend/src/main/java/com/lotto/`(`common/` · 새 `australia/` 패키지), `src/main/resources/`(`application.yml` · `messages.properties` · `META-INF/jpa-named-queries.properties`), `src/test/`
+- **작업 범위:**
+  1. **게임 설정** (`lotto.games.*`, country `australia`, timezone `Australia/Sydney`, rules `valid-from: 2026-09-01` — 실측 자료 시작 전, 더 이전 규칙은 미확인이라 넣지 않음, buy-links `{ label: The Lott, url: "https://www.thelott.com/" }` · `{ label: Lotterywest, url: "https://www.lotterywest.wa.gov.au/" }`). draw-time은 공식 원문 미확인 → 모두 `"20:30"` + 주석 `# 미확인`.
+     | key | name | draw-days | main | extra | divisions |
+     |---|---|---|---|---|---|
+     | `saturdaylotto` | Saturday Lotto | SATURDAY | 1~45 × 6 | 1~45 × 2 SAME | data-raw 표 그대로 |
+     | `ozlotto` | Oz Lotto | TUESDAY | 1~47 × 7 | 1~47 × 3 SAME | 〃 |
+     | `powerballau` | Powerball | THURSDAY | 1~35 × 7 | 1~20 × 1 SEPARATE | 〃 |
+     | `setforlife` | Set for Life | 7요일 전부 | 1~44 × 7 | 1~44 × 2 SAME | 〃 |
+     | `weekdaywindfall` | Weekday Windfall | MONDAY · WEDNESDAY · FRIDAY | 1~45 × 6 | 1~45 × 2 SAME | 〃 (Millionaire Medley 행) |
+  2. **수집 설정** `lotto.collector.australia`: base-url `https://www.lotterywest.wa.gov.au/`, path `api/games`, **게임 key → Lotterywest ID** 맵(`saturdaylotto: 5127`, `ozlotto: 5130`, `powerballau: 5132`, `setforlife: 5237`, `weekdaywindfall: 5303`). `CollectorProperties`에 `Australia` 레코드.
+  3. **`australia/collector/LotterywestClient`** (`DrawCollector`, 새 `Source.LOTTERYWEST`): `/api/games` 한 번 받아 `data.{ID}.results`를 매핑. 한 번의 수집 실행에서 5게임이 같은 응답을 쓰도록 **요청은 실행당 1번**이 바람직하나, 기존 `DrawCollector.fetch(game)` 구조를 크게 바꿔야 하면 게임당 1번(하루 5번)도 허용 — 어느 쪽인지 보고. 매핑: `draw_num`→drawNo, `draw_date`→drawDate, `winning_numbers`(키 "1","2",… 숫자 순서로, 값 문자열 → int)→main, `supplementary_numbers`→extra. DB 최대 회차 이하는 버리고 오름차순 정리. 당첨금(`divisions`) · 표시 문자열은 저장하지 않는다.
+  4. **검증 (`CollectService.validateBatch`):** 받은 행끼리 회차가 **1씩 이어져야** 한다. 시작 회차: DB가 비어 있으면 받은 첫 회차, 있으면 **DB 최대 + 1**. 단 수집이 오래 멈춰 10회 넘게 밀리면(예: Set for Life 11일) 영원히 막히므로 — 첫 새 회차가 DB 최대 + 1보다 크면 **저장하되 `[COLLECT]` 경고 로그에 빠진 회차 범위를 남긴다** (관리자 직접 입력으로 채울 수 있음). 그 밖(개수 · 범위 · 중복 · 하나라도 틀리면 전체 버림 · 덮어쓰기 거부)은 그대로. 일본 · 미국 · 한국 동작은 바꾸지 않는다.
+  5. **`australia/controller/AustraliaLottoController`** + `lotto.api.path.australia: '/api/{country:australia}/{game}'`.
+  6. **로그 (U-04):** 기존 `[COLLECT]` 블록 그대로.
+- **완료 조건:** `./gradlew build` 통과. 테스트: ① 매핑 — 원본에서 줄인 테스트 리소스(5게임 × 2회): 키 순서가 문자열 정렬과 다를 때(`"10"` 이후) 숫자 순서, 값이 숫자 아님 · 필드 빠짐 · 날짜 형식 틀림 → 실패 ② 클라이언트 — JDK `HttpServer`: 정상, 게임 ID 없음 → 실패, HTTP 403 · 타임아웃 ③ 통합(Testcontainers) — 빈 DB 첫 수집 10건, 같은 수집 2회 → 행 수 그대로, 행끼리 회차가 끊기면 저장 0건, DB 최대보다 많이 밀린 경우 저장 + 경고 ④ `GET /api/games`에 5게임, `/api/australia/powerballau/draws/latest` 200, `/api/usa/powerballau/...` 404, 미국 `powerball` 그대로.
+- **필수 테스트:** 샌드박스에서 Gradle이 안 되면 한 번만 시도하고 보고만. Claude가 `./gradlew build`와 실제 수집(로컬 `lotto-mysql`) · 2회 실행 중복 확인.
+- **금지:** 프론트엔드 수정(Claude 담당), The Lott 접근(403), User-Agent 위장 · 차단 우회, 당첨금 저장, 하드코딩, Java 안 `@Query` 문자열, 커밋.
+- **보고:** M§7 형식.
+
+### T-015 결과 — DONE (2026-12-07)
+
+- Codex(PARTIAL, 샌드박스 Gradle 불가): `australia/collector/LotterywestClient`(**실행당 1요청**을 5게임이 공유 — `DrawCollector.startRun()` 기본 메서드 + `Mono.cache`), `AustraliaLottoController`, `Source.LOTTERYWEST`, 검증(행끼리 연속 · DB 최대보다 밀리면 저장 + `[COLLECT]` 누락 회차 경고), yml 5게임 · 수집 설정, 테스트. **발견된 문제:** Saturday Lotto 회차가 2씩 증가(4717, 4719, … 4735) → 연속 검증에서 거부됨.
+- **Claude 직접 수정 (리뷰 지적의 작은 수정):** ① 게임별 회차 증가 폭 — `DrawCollector.drawNoStep(game)`(기본 1), `lotto.collector.australia.draw-no-steps.saturdaylotto: 2`, 검증 · 누락 경고가 증가 폭 사용, 통합 테스트를 Saturday 수집 성공으로 수정 ② 프론트 계약(`Country`에 australia, 5게임 `GameKey`, 출처 문구, 네 나라 모두 출처가 생겨 `hasSource` 삭제) ③ 긴 한 단어 게임 이름(Powerball · Windfall) 글자 엠블럼이 잘림 → 7자 넘는 단어가 있으면 칸 너비(cqi)에 맞춰 줄임.
+- `./gradlew build` **83/83 통과**. 실제 수집(전체 `collect`): 1차 호주 5게임 각 10건 `SUCCESS`, 2차 전부 `NO_NEW`. DB 회차 범위 ozlotto 1702~1711 · powerballau 1585~1594 · saturdaylotto 4717~4735(2씩) · setforlife 4131~4140 · weekdaywindfall 4782~4791, 중복 0. `/api/australia/powerballau/draws/latest` 정상, `/australia` · 메인 화면 확인, Playwright 1/1.
+- 남은 것: 추첨 시각(모두 20:30 시드니, 미확인), Weekday Windfall 6등 `[1,2]` 엔진 한계(data-raw 메모), 번호 자체의 외부 대조(ozlotteries 403).

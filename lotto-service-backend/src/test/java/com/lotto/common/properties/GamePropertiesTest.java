@@ -24,7 +24,8 @@ class GamePropertiesTest {
         contextRunner.run(context -> {
             assertThat(context).hasNotFailed();
             final GameProperties properties = context.getBean(GameProperties.class);
-            assertThat(properties.games()).containsOnlyKeys("loto6", "loto7", "powerball", "megamillions", "lotto645");
+            assertThat(properties.games()).containsOnlyKeys("loto6", "loto7", "powerball", "megamillions", "lotto645",
+                    "saturdaylotto", "ozlotto", "powerballau", "setforlife", "weekdaywindfall");
             final GameProperties.Game powerball = properties.games().get("powerball");
             assertThat(powerball.drawTime()).isEqualTo(LocalTime.of(22, 59));
             assertThat(powerball.rules())

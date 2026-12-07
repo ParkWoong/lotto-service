@@ -30,6 +30,7 @@ public record ApiProperties(
             String japan,
             String usa,
             String korea,
+            String australia,
             String adminChatMessage,
             String adminChatBans) {
     }

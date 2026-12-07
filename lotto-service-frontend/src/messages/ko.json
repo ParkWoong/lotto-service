@@ -27,7 +27,8 @@
   "sources": {
     "japan": "출처: 비공식 집계 사이트, 공식 결과는 みずほ銀行에서 확인",
     "usa": "출처: NY Open Data",
-    "korea": "출처: 동행복권"
+    "korea": "출처: 동행복권",
+    "australia": "출처: Lotterywest (서호주 복권청, 전국 공동 추첨)"
   },
   "rules": "번호 규칙",
   "ruleRange": "{label}: {min}~{max} 중 {count}개",

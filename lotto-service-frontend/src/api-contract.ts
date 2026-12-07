@@ -1,7 +1,9 @@
 export type ApiError = { code: string; message: string };
 
-export type Country = "japan" | "usa" | "korea";
-export type GameKey = "loto6" | "loto7" | "powerball" | "megamillions" | "lotto645";
+export type Country = "japan" | "usa" | "korea" | "australia";
+export type GameKey =
+  | "loto6" | "loto7" | "powerball" | "megamillions" | "lotto645"
+  | "saturdaylotto" | "ozlotto" | "powerballau" | "setforlife" | "weekdaywindfall";
 
 type NumberRule = { min: number; max: number; count: number };
 

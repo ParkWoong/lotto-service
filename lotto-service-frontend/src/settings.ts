@@ -1,4 +1,4 @@
-import type { Country, Game, GameKey } from "./api-contract";
+import type { Game, GameKey } from "./api-contract";
 
 export const drawStatsLimit = 5;
 export const pickCounts = [1, 2, 3, 4, 5];
@@ -10,7 +10,6 @@ export const rankColumns = [1, 2, 3, 4, 5];
 export const countries = ["korea", "japan", "usa", "australia"] as const;
 export type CountryKey = (typeof countries)[number];
 export const isCountryKey = (value: string): value is CountryKey => (countries as readonly string[]).includes(value);
-export const hasSource = (country: string): country is Country => country === "japan" || country === "usa" || country === "korea";
 
 // public/lotto-icons 의 로고. 없는 게임은 글자 엠블럼으로 보인다.
 export const gameIcons: Partial<Record<GameKey, string>> = {

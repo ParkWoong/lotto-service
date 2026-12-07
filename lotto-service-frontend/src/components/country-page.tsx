@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import type { Game, Recommendation } from "@/api-contract";
 import { readBackend } from "@/backend";
 import { messages } from "@/messages";
-import { apiPaths, hasSource, isCountryKey, routes, type CountryKey } from "@/settings";
+import { apiPaths, isCountryKey, routes, type CountryKey } from "@/settings";
 import DrawMachine from "./draw-machine";
 import GameResults from "./game-results";
 import NumberSets from "./number-sets";
@@ -120,7 +120,7 @@ function GameInfo({ game }: { game: Game }) {
             <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{label}</a></li>
           ))}
         </ul>
-        {hasSource(game.country) && <p className="source">{messages.sources[game.country]}</p>}
+        <p className="source">{messages.sources[game.country]}</p>
       </div>
     </section>
   );

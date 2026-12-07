@@ -33,7 +33,7 @@
 | 호주 | Oz Lotto | 1~47 중 7 | 보조 3 · 같은 풀 | 화 | 7 | Lotterywest | 2 |
 | 호주 | Powerball (AU) | 1~35 중 7 | Powerball 1~20 · 별도 풀 | 목 | 9 | Lotterywest | 2 |
 | 호주 | Set for Life | 1~44 중 7 | 보너스 2 · 같은 풀 | 매일 | 8 | Lotterywest | 2 |
-| 호주 | Weekday Windfall (U-09) | 1~45 중 6 | 보조 2 · 같은 풀 | 월 · 수 · 금 | 6 | 확인 필요 | 2 |
+| 호주 | Weekday Windfall (U-09) | 1~45 중 6 | 보조 2 · 같은 풀 | 월 · 수 · 금 | 6 | Lotterywest (WA 이름 Millionaire Medley, T-015) | 2 |
 
 - 1단계는 **일본(같은 풀)과 미국(별도 풀 · 날짜 기준 회차)**으로 두 가지 번호 구조를 모두 검증해요. 한국 · 호주는 같은 엔진에 수집기만 붙이는 2단계 작업입니다.
 - 범위는 **현재 규칙 기준**이에요. Mega Ball 1~24(2025-04-08~)는 NY Open Data와 공식 페이지로 확인했어요 (T-002, `harness/data-raw/T-002_rules_check.md`).
@@ -332,7 +332,7 @@ sequenceDiagram
 | 일본 | ちゃおすワールド | JS 데이터 파일 2개(번호 · 날짜/당첨금)를 하루 1회 통째로 받음 | 가능 (1회부터) |
 | 미국 | NY Open Data | `data.ny.gov/resource/{id}.json`, 날짜 기준 | 가능 (PB 2010~, MM 2002~) |
 | 한국 | 동행복권 | `/lt645/selectPstLt645InfoNew.do` JSON, 한 번에 10회, 회차 커서(`srchDir` · `srchLtEpsd` · `srchCursorLtEpsd`, `harness/data-raw/T-014_dhlottery_api.md`) | 가능 (1회부터) |
-| 호주 | Lotterywest | `/api/games` JSON, 게임별 최근 10회 | 불가 (오늘부터 쌓음) |
+| 호주 | Lotterywest | `/api/games` JSON 한 번에 5게임(실행당 1요청), 게임별 최근 10회, 게임 ID · 회차 증가 폭은 설정 (`harness/data-raw/T-015_lotterywest_api.md`) | 불가 (2026-12-07부터 쌓음, 10회 넘게 밀리면 빠진 회차 경고) |
 | 공통 | 관리자 직접 입력 | 관리자 API로 회차 · 날짜 · 번호 입력 | 예비 수단 |
 
 - 외부 HTTP는 **WebClient**(Spring MVC 앱 안에서 사용, 배치 경계에서만 timeout과 함께 block).
@@ -466,3 +466,4 @@ sequenceDiagram
 | 2026-12-07 | U-08 | §2 | 우주는 색감만(별 배경 · 별자리 제거, 나라 색 그라데이션), 메인 가운데 이름 + 호버 추첨기 (T-013) |
 | 2026-12-07 | U-09 | §3 · §14 | 호주 평일 게임 Weekday Windfall(전국) 확정, Q-01 해결 |
 | 2026-12-07 | – | §8-1 | 동행복권 API 요청 방식 확인 (회차 커서, T-014) |
+| 2026-12-07 | T-015 | §3 · §8-1 | 호주 5게임 수집 (Lotterywest). Weekday Windfall = WA Millionaire Medley(같은 회차 · 요일 · 1등 전국 당첨자 일치), Saturday Lotto 회차는 2씩 증가 |

@@ -7,7 +7,7 @@ export default function GameEmblem({ game }: { game: Game }) {
   return (
     <span className="emblem" aria-hidden="true">
       {/* eslint-disable-next-line @next/next/no-img-element -- 작은 로컬 SVG, next/image 최적화 대상 아님 */}
-      {icon ? <img src={icon} alt="" /> : <span className="emblem-text">{game.name}</span>}
+      {icon ? <img src={icon} alt="" /> : <span className="emblem-text" data-long={game.name.split(" ").some((word) => word.length > 7) || undefined}>{game.name}</span>}
     </span>
   );
 }

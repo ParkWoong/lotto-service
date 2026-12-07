@@ -63,3 +63,4 @@
 - **Phase 2 시작:** dev push(비밀값 검사 0건). U-09 호주 전국(Weekday Windfall), Q-01 해결. 동행복권 API 실측(`harness/data-raw/T-014_dhlottery_api.md`) → T-014 블록 → Codex
 - **T-014 PARTIAL:** 빌드 77/77, 실수집은 동행복권 TCP 연결 불가로 대기 (확인 요청 뒤 일시 차단 추정, 우회 안 함). 페이지 간격 3s
 - **T-014 DONE:** 연결 복구 후 1253건 수집(386초), 재실행 NO_NEW. 다음 4B vs 9B 비교 (T-015, 미니 PC Ollama 재시작 대기)
+- **T-015 DONE:** 호주 5게임 Lotterywest 수집(실행당 1요청). Weekday Windfall = WA Millionaire Medley. Saturday 회차 2씩 → draw-no-steps 설정. 엠블럼 긴 단어 축소. T-016(4B vs 9B)은 Ollama 연결 대기

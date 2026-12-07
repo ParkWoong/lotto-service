@@ -80,6 +80,7 @@ h4 { font-size: var(--text-sm); font-weight: 600; color: var(--color-muted); }
   flex: none; display: grid; place-items: center;
   width: 72px; height: 72px; padding: var(--space-xs);
   border-radius: var(--radius-sm); background: oklch(97% 0.005 270);
+  container-type: inline-size;
 }
 .emblem img { width: 100%; height: 100%; object-fit: contain; }
 .emblem-text { color: var(--world-ink); font-weight: 800; font-size: var(--text-md); text-align: center; line-height: 1.1; }
@@ -150,6 +151,8 @@ h4 { font-size: var(--text-sm); font-weight: 600; color: var(--color-muted); }
 .country-games h3 a:hover { color: var(--world); text-decoration: underline; }
 .country-games .emblem { width: 52px; height: 52px; padding: 6px; }
 .country-games .emblem-text { font-size: var(--text-xs); }
+/* 긴 한 단어(Powerball · Windfall)는 줄바꿈이 안 되므로 칸 너비에 맞춰 줄인다 */
+.emblem-text[data-long] { font-size: 18cqi; }
 .country-games .ball { --ball: 1.75rem; font-size: var(--text-xs); }
 .country-games .slip-label { display: none; }
 .country-enter { justify-self: start; }

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import type { DrawStats, Game, LatestDraw } from "@/api-contract";
 import { readBackend } from "@/backend";
 import { messages } from "@/messages";
-import { apiPaths, hasSource, rankColumns, routes } from "@/settings";
+import { apiPaths, rankColumns, routes } from "@/settings";
 import GameEmblem from "./game-emblem";
 import NumberChips from "./number-chips";
 
@@ -23,7 +23,7 @@ export default function GameResults({ game }: { game: Game }) {
           <ResultBody game={game} />
         </Suspense>
       ) : <p className="state">{messages.readySoon}</p>}
-      {hasSource(game.country) && <p className="source">{messages.sources[game.country]}</p>}
+      <p className="source">{messages.sources[game.country]}</p>
     </section>
   );
 }

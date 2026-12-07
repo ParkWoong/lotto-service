@@ -105,3 +105,7 @@
 ## T-014 한국 수집기 — DONE (2026-12-07)
 
 - 코드 · 테스트 77/77 · 프론트 계약. 연결 복구 후 실수집 1253건, 재실행 NO_NEW (중복 0).
+
+## T-015 호주 수집기 — DONE (2026-12-07)
+
+- Lotterywest 5게임(Saturday Lotto · Oz Lotto · Powerball · Set for Life · Weekday Windfall), 실행당 1요청. 83/83, 실수집 각 10건 · 재실행 NO_NEW.

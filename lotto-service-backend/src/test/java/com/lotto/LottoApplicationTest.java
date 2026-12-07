@@ -62,13 +62,17 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.core.io.ClassPathResource;
@@ -91,11 +95,13 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @Testcontainers
+@ExtendWith(OutputCaptureExtension.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "lotto.api.admin-token=test-admin-token",
         "lotto.ai.enabled=false",
         "lotto.collector.japan.base-url=http://127.0.0.1:1/",
         "lotto.collector.korea.base-url=http://127.0.0.1:1/",
+        "lotto.collector.australia.base-url=http://127.0.0.1:1/",
         "lotto.collector.korea.page-interval=1ms"
 })
 class LottoApplicationTest {
@@ -108,6 +114,8 @@ class LottoApplicationTest {
     private static final String KOREA_GAME = "lotto645";
     private static final String KOREA_SOURCE_URL = "http://127.0.0.1:1/lt645/selectPstLt645InfoNew.do?";
     private static final String EMPTY_KOREA_PAGE = "{\"data\":{\"list\":[]}}";
+    private static final String AUSTRALIA_GAME = "powerballau";
+    private static final URI AUSTRALIA_SOURCE_URL = URI.create("http://127.0.0.1:1/api/games");
 
     @Container
     private static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4");
@@ -245,7 +253,8 @@ class LottoApplicationTest {
         mvc.perform(get("/api/games"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].game", containsInAnyOrder("loto6", "loto7", "powerball",
-                        "megamillions", KOREA_GAME)));
+                        "megamillions", KOREA_GAME, "saturdaylotto", "ozlotto", AUSTRALIA_GAME,
+                        "setforlife", "weekdaywindfall")));
         mvc.perform(get("/api/korea/lotto645/draws/latest"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.drawNo").value(2))
@@ -271,6 +280,79 @@ class LottoApplicationTest {
         koreaResponse("srchDir=latest&srchCursorLtEpsd=3", EMPTY_KOREA_PAGE);
         assertThat(collector.collect(KOREA_GAME).get(0).result()).isEqualTo(Result.SUCCESS);
         assertThat(draws.findByGame(KOREA_GAME)).extracting(Draw::getDrawNo).containsExactlyInAnyOrder(1, 2, 3);
+    }
+
+    @Test
+    void australiaCollectsTenPerConsecutiveGameAndSharesTheResponseAcrossTheRun() throws Exception {
+        when(sourceHttp.get(AUSTRALIA_SOURCE_URL)).thenAnswer(call -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            return Optional.of(australiaPage().getBytes(StandardCharsets.UTF_8));
+        });
+        when(source.startRun()).thenCallRealMethod();
+        when(source.fetch("powerball")).thenReturn(Optional.of(List.of(powerball("2010-02-03", 17))));
+        final Set<String> consecutiveGames =
+                Set.of("saturdaylotto", "ozlotto", AUSTRALIA_GAME, "setforlife", "weekdaywindfall");
+
+        final var first = collector.collect(null);
+        assertThat(first.stream().filter(result -> consecutiveGames.contains(result.game())))
+                .hasSize(5)
+                .allSatisfy(result -> {
+                    assertThat(result.result()).isEqualTo(Result.SUCCESS);
+                    assertThat(result.inserted()).isEqualTo(10);
+                });
+        verify(sourceHttp).get(AUSTRALIA_SOURCE_URL);
+
+        final var second = collector.collect(null);
+        assertThat(second.stream().filter(result -> consecutiveGames.contains(result.game())))
+                .hasSize(5)
+                .allSatisfy(result -> assertThat(result.result()).isEqualTo(Result.NO_NEW));
+        for (final String game : consecutiveGames) {
+            assertThat(draws.findByGame(game)).hasSize(10)
+                    .allSatisfy(draw -> assertThat(draw.getSource()).isEqualTo("LOTTERYWEST"));
+        }
+        verify(sourceHttp, times(2)).get(AUSTRALIA_SOURCE_URL);
+
+        mvc.perform(get("/api/games"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.country == 'australia')].game", containsInAnyOrder(
+                        "saturdaylotto", "ozlotto", AUSTRALIA_GAME, "setforlife", "weekdaywindfall")));
+        mvc.perform(get("/api/australia/powerballau/draws/latest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.drawNo").value(1594))
+                .andExpect(jsonPath("$.drawDate").value("2026-12-03"));
+        mvc.perform(get("/api/usa/powerballau/draws/latest"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        mvc.perform(get("/api/usa/powerball/draws/latest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.drawDate").value("2010-02-03"));
+    }
+
+    @Test
+    void australiaRejectsAnInternalGapWithoutStoringAnyRows() throws IOException {
+        final String body = australiaPage().lines()
+                .filter(line -> !line.contains("\"draw_num\": 1593"))
+                .collect(Collectors.joining("\n"));
+        when(sourceHttp.get(AUSTRALIA_SOURCE_URL)).thenReturn(Optional.of(body.getBytes(StandardCharsets.UTF_8)));
+
+        assertThat(collector.collect(AUSTRALIA_GAME).get(0).result()).isEqualTo(Result.FAILED);
+        assertThat(draws.findByGame(AUSTRALIA_GAME)).isEmpty();
+        assertThat(statuses.findById(AUSTRALIA_GAME).orElseThrow().getConsecutiveFailures()).isEqualTo(1);
+    }
+
+    @Test
+    void australiaStoresTheAvailableWindowAndWarnsAboutMissingOlderDraws(final CapturedOutput output) throws IOException {
+        collector.enter(new DrawInput(AUSTRALIA_GAME, LocalDate.of(2026, 9, 3), 1570,
+                List.of(1, 2, 3, 4, 5, 6, 7), List.of(8)));
+        when(sourceHttp.get(AUSTRALIA_SOURCE_URL))
+                .thenReturn(Optional.of(australiaPage().getBytes(StandardCharsets.UTF_8)));
+
+        final var result = collector.collect(AUSTRALIA_GAME).get(0);
+        assertThat(result.result()).isEqualTo(Result.SUCCESS);
+        assertThat(result.inserted()).isEqualTo(10);
+        assertThat(draws.findByGame(AUSTRALIA_GAME)).hasSize(11);
+        assertThat(output.getOut()).contains("[COLLECT] 수집 원본 범위 밖 누락 회차",
+                "game    : powerballau", "missing : 1571~1584");
     }
 
     @Test
@@ -359,10 +441,10 @@ class LottoApplicationTest {
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
         mvc.perform(get(STATUS_URL).header(TOKEN_HEADER, TOKEN))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.games.length()").value(5))
-                .andExpect(jsonPath("$.games[4].game").value("powerball"))
-                .andExpect(jsonPath("$.games[4].latestDrawDate").value("2010-02-03"))
-                .andExpect(jsonPath("$.games[4].lastSuccessAt").isString())
+                .andExpect(jsonPath("$.games.length()").value(10))
+                .andExpect(jsonPath("$.games[5].game").value("powerball"))
+                .andExpect(jsonPath("$.games[5].latestDrawDate").value("2010-02-03"))
+                .andExpect(jsonPath("$.games[5].lastSuccessAt").isString())
                 .andExpect(jsonPath("$.ai.consecutiveFailures").value(0));
     }
 
@@ -487,14 +569,14 @@ class LottoApplicationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].ready").value(false))
                 .andExpect(jsonPath("$[0].nextDrawAt", endsWith("+09:00")))
-                .andExpect(jsonPath("$[4].game").value(game))
-                .andExpect(jsonPath("$[4].ready").value(true))
-                .andExpect(jsonPath("$[4].rule.extra.pool").value("SEPARATE"));
+                .andExpect(jsonPath("$[5].game").value(game))
+                .andExpect(jsonPath("$[5].ready").value(true))
+                .andExpect(jsonPath("$[5].rule.extra.pool").value("SEPARATE"));
         final CollectStatus alerted = statuses.findById(game).orElseThrow();
         alerted.changeAlert(CollectStatus.DELAY, now);
         statuses.save(alerted);
         mvc.perform(get("/api/games"))
-                .andExpect(jsonPath("$[4].ready").value(false));
+                .andExpect(jsonPath("$[5].ready").value(false));
 
         mvc.perform(get("/api/stats/draws").param("game", game))
                 .andExpect(status().isOk())
@@ -618,7 +700,7 @@ class LottoApplicationTest {
         when(slack.send(anyString())).thenReturn(SlackWebhookClient.Result.SENT);
         collector.checkDelays();
         collector.checkDelays();
-        verify(slack).send(contains("Powerball 수집 지연"));
+        verify(slack).send(contains("Powerball 수집 지연 · 예정 회차 " + due));
         assertThat(statuses.findById("powerball").orElseThrow().getAlertState()).isEqualTo(CollectStatus.DELAY);
 
         when(source.fetch("powerball")).thenReturn(Optional.empty());
@@ -771,6 +853,10 @@ class LottoApplicationTest {
         return new ClassPathResource("collector/dhlottery.json").getContentAsString(StandardCharsets.UTF_8)
                 .replace("1204", "3").replace("1203", "2")
                 .replace("20251227", "20021221").replace("20251220", "20021214");
+    }
+
+    private String australiaPage() throws IOException {
+        return new ClassPathResource("collector/lotterywest-ten.json").getContentAsString(StandardCharsets.UTF_8);
     }
 
     private void koreaResponse(final String query, final String body) {
