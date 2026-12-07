@@ -11,7 +11,6 @@ export const messages = {
   countryReadySoon: (country: string) => fill(ko.countryReadySoon, { country }),
   roundNumber: (drawNo: number) => fill(ko.roundNumber, { drawNo }),
   stats: fill(ko.stats, { limit: drawStatsLimit }),
-  showStats: fill(ko.showStats, { limit: drawStatsLimit }),
   rank: (rank: number) => fill(ko.rank, { rank }),
   ruleRange: (label: string, min: number, max: number, count: number) =>
     fill(ko.ruleRange, { label, min, max, count }),

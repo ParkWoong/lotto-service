@@ -1,19 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import type { Game, Recommendation } from "@/api-contract";
+import type { Game, LatestDraw, Recommendation } from "@/api-contract";
 import { readBackend } from "@/backend";
 import { messages } from "@/messages";
-import { apiPaths, hasSource, isCountryKey, routes, type CountryKey } from "@/settings";
-import ChatPanel from "./chat-panel";
+import { apiPaths, emptySkySize, hasSource, isCountryKey, routes, type CountryKey } from "@/settings";
 import GameResults from "./game-results";
 import NumberSets from "./number-sets";
 import PickForm from "./pick-form";
-import WorldArt from "./world-art";
+import NumberSky from "./number-sky";
 
 type Params = Promise<{ country: string; game?: string }>;
 
-// 나라 페이지 (design-ref 와이어프레임): 위 = 내 번호 만들기 · AI 추천, 아래 = 로또별 결과, 옆 = 따라 내려오는 채팅.
+// 나라 페이지 (design-ref 와이어프레임, U-07 순서): 게임 탭 → 로또별 결과 → 내 번호 만들기 | AI 추천 → 규칙 · 구매. 채팅은 트래픽이 늘면 다시 붙인다.
 export default function CountryPage({ params }: { params: Params }) {
   return (
     <Suspense fallback={<main className="shell page"><p className="state">{messages.loading}</p></main>}>
@@ -44,57 +43,64 @@ async function CountryDetails({ params }: { params: Params }) {
   }
 
   return (
-    <World country={country}>
-      <div className="country-layout">
-        <div className="country-main">
-          {countryGames.length > 1 && (
-            <nav className="game-switch" aria-label={messages.game}>
-              {countryGames.map((entry) => (
-                <Link key={entry.game} href={routes.game(entry)} aria-current={entry.game === game.game ? "page" : undefined}>
-                  {entry.name}
-                </Link>
-              ))}
-            </nav>
-          )}
-          <div className="workbench">
-            <PickForm key={game.game} endpoint={apiPaths.picks(game)} timezone={game.timezone} />
-            <section className="panel" aria-labelledby="ai-heading">
-              <h2 id="ai-heading">{messages.ai}</h2>
-              <p className="meta">{game.name}</p>
-              <Suspense fallback={<p className="state">{messages.loading}</p>}>
-                <Recommendations game={game} />
-              </Suspense>
-            </section>
-          </div>
-          <section className="results" aria-labelledby="results-heading">
-            <h2 id="results-heading">{messages.results}</h2>
-            {countryGames.map((entry) => <GameResults key={entry.game} game={entry} />)}
-          </section>
-          <GameInfo game={game} />
-        </div>
-        <aside className="country-side">
-          <ChatPanel />
-        </aside>
+    <World country={country} games={countryGames} game={game}>
+      {countryGames.length > 1 && (
+        <nav className="game-switch" aria-label={messages.game}>
+          {countryGames.map((entry) => (
+            <Link key={entry.game} href={routes.game(entry)} aria-current={entry.game === game.game ? "page" : undefined}>
+              {entry.name}
+            </Link>
+          ))}
+        </nav>
+      )}
+      <section className="results" aria-labelledby="results-heading">
+        <h2 id="results-heading" className="visually-hidden">{messages.results}</h2>
+        <GameResults game={game} />
+      </section>
+      <div className="workbench">
+        <PickForm key={game.game} endpoint={apiPaths.picks(game)} timezone={game.timezone} />
+        <section className="panel" aria-labelledby="ai-heading">
+          <h2 id="ai-heading">{messages.ai}</h2>
+          <Suspense fallback={<p className="state">{messages.loading}</p>}>
+            <Recommendations game={game} />
+          </Suspense>
+        </section>
       </div>
+      <GameInfo game={game} />
     </World>
   );
 }
 
-function World({ country, children }: { country: CountryKey; children: React.ReactNode }) {
+function World({ country, games = [], game, children }: {
+  country: CountryKey;
+  games?: Game[];
+  game?: Game;
+  children: React.ReactNode;
+}) {
   return (
     <main className="world" data-country={country}>
       <div className="world-hero">
         <div className="shell world-hero-inner">
           <div>
-            <p className="world-kicker">{messages.worlds[country]}</p>
+            {games.length > 0 && <p className="world-kicker">{games.map(({ name }) => name).join(" · ")}</p>}
             <h1>{messages.countries[country]}</h1>
           </div>
-          <WorldArt country={country} />
+          {game?.ready ? (
+            <Suspense fallback={<NumberSky max={game.rule.main.max} />}>
+              <GameSky game={game} />
+            </Suspense>
+          ) : <NumberSky max={game?.rule.main.max ?? emptySkySize} />}
         </div>
       </div>
       <div className="shell page">{children}</div>
     </main>
   );
+}
+
+export async function GameSky({ game }: { game: Game }) {
+  const latest = await readBackend<LatestDraw>(apiPaths.latest(game)).catch(() => null);
+  const extra = game.rule.extra.pool === "SAME" ? latest?.extra : [];
+  return <NumberSky max={game.rule.main.max} main={latest?.main} extra={extra} />;
 }
 
 function GameInfo({ game }: { game: Game }) {
@@ -144,10 +150,7 @@ async function Recommendations({ game }: { game: Game }) {
       <div className="reason">
         <h3>{messages.aiReason}</h3>
         <p>{strategy.reason}</p>
-        <p className="meta">
-          {messages.model} {strategy.model ?? messages.notApplicable}
-          {strategy.fallback && ` (${messages.fallback})`}
-        </p>
+        {strategy.fallback && <p className="meta">{messages.fallback}</p>}
       </div>
     </>
   );

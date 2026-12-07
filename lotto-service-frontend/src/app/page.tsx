@@ -4,11 +4,12 @@ import type { Game, LatestDraw } from "@/api-contract";
 import { readBackend } from "@/backend";
 import GameEmblem from "@/components/game-emblem";
 import NumberChips from "@/components/number-chips";
-import WorldArt from "@/components/world-art";
+import { GameSky } from "@/components/country-page";
+import NumberSky from "@/components/number-sky";
 import { messages } from "@/messages";
-import { apiPaths, countries, routes, type CountryKey } from "@/settings";
+import { apiPaths, countries, emptySkySize, routes, type CountryKey } from "@/settings";
 
-// 메인: 나라별 행성 카드. 각 카드에 그 나라 게임의 최신 당첨 번호를 싣고, 자세한 건 나라 페이지로 보낸다.
+// 메인: 나라별 카드 (위: 첫 게임 최신 번호 별자리). 각 카드에 그 나라 게임의 최신 당첨 번호를 싣고, 자세한 건 나라 페이지로 보낸다.
 export default function HomePage() {
   return (
     <main className="home">
@@ -40,9 +41,12 @@ function CountryCard({ country, games }: { country: CountryKey; games?: Game[] }
   const name = messages.countries[country];
   return (
     <section className="panel planet" data-country={country} aria-labelledby={`planet-${country}`}>
-      <WorldArt country={country} />
+      {games?.[0]?.ready ? (
+        <Suspense fallback={<NumberSky max={games[0].rule.main.max} />}>
+          <GameSky game={games[0]} />
+        </Suspense>
+      ) : <NumberSky max={games?.[0]?.rule.main.max ?? emptySkySize} />}
       <div className="planet-head">
-        <p className="world-kicker">{messages.worlds[country]}</p>
         <h2 id={`planet-${country}`}><Link href={routes.country(country)}>{name}</Link></h2>
       </div>
       {!games && <p className="state">{messages.loadFailed}</p>}

@@ -8,13 +8,12 @@ test("메인 나라 카드, 미국 페이지 Powerball 이름 번호와 AI 설�
 
   await page.getByRole("navigation", { name: "나라 선택" }).getByRole("link", { name: "미국" }).click();
   await expect(page).toHaveURL(/\/usa$/);
-  for (const game of ["Powerball", "Mega Millions"]) {
-    await expect(page.getByRole("heading", { name: game, exact: true })).toBeVisible();
-    await expect(page.getByRole("table", { name: `${game} 최근 10회 등수`, includeHidden: true })).toHaveCount(1);
-  }
+  await expect(page.getByRole("heading", { name: "Mega Millions", exact: true })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Mega Millions 최근 5회 등수별 카운트" })).toBeVisible();
 
   await page.getByRole("navigation", { name: "게임" }).getByRole("link", { name: "Powerball" }).click();
   await expect(page).toHaveURL(/\/usa\/powerball$/);
+  await expect(page.getByRole("table", { name: "Powerball 최근 5회 등수별 카운트" })).toBeVisible();
 
   const picks = page.getByRole("region", { name: "내 번호 만들기" });
   await picks.getByLabel("번호 만들기 방식").selectOption({ label: "내 이름" });

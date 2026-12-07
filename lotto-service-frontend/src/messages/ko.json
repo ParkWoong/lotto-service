@@ -1,19 +1,12 @@
 {
   "title": "Lotto Service",
-  "tagline": "네 나라의 복권 궤도를 한눈에. 당첨 번호를 확인하고, 내 번호를 만들어 보세요.",
-  "home": "메인",
+  "tagline": "네 나라의 복권 하늘을 한눈에. 당첨 번호는 별이 되어 그 회차의 별자리를 그립니다.",
   "countriesNav": "나라 선택",
   "countries": {
     "korea": "한국",
     "japan": "일본",
     "usa": "미국",
     "australia": "호주"
-  },
-  "worlds": {
-    "korea": "청록 궤도",
-    "japan": "붉은 해 행성",
-    "usa": "고리 행성",
-    "australia": "남십자성"
   },
   "enterCountry": "{country} 페이지로",
   "gamesHere": "운영 게임",
@@ -25,17 +18,11 @@
   "nextDraw": "다음 추첨일",
   "latest": "최신 당첨 번호",
   "results": "로또별 결과",
-  "round": "회차",
   "roundNumber": "{drawNo}회",
   "drawDate": "추첨일",
-  "latestRanks": "최근 회차 등수별 카운트",
-  "stats": "최근 {limit}회 등수",
-  "showStats": "최근 {limit}회 기록 보기",
-  "totalPicks": "총 번호 수",
+  "stats": "최근 {limit}회 등수별 카운트",
   "rank": "{rank}등",
-  "rank6Plus": "6등 이하",
   "noStats": "판정이 끝난 회차가 없습니다.",
-  "notApplicable": "—",
   "probability": "추첨은 무작위이며 어떤 방식도 당첨 확률을 바꾸지 않습니다.",
   "sources": {
     "japan": "출처: 비공식 집계 사이트, 공식 결과는 みずほ銀行에서 확인",
@@ -70,10 +57,13 @@
   "copyFailed": "번호를 복사하지 못했습니다.",
   "ai": "이번 회차 AI 추천 번호",
   "aiReason": "AI 설명",
-  "model": "모델",
   "fallback": "기본 전략",
   "buy": "구매하러 가기",
-  "buyNotice": ["외부 사이트", "거주자만 구매 가능", "연령 제한"],
+  "buyNotice": [
+    "외부 사이트",
+    "거주자만 구매 가능",
+    "연령 제한"
+  ],
   "chat": "채팅",
   "chatNickname": "닉네임 (최대 {max}자)",
   "chatMessage": "메시지 (최대 {max}자)",

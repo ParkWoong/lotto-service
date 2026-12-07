@@ -214,3 +214,12 @@
 - **문구:** `src/messages.ts` → `src/messages/ko.json` + `index.ts`(`{key}` 자리 채움). 호출부 `messages.xxx` 그대로.
 - **로고:** Powerball(위키미디어 퍼블릭 도메인) · Mega Millions(위키백과 공정 이용) SVG. ロト6 · 7은 공식 사이트가 JS로만 그려 받지 못함 → 글자 엠블럼. `settings.ts` `gameIcons`에 추가하면 바뀜.
 - **검증:** tsc · lint · build 통과, Playwright 1/1(새 구조로 갱신), 1440 · 390 스크린샷(메인 · 일본 · 미국 · 한국 · 호주). 3000 · 8080 해제.
+
+## T-012 화면 수정 (U-07) — DONE (2026-12-07, Claude)
+
+- **수정 파일:** `lotto-service-frontend/` 의 `src/**`, `tests/lotto.spec.ts`, `DESIGN.md`
+- 나라 페이지 옆 채팅 제거(`ChatPanel` · `/chat` 유지), 순서 = 게임 탭 → 선택 게임 결과 → [번호 만들기 | AI 추천] → 규칙 · 구매.
+- AI 세트 한 줄(라벨은 화면에서만 숨김, 추가 번호는 색), 모델 줄 제거(기본 전략일 때만 표시).
+- 등수: `drawStatsLimit` 10 → 5, 최근 5회 × 1~5등 표 (총 번호 수 · 6등 이하 · 회차 열 제거).
+- 행성 그림(`world-art`) → `number-sky`: 1~max 별 격자 + 최신 당첨 번호 별자리. 메인 카드 · 나라 히어로.
+- **검증:** tsc · lint · build, Playwright 1/1, 1440 · 390 스크린샷. 360px에서는 AI 세트가 가로 스크롤.

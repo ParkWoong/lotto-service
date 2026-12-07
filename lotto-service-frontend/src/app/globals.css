@@ -121,8 +121,12 @@ h4 { font-size: var(--text-sm); font-weight: 600; color: var(--color-muted); }
 .sets li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-sm); padding-block: var(--space-sm); border-bottom: 1px solid var(--color-line); counter-increment: set; }
 .sets li::before { content: counter(set); min-width: 1.5ch; color: var(--world); font-family: var(--font-mono); font-size: var(--text-sm); }
 .sets li > p { flex: 1; min-width: 0; }
-.sets .ball { --ball: 2rem; font-size: var(--text-xs); }
-.sets .slip-group:first-child .slip-label { display: none; }
+.sets li { flex-wrap: nowrap; }
+.sets li > p { overflow-x: auto; }
+.sets .slip, .sets .slip-group { flex-wrap: nowrap; gap: var(--space-2xs) var(--space-sm); }
+.sets .ball { --ball: 1.9rem; flex: none; font-size: var(--text-xs); }
+/* 한 줄로 보이도록 라벨은 화면에서만 숨긴다 (추가 번호는 색으로 구분, 스크린 리더 · 복사는 그대로) */
+.sets .slip-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .sets-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
 .reason { display: grid; gap: var(--space-xs); padding: var(--space-md); border-radius: var(--radius-sm); background: var(--color-void-2); border-left: 3px solid var(--world); }
 
@@ -131,7 +135,7 @@ h4 { font-size: var(--text-sm); font-weight: 600; color: var(--color-muted); }
 .home-hero h1 { font-size: var(--text-4xl); letter-spacing: -0.01em; }
 .planets { display: grid; gap: var(--space-lg); grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
 .planet { position: relative; overflow: hidden; grid-template-rows: auto 1fr auto; padding-top: 176px; }
-.planet .world-art { position: absolute; inset: 0 0 auto auto; width: 100%; height: 150px; }
+.planet .sky { position: absolute; inset: 0 0 auto 0; width: 100%; height: 160px; }
 .planet-head { position: relative; display: grid; gap: var(--space-2xs); }
 .planet-head h2 a { text-decoration: none; }
 .planet-head h2 a:hover { color: var(--world); }
@@ -157,22 +161,12 @@ h4 { font-size: var(--text-sm); font-weight: 600; color: var(--color-muted); }
 .world-hero-inner { display: flex; align-items: end; justify-content: space-between; gap: var(--space-lg); min-height: 200px; padding-top: var(--space-xl); }
 .world-hero-inner > div { padding-bottom: var(--space-xl); display: grid; gap: var(--space-xs); }
 .world-hero h1 { font-size: var(--text-4xl); }
-.world-hero .world-art { width: min(420px, 55%); height: auto; flex: none; }
+.world-hero .sky { width: min(440px, 55%); height: auto; flex: none; padding-block: var(--space-md); }
 
-.world-art .art-fill { fill: var(--world); }
-.world-art .art-line { fill: none; stroke: var(--world); stroke-width: 1.5; }
-.world-art .art-faint { opacity: 0.4; }
-.world-art .art-alt { stroke: var(--world-2); }
-.world-art .art-alt-fill { fill: var(--world-2); }
-
-.country-layout { display: grid; gap: var(--space-xl); grid-template-columns: minmax(0, 1fr); align-items: start; }
-.country-main { display: grid; gap: var(--space-xl); min-width: 0; }
-.country-side { min-width: 0; }
-@media (min-width: 64rem) {
-  .country-layout { grid-template-columns: minmax(0, 1fr) var(--side); }
-  /* 와이어프레임: 채팅은 스크롤을 따라 내려온다 */
-  .country-side { position: sticky; top: calc(64px + var(--space-lg)); }
-}
+.sky-dust { fill: var(--color-muted); opacity: 0.45; }
+.sky-line { fill: none; stroke: var(--world); stroke-width: 1; opacity: 0.7; }
+.sky-star { fill: var(--world); }
+.sky-star-extra { fill: var(--world-2); }
 
 .game-switch { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
 .game-switch a {
@@ -184,7 +178,7 @@ h4 { font-size: var(--text-sm); font-weight: 600; color: var(--color-muted); }
 .game-switch a[aria-current="page"] { color: var(--color-ink); border-color: var(--world); box-shadow: inset 0 -3px 0 var(--world); }
 
 .workbench { display: grid; gap: var(--space-lg); grid-template-columns: minmax(0, 1fr); align-items: start; }
-@media (min-width: 80rem) { .workbench { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); } }
+@media (min-width: 64rem) { .workbench { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); } }
 
 .results { display: grid; gap: var(--space-lg); }
 .result-head { display: flex; align-items: center; gap: var(--space-md); padding-bottom: var(--space-md); border-bottom: 1px solid var(--color-line); }
@@ -192,18 +186,11 @@ h4 { font-size: var(--text-sm); font-weight: 600; color: var(--color-muted); }
 .result-head h3 a { text-decoration: none; }
 .result-head h3 a:hover { color: var(--world); text-decoration: underline; }
 .latest, .ranks { display: grid; gap: var(--space-xs); align-content: start; }
-.ranks dl { margin: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-xs); }
-.ranks dl > div { display: grid; gap: var(--space-3xs); padding: var(--space-sm); border-radius: var(--radius-sm); background: var(--color-void-2); text-align: center; }
-.ranks dt { color: var(--color-muted); font-size: var(--text-xs); }
-.ranks dd { margin: 0; font-family: var(--font-mono); font-size: var(--text-xl); font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (min-width: 48rem) {
   .result { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--space-xl); }
-  .result > .result-head, .result > .history, .result > .source, .result > .state { grid-column: 1 / -1; }
+  .result > .result-head, .result > .source, .result > .state { grid-column: 1 / -1; }
 }
 
-.history summary { cursor: pointer; color: var(--color-muted); font-size: var(--text-sm); font-weight: 600; }
-.history summary:hover { color: var(--world); }
-.history[open] summary { margin-bottom: var(--space-sm); }
 .table-wrap { overflow-x: auto; min-width: 0; }
 .stats { width: 100%; border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .stats caption { text-align: start; font-weight: 600; padding-bottom: var(--space-xs); }
@@ -241,6 +228,9 @@ h4 { font-size: var(--text-sm); font-weight: 600; color: var(--color-muted); }
   .shell { padding-inline: var(--space-md); }
   .home-hero h1, .world-hero h1 { font-size: var(--text-3xl); }
   .world-hero-inner { min-height: 160px; }
-  .ranks dd { font-size: var(--text-lg); }
   .panel { padding: var(--space-md); }
+  .sets li { gap: var(--space-xs); }
+  .sets .slip, .sets .slip-group { gap: 3px var(--space-xs); }
+  .sets .ball { --ball: 1.55rem; font-size: 0.7rem; }
+  .sets .button-small { flex: none; padding: 0 var(--space-xs); }
 }
