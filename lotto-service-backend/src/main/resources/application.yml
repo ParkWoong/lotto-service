@@ -41,6 +41,19 @@ lotto:
     batch-cron: "${SCHEDULER_BATCH_CRON:0 0 21 * * *}"
     cleanup-cron: "${SCHEDULER_CLEANUP_CRON:0 0 4 * * *}"
   games:
+    lotto645:
+      country: korea
+      name: 로또 6/45
+      timezone: Asia/Seoul
+      draw-days: [SATURDAY]
+      draw-time: "20:35"
+      rules:
+        - valid-from: 2002-12-07
+          main:  { min: 1, max: 45, count: 6 }
+          extra: { min: 1, max: 45, count: 1, pool: SAME }
+          divisions: [[6,0],[5,1],[5,0],[4,0],[3,0]]
+      buy-links:
+        - { label: 동행복권, url: "https://www.dhlottery.co.kr/" }
     loto6:
       country: japan
       name: ロト6
@@ -152,6 +165,18 @@ lotto:
       games:
         powerball: { dataset-id: d6yy-54nr, extra-number: LAST_IN_WINNING_NUMBERS }
         megamillions: { dataset-id: 5xaw-6ayf, extra-number: MEGA_BALL }
+    korea:
+      base-url: https://www.dhlottery.co.kr/
+      path: lt645/selectPstLt645InfoNew.do
+      direction-parameter: srchDir
+      draw-parameter: srchLtEpsd
+      cursor-parameter: srchCursorLtEpsd
+      center-direction: center
+      latest-direction: latest
+      first-draw-no: 1
+      page-interval: 3s   # 2026-12-07 확인 요청 몇십 번 뒤 사이트 연결이 끊김 → 넉넉하게
+      max-pages: 200
+      games: [lotto645]
   notify:
     failure-threshold: 3
     delay-grace: 2h
@@ -181,6 +206,7 @@ lotto:
       ai-stats: /api/stats/ai
       japan: '/api/{country:japan}/{game}'
       usa: '/api/{country:usa}/{game}'
+      korea: '/api/{country:korea}/{game}'
       latest-draw: /draws/latest
       picks: /picks
       recommendations: /recommendations

@@ -180,10 +180,13 @@ public class CollectService {
 
     private void validateBatch(final String game, final Source source, final List<DrawInput> rows) {
         final Set<LocalDate> dates = new HashSet<>();
-        int expectedDrawNo = 1;
+        final boolean numbered = source.hasDrawNumbers();
+        int expectedDrawNo = source == Source.DH_LOTTERY
+                ? draws.findFirstByGameAndDrawNoIsNotNullOrderByDrawNoDesc(game).map(Draw::getDrawNo).orElse(0) + 1
+                : 1;
         for (final DrawInput row : rows) {
             if (!game.equals(row.game()) || !dates.add(row.drawDate())
-                    || (source == Source.CHAOS_WORLD && !Integer.valueOf(expectedDrawNo).equals(row.drawNo()))
+                    || (numbered && !Integer.valueOf(expectedDrawNo).equals(row.drawNo()))
                     || (source == Source.NY_OPEN_DATA && row.drawNo() != null)) {
                 throw new IllegalArgumentException();
             }

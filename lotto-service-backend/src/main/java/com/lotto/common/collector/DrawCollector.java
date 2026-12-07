@@ -14,6 +14,10 @@ public interface DrawCollector {
     Optional<List<DrawInput>> fetch(String game);
 
     enum Source {
-        CHAOS_WORLD, NY_OPEN_DATA, ADMIN
+        CHAOS_WORLD, NY_OPEN_DATA, DH_LOTTERY, ADMIN;
+
+        public boolean hasDrawNumbers() {
+            return this == CHAOS_WORLD || this == DH_LOTTERY;
+        }
     }
 }

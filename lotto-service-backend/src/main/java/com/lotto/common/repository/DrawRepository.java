@@ -23,6 +23,8 @@ public interface DrawRepository extends JpaRepository<Draw, Long> {
 
     Optional<Draw> findByGameAndDrawNo(String game, Integer drawNo);
 
+    Optional<Draw> findFirstByGameAndDrawNoIsNotNullOrderByDrawNoDesc(String game);
+
     Optional<Draw> findFirstByGameOrderByDrawDateDesc(String game);
 
     List<Draw> findByGameAndGradedAtIsNotNullOrderByDrawDateDesc(String game, Limit limit);

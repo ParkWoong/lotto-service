@@ -29,6 +29,7 @@ public record ApiProperties(
             String adminCollectStatus,
             String japan,
             String usa,
+            String korea,
             String adminChatMessage,
             String adminChatBans) {
     }

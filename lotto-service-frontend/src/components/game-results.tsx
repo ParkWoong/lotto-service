@@ -42,7 +42,7 @@ async function ResultBody({ game }: { game: Game }) {
           <>
             <p className="meta">
               <time dateTime={latest.drawDate}>{latest.drawDate}</time>
-              {game.country === "japan" && latest.drawNo !== null && ` (${messages.roundNumber(latest.drawNo)})`}
+              {latest.drawNo !== null && ` (${messages.roundNumber(latest.drawNo)})`}
             </p>
             <p>
               <NumberChips

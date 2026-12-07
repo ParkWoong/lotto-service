@@ -26,7 +26,8 @@
   "probability": "추첨은 무작위이며 어떤 방식도 당첨 확률을 바꾸지 않습니다.",
   "sources": {
     "japan": "출처: 비공식 집계 사이트, 공식 결과는 みずほ銀行에서 확인",
-    "usa": "출처: NY Open Data"
+    "usa": "출처: NY Open Data",
+    "korea": "출처: 동행복권"
   },
   "rules": "번호 규칙",
   "ruleRange": "{label}: {min}~{max} 중 {count}개",

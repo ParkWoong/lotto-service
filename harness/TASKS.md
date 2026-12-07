@@ -248,3 +248,10 @@
 - **필수 테스트:** 샌드박스에서 Gradle이 안 되면 한 번만 시도하고 보고만 한다. Claude가 `./gradlew build`와 **실제 수집(로컬 `lotto-mysql`, 1회부터 최신까지) · 2회 실행 중복 확인**을 한다.
 - **금지:** 프론트엔드 수정(Claude 담당), 호주(다음 Task), User-Agent 위장 · 차단 우회, 페이지 간격 없이 연속 요청, 응답 전체 · 당첨금 필드 저장, 하드코딩, Java 안 `@Query` 문자열, 커밋.
 - **보고:** M§7 형식.
+
+### T-014 결과 — PARTIAL (2026-12-07)
+
+- Codex: `korea/collector/DhLotteryClient`(빈 DB → center 1 → latest 커서 반복, DB 최대 회차 이하 버림, 페이지 간격 · 최대 페이지 설정) · `KoreaLottoController` · `Source.DH_LOTTERY`(`hasDrawNumbers`) · 검증(한국은 DB 최대 + 1부터 연속) · yml 게임 · 수집 설정 · 테스트. 샌드박스 Gradle 불가 → PARTIAL 보고.
+- Claude: `./gradlew build` **77/77 통과**. 리뷰 지적 없음 (일본 · 미국 동작 그대로, 하드코딩 없음 — 응답 필드 이름은 파서 계약).
+- **Claude 직접 수정:** ① 프론트 계약(`Country` · `GameKey`에 korea · lotto645, 출처 "동행복권", 회차 번호는 `drawNo`가 있으면 표시) ② `page-interval` 1s → 3s.
+- **실제 수집 BLOCKED:** 1 · 2회 모두 첫 요청 15초 타임아웃(`FAILED`, 저장 0건). curl로도 사이트 전체(결과 페이지 포함) TCP 연결 실패, 다른 사이트 · DNS는 정상 → 앞서 API 확인 요청 몇십 번 뒤 이 PC가 일시 차단된 것으로 추정 (원인 미확인). 우회하지 않음. **연결이 돌아오면 Claude가 실제 수집 · 2회 중복 확인 후 DONE.**

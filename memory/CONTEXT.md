@@ -3,7 +3,7 @@
 > 새 세션은 이 파일부터 읽는다. 최종 갱신: 2026-12-07 (Phase 2 시작, T-014 진행)
 
 - **목적:** 일본 · 미국(→ 한국 · 호주) 복권 당첨 번호 수집 + 번호 1~5세트 생성 + AI(Ollama) 가중치 전략 + 등수 집계 공개. 상세: `docs/ARCHITECTURE.md`
-- **현재 단계:** Phase 1. T-000 ~ T-009 DONE → **Phase 1 완료 보고** (`docs/PHASE1_REPORT.md`, 14 DONE). T-010 디자인 DONE · **Phase 1 완료, main 병합(`5d9dd10`)**. 원격 `https://github.com/ParkWoong/lotto-service` (public, 기본 브랜치 main). **T-011 ~ T-013 화면 재작업 DONE (U-06 ~ U-08, 우주 색감 · 나라 색 그라데이션 · 메인 호버 추첨기 · 문구 JSON, 채팅은 화면에서 뺌, `dev`에만 커밋 · 미push)**. 서비스 이름 `AI 로또 생성기`(사용자 결정). 남은 것: ロト6 · 7 로고(사용자 제공 대기). Ollama 모델은 사용자가 9b로 바꿈(느리면 4b 허용). `dev` push 완료(main 병합은 Phase 2 중 나중에). **Phase 2 시작:** 순서 한국 수집기(T-014) → 4B vs 9B → 호주(Weekday Windfall 전국, U-09) → L2 → 다국어 → SEO · AdSense
+- **현재 단계:** Phase 1. T-000 ~ T-009 DONE → **Phase 1 완료 보고** (`docs/PHASE1_REPORT.md`, 14 DONE). T-010 디자인 DONE · **Phase 1 완료, main 병합(`5d9dd10`)**. 원격 `https://github.com/ParkWoong/lotto-service` (public, 기본 브랜치 main). **T-011 ~ T-013 화면 재작업 DONE (U-06 ~ U-08, 우주 색감 · 나라 색 그라데이션 · 메인 호버 추첨기 · 문구 JSON, 채팅은 화면에서 뺌, `dev`에만 커밋 · 미push)**. 서비스 이름 `AI 로또 생성기`(사용자 결정). 남은 것: ロト6 · 7 로고(사용자 제공 대기). Ollama 모델은 사용자가 9b로 바꿈(느리면 4b 허용). `dev` push 완료(main 병합은 Phase 2 중 나중에). **Phase 2 시작:** 순서 한국 수집기(T-014 PARTIAL — 코드 완료, 동행복권 연결 불가로 실수집 대기) → 4B vs 9B → 호주(Weekday Windfall 전국, U-09) → L2 → 다국어 → SEO · AdSense
 - **데이터:** 로컬 DB에 ロト6 2,160 · ロト7 706 · MM 2,563 · PB 2,034회 (2026-12-06 적재)
 - **주의:** Codex 샌드박스는 네트워크 · Docker가 막혀 Gradle 빌드를 못 한다 → 빌드 · 통합 테스트 · bootRun은 Claude가 실행
 - **설계:** `docs/DATABASE.md` · `docs/API_CONTRACT.md`(+ 게임 규칙 yml 부록 A) · `docs/FLOW.md`
