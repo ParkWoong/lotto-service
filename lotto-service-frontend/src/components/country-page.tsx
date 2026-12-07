@@ -5,6 +5,7 @@ import type { Game, Recommendation } from "@/api-contract";
 import { readBackend } from "@/backend";
 import { messages } from "@/messages";
 import { apiPaths, hasSource, isCountryKey, routes, type CountryKey } from "@/settings";
+import DrawMachine from "./draw-machine";
 import GameResults from "./game-results";
 import NumberSets from "./number-sets";
 import PickForm from "./pick-form";
@@ -79,10 +80,10 @@ function World({ country, games = [], children }: {
     <main className="world" data-country={country}>
       <div className="world-hero">
         <div className="shell world-hero-inner">
-          <div>
-            {games.length > 0 && <p className="world-kicker">{games.map(({ name }) => name).join(" · ")}</p>}
-            <h1>{messages.countries[country]}</h1>
-          </div>
+          <DrawMachine />
+          <p className="brand-title">{messages.title}</p>
+          <h1>{messages.countries[country]}</h1>
+          {games.length > 0 && <p className="world-kicker">{games.map(({ name }) => name).join(" · ")}</p>}
         </div>
       </div>
       <div className="shell page">{children}</div>

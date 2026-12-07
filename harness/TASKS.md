@@ -228,5 +228,5 @@
 
 - **수정 파일:** `lotto-service-frontend/` 의 `src/**`, `DESIGN.md`
 - 별 배경 · `number-sky` 제거, 나라 히어로 · 메인 카드는 나라 색 그라데이션. 나라 색을 `--color-korea` 등 토큰으로 분리.
-- 메인: 가운데 서비스 이름 + `draw-machine.tsx`(SVG 추첨기, 호버 · 누름 시 CSS 애니메이션, reduced-motion이면 정지).
+- 메인 · 나라 페이지 상단 가운데: 추첨기 `draw-machine.tsx`(SVG, 호버 · 누름 시 CSS 애니메이션, reduced-motion이면 정지) + 서비스 이름. 나라 페이지는 그 아래 나라 이름(나라 색) · 게임 이름.
 - **검증:** tsc · lint · build, Playwright 1/1, 호버 시 공 transform 변화 확인, 1440 · 390 스크린샷.
