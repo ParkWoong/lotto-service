@@ -32,7 +32,7 @@ export default function ChatPanel() {
     let connection: WebSocket | undefined;
     const start = window.setTimeout(() => {
       try {
-        connection = new WebSocket(chatUrl);
+        connection = new WebSocket(chatUrl(window.location));
       } catch {
         setStatus("disconnected");
         return;

@@ -121,3 +121,8 @@
 ## T-019 SEO — DONE (2026-12-07)
 
 - 페이지별 언어 제목 · 설명 · hreflang, 회차별 페이지, sitemap(2.6만 주소) · robots. 93/93, Playwright 4/4, next build 통과.
+
+## T-021 운영 배포 준비 — PARTIAL (2026-12-07)
+
+- Dockerfile · compose · 배포/백업/복원 스크립트 · 채팅 실제 IP 완료. 97/97, 이미지 빌드 성공.
+- 실행 확인(health · 채팅 IP · 백업 → 복원)은 사용자 결정으로 맥에서 생략 → 미니 PC 첫 배포 때 확인.

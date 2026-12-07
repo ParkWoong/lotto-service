@@ -1,0 +1,104 @@
+name: lotto-prod
+
+x-runtime: &runtime
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+x-health: &health
+  interval: 5s
+  timeout: 3s
+  retries: 12
+
+services:
+  mysql:
+    <<: *runtime
+    image: mysql:8.4
+    command: ["--innodb-buffer-pool-size=256M"]
+    environment:
+      TZ: ${TZ:-Asia/Seoul}
+      MYSQL_DATABASE: lotto
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}
+      MYSQL_ROOT_HOST: localhost
+    volumes:
+      - lotto-mysql-data:/var/lib/mysql
+    healthcheck:
+      <<: *health
+      start_period: 30s
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=TCP -h 127.0.0.1 -u "$$MYSQL_USER" "$$MYSQL_DATABASE" -e "SELECT 1" >/dev/null 2>&1']
+
+  backend:
+    <<: *runtime
+    image: lotto-backend:${IMAGE_TAG:-local}
+    build:
+      context: ../lotto-service-backend
+    env_file:
+      - .env.prod
+      - .env.secret
+    environment:
+      AI_ENABLED: ${AI_ENABLED}
+      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED}
+      CHAT_TRUSTED_PROXIES: ${CLOUDFLARED_IP}/32
+      MYSQL_ROOT_PASSWORD: ""
+      CLOUDFLARE_TUNNEL_TOKEN: ""
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      <<: *health
+      start_period: 30s
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+
+  frontend:
+    <<: *runtime
+    image: lotto-frontend:${IMAGE_TAG:-local}
+    build:
+      context: ../lotto-service-frontend
+      args:
+        BACKEND_URL: ${BACKEND_URL}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
+    environment:
+      BACKEND_URL: ${BACKEND_URL}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      <<: *health
+      start_period: 10s
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/', { redirect: 'manual' }).then(r => { if (r.status >= 400) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
+
+  cloudflared:
+    <<: *runtime
+    image: cloudflare/cloudflared:latest
+    command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:20241", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    networks:
+      default:
+        ipv4_address: ${CLOUDFLARED_IP}
+    depends_on:
+      frontend:
+        condition: service_healthy
+    healthcheck:
+      <<: *health
+      start_period: 15s
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:20241", "ready"]
+
+volumes:
+  lotto-mysql-data:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${LOTTO_SUBNET}
+          ip_range: ${LOTTO_IP_RANGE}

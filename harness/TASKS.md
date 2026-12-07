@@ -393,3 +393,10 @@
 - **완료 조건:** `./gradlew build` 통과(IP 테스트 포함). 맥 Docker: 이미지 2개 빌드, `compose.prod.yml`로 mysql · backend · frontend healthy, 번호 생성 · 채팅 · 신뢰 프록시 IP 제한 확인, `backup.ps1` → 빈 DB에 `restore.ps1` 복원(행 수 일치), 데이터 있는 DB에는 복원 거부. pwsh가 없으면 PARTIAL.
 - **금지:** `*.example` 파일, 비밀값 · 덤프 커밋, `.env.secret` 수정, 화면 디자인 변경, 하드코딩(경로 · 헤더 이름 · CIDR은 설정값), 커밋. 샌드박스 Gradle · Docker 불가면 한 번만 시도하고 보고.
 - **보고:** M§7 형식.
+
+### T-021 결과 — PARTIAL (2026-12-07): 코드 · 파일 완료, 실행 확인은 미니 PC에서
+
+- **Codex 구현:** `ChatClientIp`(신뢰 CIDR `CHAT_TRUSTED_PROXIES`에서 온 연결만 `CF-Connecting-IP`, 헤더 이름 설정값, shortcut 제거, 테스트 4개), `chatUrl(location)`(env 없으면 현재 주소, https → wss) + 로컬 개발용 `/ws/chat` rewrite(운영은 cloudflared가 `/ws`를 백엔드로 직접), `output: "standalone"`, Dockerfile 2개(비root, 백엔드 `-Xmx768m` · 프론트 빌드 인자), `deploy/`(compose · `.env.prod` · `common.ps1` · deploy/backup/restore.ps1 · README).
+- **Claude 리뷰 · 수정:** compose 프로젝트 이름 `lotto-prod` 고정. DEPLOY.md 불일치 3건은 문서 커밋에서 정리. `.gitignore`에 `*.sql.gz` · `deploy/.last-tag`.
+- **확인한 것:** `./gradlew build` **97/97**, `tsc` · `lint` · `next build`(standalone `server.js` 생성), `docker compose config` 통과, **운영 이미지 2개 Docker 빌드 성공**(확인 뒤 삭제).
+- **안 한 것 (사용자 결정 "맥에서는 운영을 띄우지 않아도 괜찮아"):** 맥에서 compose 기동 · health · 번호 생성 · 채팅 IP 제한 · `backup.ps1` → 빈 DB `restore.ps1`. 맥에 pwsh 없음. → **DEPLOY §10 4~5단계에서 미니 PC로 처음 확인**한다 (README 절차대로).

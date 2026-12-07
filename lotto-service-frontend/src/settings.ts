@@ -44,4 +44,8 @@ export const apiPaths = {
   drawDates: (game: Game) => `${gameApi(game)}/draws`,
 };
 
-export const chatUrl = process.env.NEXT_PUBLIC_CHAT_WS_URL ?? "ws://localhost:8080/ws/chat";
+export const chatPath = "/ws/chat";
+
+export function chatUrl({ protocol, host }: Pick<Location, "protocol" | "host">) {
+  return process.env.NEXT_PUBLIC_CHAT_WS_URL || `${protocol === "https:" ? "wss:" : "ws:"}//${host}${chatPath}`;
+}

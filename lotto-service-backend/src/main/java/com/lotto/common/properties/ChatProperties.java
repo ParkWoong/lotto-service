@@ -17,5 +17,5 @@ public record ChatProperties(
         @NotBlank String path, @NotNull Duration messageInterval, @Positive int maxMessageLength,
         @Positive int maxNicknameLength, @NotNull Duration retention, @Positive int historyLimit,
         @NotNull Duration banDuration, @NotNull Pattern linkPattern, List<String> blockedWords,
-        List<String> allowedOrigins) {
+        List<String> allowedOrigins, @NotBlank String clientIpHeader, @NotNull List<String> trustedProxies) {
 }

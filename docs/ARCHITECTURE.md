@@ -482,3 +482,4 @@ sequenceDiagram
 | 2026-12-07 | U-11 | §11 | AI 성적 페이지 제외 (API는 유지) |
 | 2026-12-07 | U-12 · T-020 | §11 | 나라 → 그 나라 언어로 이동, fallback 문구 제거, 추첨기 가라앉기 |
 | 2026-12-07 | U-13 | §15 · DEPLOY | 미니 PC 운영 배포 확정: Cloudflare 도메인 + Tunnel, MySQL Docker, Google Drive 백업, 수동 복원 (`docs/DEPLOY.md`) |
+| 2026-12-07 | T-021 | §15 · DEPLOY §9 | 채팅 신뢰 프록시 IP(`CF-Connecting-IP`), 채팅 주소 현재 호스트 기준, Docker · compose · 배포/백업/복원 스크립트 |

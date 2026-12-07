@@ -276,6 +276,8 @@ lotto:
       timeout: 5s
   chat:
     path: /ws/chat
+    client-ip-header: "${CHAT_CLIENT_IP_HEADER:CF-Connecting-IP}"
+    trusted-proxies: "${CHAT_TRUSTED_PROXIES:}"
     message-interval: 5s
     max-message-length: 200
     max-nickname-length: 12

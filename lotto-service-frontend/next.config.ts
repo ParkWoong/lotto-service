@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 import { backendUrl } from "./src/backend-url";
+import { chatPath } from "./src/settings";
 
 const nextConfig: NextConfig = {
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
@@ -13,7 +15,10 @@ const nextConfig: NextConfig = {
     },
   },
   async rewrites() {
-    return [{ source: "/api/:path*", destination: `${backendUrl()}/api/:path*` }];
+    return [
+      { source: "/api/:path*", destination: `${backendUrl()}/api/:path*` },
+      { source: chatPath, destination: `${backendUrl()}${chatPath}` },
+    ];
   },
 };
 
