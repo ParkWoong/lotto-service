@@ -213,6 +213,16 @@ lotto:
     debug-response-chars: 300
     bounds: { min-weight: 0, max-weight: 1, min-window: 5, max-window: 50, max-reason-chars: 200 }
     defaults: { cold-weight: 0.5, hot-weight: 0.5, recent-window: 10, model: fallback }
+    bandit:
+      enabled: true
+      cold-weights: [0, 0.25, 0.5, 0.75, 1]
+      hot-weights: [0, 0.25, 0.5, 0.75, 1]
+      windows: [5, 10, 20, 30, 50]
+      sets-per-draw: 5
+      seed: 42
+      refine-weight-delta: 0.1
+      refine-window-delta: 5
+      summary-arms: 3
   collector:
     timeout: 15s
     max-response-size: 8MB

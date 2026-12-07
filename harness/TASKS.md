@@ -288,3 +288,29 @@
 - **Claude 직접 수정 (리뷰 지적의 작은 수정):** ① 게임별 회차 증가 폭 — `DrawCollector.drawNoStep(game)`(기본 1), `lotto.collector.australia.draw-no-steps.saturdaylotto: 2`, 검증 · 누락 경고가 증가 폭 사용, 통합 테스트를 Saturday 수집 성공으로 수정 ② 프론트 계약(`Country`에 australia, 5게임 `GameKey`, 출처 문구, 네 나라 모두 출처가 생겨 `hasSource` 삭제) ③ 긴 한 단어 게임 이름(Powerball · Windfall) 글자 엠블럼이 잘림 → 7자 넘는 단어가 있으면 칸 너비(cqi)에 맞춰 줄임.
 - `./gradlew build` **83/83 통과**. 실제 수집(전체 `collect`): 1차 호주 5게임 각 10건 `SUCCESS`, 2차 전부 `NO_NEW`. DB 회차 범위 ozlotto 1702~1711 · powerballau 1585~1594 · saturdaylotto 4717~4735(2씩) · setforlife 4131~4140 · weekdaywindfall 4782~4791, 중복 0. `/api/australia/powerballau/draws/latest` 정상, `/australia` · 메인 화면 확인, Playwright 1/1.
 - 남은 것: 추첨 시각(모두 20:30 시드니, 미확인), Weekday Windfall 6등 `[1,2]` 엔진 한계(data-raw 메모), 번호 자체의 외부 대조(ozlotteries 403).
+
+## T-017 AI L2: 백테스트 + Thompson Sampling (Phase 2)
+
+- **작업 목표:** AI 전략값(cold · hot · window)을 고정 기본값 대신 **과거 재생으로 측정한 후보 중에서 고른다.** Ollama가 없어도 동작해야 한다 (지금 미니 PC 연결 불가).
+- **담당:** Codex (write, effort medium) → Claude 빌드 · 실데이터 재생 확인 · 리뷰 · 화면 문구
+- **참조:** **A§6-4-0**(L2 설계), §6-4 · §6-3-1, `common/service/StrategyService` · `PickEngine` · `GradeService` · `LottoBatchService`, `AGENTS.md` §4 · §5
+- **수정 가능 파일:** `lotto-service-backend/src/main/java/com/lotto/common/`, `src/main/resources/`(`application.yml` · `messages.properties` · `prompts/` · `META-INF/jpa-named-queries.properties` · 새 Flyway `db/migration/V2__bandit.sql`), `src/test/`
+- **작업 범위:**
+  1. **설정** `lotto.ai.bandit`: `enabled`(기본 true), 격자 `cold-weights` · `hot-weights` · `windows`(예: `[0, 0.25, 0.5, 0.75, 1]` · 같음 · `[5, 10, 20, 30, 50]` → 125후보), 후보당 회차별 세트 수(`sets-per-draw`, 예: 5), 시드(`seed`), AI 조정 폭(`refine-weight-delta` 0.1 · `refine-window-delta` 5), 프롬프트에 넣을 상위 후보 수(`summary-arms` 3). 숫자는 전부 yml.
+  2. **저장 (Flyway V2):** `bandit_arm`(game, cold_weight, hot_weight, recent_window, hits, misses, updated_at, UNIQUE(game, cold, hot, window)) + 게임별 진행 상태(`bandit_state`: game PK, rule_valid_from, grid_signature, last_draw_date, updated_at). 엔티티 · 파생 메서드 리포지토리.
+  3. **재생 서비스** (`common/service/BanditService` 같은 이름): 게임별로 — 상태가 없거나 규칙 시대(`valid_from`)나 격자 서명이 바뀌었으면 후보를 지우고 처음부터, 아니면 `last_draw_date` 이후 회차만. 각 회차 D에서 **D 이전 기록만** `PastDraw` 목록으로 만들고(미래 데이터 금지), 후보마다 `PickEngine.weighted`로 `sets-per-draw`세트(시드 고정 `RandomGenerator`) → 실제 본번호와 겹친 수를 hits, 나머지를 misses에 더한다 (추가번호는 L2 대상 아님 — 주석). **성능:** 한국 1,253회 × 125후보에서 회차마다 이력 전체를 다시 세면 느리다 → 회차마다 `numberHistory`를 한 번 계산해 같은 window의 후보끼리 재사용하는 등, 한 게임 전체 재생이 로컬에서 수십 초 안에 끝나게. 걸린 시간을 `[AI]` 로그 블록에 남긴다. 외부 호출 없음, DB 쓰기는 짧은 트랜잭션.
+  4. **연결:** `LottoBatchService.runOnce()`에서 판정(`gradePending`) 뒤 · 전략 준비 전에 재생 갱신. `StrategyService.request`: Thompson Sampling(베타 표본, 표본용 난수는 `SecureRandom` 그대로)으로 후보 선택 → AI 켜짐이면 프롬프트(`prompts/strategy.txt`에 고른 후보 · 상위 후보 성적 · 랜덤 기대 적중률 자리 추가)로 조정 요청, 조정값이 폭을 넘으면 고른 값 그대로 · AI 꺼짐/실패면 고른 값 + `fallback=true` + `fallback_reason` 그대로 + 이유 문장은 `messages.properties` 템플릿(재생 회차 수 · 후보 적중률 · 랜덤 기대). 후보가 없을 때(`enabled: false` 포함)만 지금의 고정 기본값. L1 피드백(최근 성적)은 유지.
+  5. **로그 (U-04):** 재생 시작 · 결과(게임 · 회차 수 · 후보 수 · 소요 · 1위 후보와 적중률)는 `[AI]` 여러 줄 블록, 회차별은 `debug`.
+- **완료 조건:** `./gradlew build` 통과. 테스트: ① 재생이 D의 결과를 D 이전 판단에 쓰지 않음(미래 데이터 누설 없음 — 예: 조작된 이력으로 확인) ② 같은 시드 → 같은 hits/misses ③ 이어서 재생 = 처음부터 재생과 같은 결과 ④ 규칙 시대 · 격자 바뀌면 초기화 ⑤ Thompson 선택: 한 후보가 압도적이면 그 후보 ⑥ AI 꺼짐 → 고른 후보 · `fallback=true` · 템플릿 이유, AI 조정 폭 안 → 반영, 폭 밖 → 고른 값 ⑦ 후보 없음 → 기존 기본값 ⑧ 통합(Testcontainers): 배치 한 번에 상태 · 후보 행 생성, 두 번째 배치는 새 회차만.
+- **필수 테스트:** 샌드박스 Gradle이 안 되면 한 번만 시도하고 보고. Claude가 빌드와 **로컬 실데이터(9게임) 재생 시간 · 결과**를 확인.
+- **금지:** 프론트엔드 수정(Claude 담당), Ollama 실제 호출, "확률을 높인다" 류 문구, 하드코딩, Java 안 `@Query` 문자열, 기존 V1 마이그레이션 수정, 커밋.
+- **보고:** M§7 형식.
+
+### T-017 결과 — DONE (2026-12-07)
+
+- Codex(PARTIAL, 샌드박스 Gradle 불가): `BanditService`(재생 · Thompson 선택, 회차별 고정 시드, window별 이력 재사용, 계산은 트랜잭션 밖 · 저장은 체크포인트 확인 후 한 트랜잭션), `BanditArm` · `BanditState` 엔티티 · 리포지토리, `V2__bandit.sql`, `PickEngine.weighted`를 이력 받는 형태로 분리, 배치에 판정 → 재생 → 전략 준비, `StrategyService` 선택 · AI 조정 폭 검사 · 템플릿 이유, yml `lotto.ai.bandit`, 테스트.
+- Claude: `./gradlew build` **92/92 통과**. 리뷰 지적 없음 (미래 데이터 누설 없음 — 회차 D는 D보다 오래된 기록만, 시드 고정, 하드코딩 없음).
+- **실데이터 배치 1회 (로컬, AI 꺼짐):** 전체 17초, 실패 0. 재생 시간 loto6 2,161회 1.4초 · powerball 1,442회 1.1초 · lotto645 1,253회 0.8초 · 호주 각 10회 0.05초. 후보 1250행(10게임 × 125). 1위 적중률 vs 랜덤 기대: loto6 14.28% / 13.95%, lotto645 13.80% / 13.33%, powerball 7.58% / 7.25%, megamillions 8.28% / 7.14%(174회) — 125개 중 최고값이라 기대보다 조금 높은 것이 정상(잡음). 호주는 10회뿐이라 차이가 큼(잡음).
+- 새 전략: 고른 후보 + `fallback=true` + 이유 "과거 1,253회 재생에서 선택한 후보의 본번호 적중률은 13.64%였습니다. 무작위 추첨의 기대 적중률은 13.33%입니다." (`/api/korea/lotto645/recommendations` 확인).
+- **Claude 직접 수정:** 화면 문구 `fallback` "기본 전략" → "AI 연결 없이 코드가 고른 전략" (이제 대부분 재생 후보라 "기본"이 틀린 말).
+- 남은 것: 실제 AI 조정 경로는 Ollama 연결 후 확인(T-016과 함께).

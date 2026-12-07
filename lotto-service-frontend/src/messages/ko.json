@@ -59,7 +59,7 @@
   "copyFailed": "번호를 복사하지 못했습니다.",
   "ai": "이번 회차 AI 추천 번호",
   "aiReason": "AI 설명",
-  "fallback": "기본 전략",
+  "fallback": "AI 연결 없이 코드가 고른 전략",
   "buy": "구매하러 가기",
   "buyNotice": [
     "외부 사이트",

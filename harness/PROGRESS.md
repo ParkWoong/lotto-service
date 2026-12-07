@@ -109,3 +109,7 @@
 ## T-015 호주 수집기 — DONE (2026-12-07)
 
 - Lotterywest 5게임(Saturday Lotto · Oz Lotto · Powerball · Set for Life · Weekday Windfall), 실행당 1요청. 83/83, 실수집 각 10건 · 재실행 NO_NEW.
+
+## T-017 AI L2 백테스트 + Thompson Sampling — DONE (2026-12-07)
+
+- 125후보 재생 · 선택, AI 없으면 고른 후보 + 수치 이유. 92/92, 실데이터 배치 17초(재생 최대 1.4초).

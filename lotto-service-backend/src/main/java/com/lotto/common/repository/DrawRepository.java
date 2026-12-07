@@ -29,6 +29,12 @@ public interface DrawRepository extends JpaRepository<Draw, Long> {
 
     List<Draw> findByGameAndGradedAtIsNotNullOrderByDrawDateDesc(String game, Limit limit);
 
+    Optional<Draw> findFirstByGameAndGradedAtIsNotNullAndDrawDateBetweenOrderByDrawDateDesc(
+            String game, LocalDate eraStart, LocalDate through);
+
+    List<Draw> findByGameAndGradedAtIsNotNullAndDrawDateBetweenOrderByDrawDateDesc(
+            String game, LocalDate eraStart, LocalDate through);
+
     List<Draw> findByGradedAtIsNullOrderByIdAsc();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

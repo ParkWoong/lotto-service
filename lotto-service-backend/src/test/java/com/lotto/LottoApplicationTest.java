@@ -4,25 +4,32 @@ import com.lotto.common.collector.CollectorHttpClient;
 import com.lotto.common.collector.DrawCollector.Source;
 import com.lotto.common.collector.DrawInput;
 import com.lotto.common.config.LottoScheduler;
+import com.lotto.common.entity.BanditArm;
 import com.lotto.common.entity.CollectStatus;
 import com.lotto.common.entity.Draw;
 import com.lotto.common.entity.DrawPickStats;
 import com.lotto.common.entity.Pick;
 import com.lotto.common.entity.Strategy;
 import com.lotto.common.notify.SlackWebhookClient;
+import com.lotto.common.properties.AiProperties;
+import com.lotto.common.properties.GameProperties;
 import com.lotto.common.properties.NotifyProperties;
 import com.lotto.common.properties.RetentionProperties;
 import com.lotto.common.repository.AiStatusRepository;
+import com.lotto.common.repository.BanditArmRepository;
+import com.lotto.common.repository.BanditStateRepository;
 import com.lotto.common.repository.CollectStatusRepository;
 import com.lotto.common.repository.DrawPickStatsRepository;
 import com.lotto.common.repository.DrawRepository;
 import com.lotto.common.repository.PickRepository;
 import com.lotto.common.repository.StrategyRepository;
+import com.lotto.common.service.BanditService;
 import com.lotto.common.service.CollectService;
 import com.lotto.common.service.CollectService.Result;
 import com.lotto.common.service.DrawScheduleService;
 import com.lotto.common.service.GameRuleService;
 import com.lotto.common.service.GradeService;
+import com.lotto.common.service.LottoBatchService;
 import com.lotto.common.service.StatsService;
 import com.lotto.common.service.StrategyService;
 import com.lotto.usa.collector.NyOpenDataClient;
@@ -33,6 +40,7 @@ import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.endsWith;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -533,6 +541,50 @@ class LottoApplicationTest {
                     assertThat(pick.getMainNumbers()).hasSize(6).doesNotHaveDuplicates();
                     assertThat(pick.getExtraNumbers()).isEmpty();
                 });
+    }
+
+    @Test
+    void batchGradesAndReplaysOnlyNewDraws(
+            @Autowired final StatsService grading, @Autowired final StrategyService recommendations,
+            @Autowired final BanditService bandit, @Autowired final BanditArmRepository arms,
+            @Autowired final BanditStateRepository states, @Autowired final AiProperties ai,
+            @Autowired final GameProperties games) {
+        final Clock clock = Clock.systemUTC();
+        final String game = "loto6";
+        final LocalDate firstDate = LocalDate.parse("2000-10-05");
+        final LocalDate secondDate = firstDate.plusWeeks(1);
+        final LocalDateTime created = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+        final LottoBatchService batch = new LottoBatchService(mock(CollectService.class), grading, recommendations,
+                bandit, games);
+        try {
+            draws.save(Draw.builder().game(game).drawDate(firstDate).source("ADMIN")
+                    .mainNumbers(List.of(1, 2, 3, 4, 5, 6)).extraNumbers(List.of(7)).createdAt(created).build());
+
+            batch.runOnce();
+
+            assertThat(draws.findByGameAndDrawDate(game, firstDate).orElseThrow().getGradedAt()).isNotNull();
+            assertThat(states.findById(game).orElseThrow().getLastDrawDate()).isEqualTo(firstDate);
+            final List<BanditArm> first = arms.findByGameOrderByColdWeightAscHotWeightAscRecentWindowAsc(game);
+            final long trialsPerDraw = 6L * ai.bandit().setsPerDraw();
+            assertThat(first).hasSize(125).allSatisfy(arm -> assertThat(arm.trials()).isEqualTo(trialsPerDraw));
+            assertThat(strategies.findByGameAndDrawDate(game, new DrawScheduleService(
+                    new GameRuleService(games, clock), clock).nextDrawDate(game)).orElseThrow().getReason())
+                    .contains("1회 재생");
+
+            draws.save(Draw.builder().game(game).drawDate(secondDate).source("ADMIN")
+                    .mainNumbers(List.of(7, 8, 9, 10, 11, 12)).extraNumbers(List.of(13)).createdAt(created).build());
+
+            batch.runOnce();
+
+            assertThat(states.findById(game).orElseThrow().getLastDrawDate()).isEqualTo(secondDate);
+            final List<BanditArm> second = arms.findByGameOrderByColdWeightAscHotWeightAscRecentWindowAsc(game);
+            assertThat(second).extracting(BanditArm::getId).containsExactlyElementsOf(
+                    first.stream().map(BanditArm::getId).toList());
+            assertThat(second).allSatisfy(arm -> assertThat(arm.trials()).isEqualTo(2 * trialsPerDraw));
+        } finally {
+            arms.deleteAll();
+            states.deleteAll();
+        }
     }
 
     @Test

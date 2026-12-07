@@ -85,9 +85,18 @@ public class PickEngine {
                 .sorted(Comparator.comparing(PastDraw::date).reversed())
                 .toList();
 
-        final double[] main = weights(rule.main().min(), rule.main().max(), history, strategy, false);
-        final double[] extra = rule.extra().pool() == Pool.SEPARATE
-                ? weights(rule.extra().min(), rule.extra().max(), history, strategy, true) : null;
+        return weighted(rule, count, strategy,
+                numberHistory(rule.main().min(), rule.main().max(), history, strategy.window(), false),
+                rule.extra().pool() == Pool.SEPARATE
+                        ? numberHistory(rule.extra().min(), rule.extra().max(), history, strategy.window(), true) : null,
+                random);
+    }
+
+    List<Numbers> weighted(
+            final Rule rule, final int count, final Weights strategy, final NumberHistory mainHistory,
+            final NumberHistory extraHistory, final RandomGenerator random) {
+        final double[] main = weights(mainHistory, strategy);
+        final double[] extra = extraHistory == null ? null : weights(extraHistory, strategy);
         return IntStream.range(0, count)
                 .mapToObj(index -> new Numbers(
                         weightedPool(rule.main().min(), rule.main().count(), main, random),
@@ -132,9 +141,7 @@ public class PickEngine {
                 .toList();
     }
 
-    private double[] weights(
-            final int min, final int max, final List<PastDraw> history, final Weights strategy, final boolean extra) {
-        final NumberHistory counts = numberHistory(min, max, history, strategy.window(), extra);
+    private double[] weights(final NumberHistory counts, final Weights strategy) {
         final int[] appearances = counts.appearances();
         final int[] skipped = counts.skipped();
         final double maxAppearances = Math.max(1, Arrays.stream(appearances).max().orElseThrow());
