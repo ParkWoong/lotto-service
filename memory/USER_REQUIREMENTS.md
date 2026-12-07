@@ -89,3 +89,6 @@
 - DB: **MySQL 8.4 Docker** (이름 있는 볼륨). 운영 DB는 비어서 시작 (호주 `draw`만 예외로 옮김).
 - 백업: 매일 gzip 덤프를 **Google Drive 동기화 폴더**(`BACKUP_DIR`)에, 30일 보관. 복원은 **수동**(`restore.ps1`), 빈 DB에만.
 - 설정: 비밀값 없는 `deploy/.env.prod` 커밋, 비밀값은 `deploy/.env.secret`(Git 제외, Taildrop으로만 전달). `*.example` 없음(U-01).
+
+## U-14 번역 프로젝트 종료 (2026-12-07)
+- 미니 PC의 번역 프로젝트는 더 이상 쓰지 않고 삭제 예정. Ollama · CPU · 메모리는 로또 서비스 전용 → 메모리 때문에 9B를 배제할 이유가 없어짐. 4B vs 9B는 T-016 비교(형식 실패율 · 속도 · 문장 품질)로 정한다.

@@ -200,7 +200,7 @@ lotto:
     think: false
     connect-timeout: 5s
     read-timeout: 180s                 # N100: 로딩 + 생성 최악 ~60초, 여유 3배
-    keep-alive: 30m                    # 번역 모델과 번갈아 쓰면 매번 15초 로딩 → 배치 동안 유지
+    keep-alive: 30m                    # 게임마다 다시 로딩하지 않게 배치 동안 유지
     concurrency: 1                     # CPU 추론, 동시에 1건만
     retry: { max-attempts: 2, backoff: 30s }  # 연결 실패 · 타임아웃만 재시도, 4xx · JSON 오류는 재시도 안 함
     prompt: classpath:prompts/strategy.txt
@@ -239,7 +239,7 @@ curl -s http://100.94.80.30:11434/api/chat -H 'Content-Type: application/json' -
 | 출력 속도 (N100) | 약 6토큰/초 | 약 2~3토큰/초 |
 | 1회 호출 | 20~40초 | 약 1~1.5분 |
 - **방법:** 미니 PC에 `qwen3.5:9b`를 받고(이름은 받을 때 확인), 같은 프롬프트 10개를 두 모델에 보낸다. 지표: 형식 준수율, 기본값 비율, **이유가 입력 숫자와 맞는 비율**, 평균 · 최대 소요 시간, 메모리 사용량.
-- **주의:** 같은 미니 PC의 번역 프로젝트(`translategemma:4b`)와 CPU · 메모리를 나눠 쓴다. 9B를 고르면 두 작업의 예약 시간을 겹치지 않게 나눈다.
+- **미니 PC 자원:** Ollama는 로또 서비스 전용이다 (번역 프로젝트 종료, U-14). 9B(약 6GB)도 메모리 예산 안 — 선택 기준은 형식(JSON) 실패율 · 응답 시간 · 설명 문장 품질 (T-016).
 - **결과:** `docs/ai/MODEL_COMPARE.md`에 기록하고 선택을 `D-xx`로 남긴다. 당첨 확률은 어느 쪽도 랜덤과 같다 — 비교 대상은 설명의 정확도와 속도다.
 - L3 학습의 기본 모델은 여기서 고른 모델을 따른다.
 
@@ -483,3 +483,4 @@ sequenceDiagram
 | 2026-12-07 | U-12 · T-020 | §11 | 나라 → 그 나라 언어로 이동, fallback 문구 제거, 추첨기 가라앉기 |
 | 2026-12-07 | U-13 | §15 · DEPLOY | 미니 PC 운영 배포 확정: Cloudflare 도메인 + Tunnel, MySQL Docker, Google Drive 백업, 수동 복원 (`docs/DEPLOY.md`) |
 | 2026-12-07 | T-021 | §15 · DEPLOY §9 | 채팅 신뢰 프록시 IP(`CF-Connecting-IP`), 채팅 주소 현재 호스트 기준, Docker · compose · 배포/백업/복원 스크립트 |
+| 2026-12-07 | U-14 | §6-3 · DEPLOY §1 · §2 | 번역 프로젝트 종료 → 미니 PC Ollama는 로또 전용, 9B도 메모리 예산 안 |

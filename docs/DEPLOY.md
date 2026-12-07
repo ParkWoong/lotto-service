@@ -28,7 +28,7 @@ flowchart LR
 
 | 구성 요소 | 실행 방식 | 이유 |
 |---|---|---|
-| Ollama | **Windows 앱 그대로** (Docker 아님) | 이미 동작 중. 번역 프로젝트와 같이 쓴다 |
+| Ollama | **Windows 앱 그대로** (Docker 아님) | 이미 동작 중. 미니 PC의 Ollama는 로또 서비스 전용 (번역 프로젝트는 종료 · 삭제 예정, U-14) |
 | MySQL 8.4 | Docker 컨테이너 | 맥 개발 환경과 같은 버전 · 같은 방식, 설치 흔적이 없다 |
 | backend · frontend | Docker 컨테이너 (미니 PC에서 빌드) | 맥(ARM)과 미니 PC(x86) CPU가 달라 이미지를 그 자리에서 만든다 |
 | cloudflared | Docker 컨테이너 | 공유기 포트 개방 없이 외부 접속, 집 IP가 노출되지 않는다 |
@@ -42,14 +42,14 @@ flowchart LR
 | 항목 | 예상 |
 |---|---|
 | Windows 11 자체 | 3~4GB |
-| Ollama `qwen3.5:4b` 로딩 | 약 4GB (번역 모델까지 같이 뜨면 +3GB) |
+| Ollama `qwen3.5:4b` 로딩 | 약 4GB (9B면 약 6GB) |
 | WSL2(Docker) 상한 | **5GB로 제한** (`.wslconfig`) |
 | └ MySQL | 0.5~1GB (`innodb_buffer_pool_size=256M`) |
 | └ backend | 0.8~1GB (`-Xmx768m`) |
 | └ frontend · cloudflared | 0.3~0.4GB |
 | 여유 | 1~3GB |
 
-- 9B 모델(§6-3-2 비교)을 쓰면 Ollama가 약 6GB → 번역 모델과 동시에 띄우지 않는다.
+- 9B 모델(§6-3-2 비교)을 써도 약 6GB라 예산 안에 들어간다 (번역 모델이 없어졌으므로).
 - `%USERPROFILE%\.wslconfig`:
   ```ini
   [wsl2]
@@ -79,7 +79,7 @@ flowchart LR
 3. Windows 방화벽 인바운드 규칙: TCP 11434를 **Tailscale 대역 `100.64.0.0/10`과 WSL 대역만 허용**, 나머지는 막는다. (공유기 포트 포워딩은 절대 하지 않는다.)
 4. Ollama 앱을 시작 프로그램으로 실행 (설치 시 기본값). 트레이 아이콘 확인.
 5. 확인:
-   - 맥: `curl http://100.94.80.30:11434/api/tags` (번역 프로젝트도 이 주소 그대로 동작)
+   - 맥: `curl http://100.94.80.30:11434/api/tags`
    - 컨테이너: `docker run --rm curlimages/curl -s http://host.docker.internal:11434/api/tags`
 
 ## 4. MySQL
@@ -136,7 +136,6 @@ AI 추천 · 전략(`strategy`, AI `pick`)은 영구 보관 데이터라 다시 
 **비밀값 전달:** 맥 → 미니 PC는 Tailscale Taildrop(`tailscale file cp .env.secret <미니PC>:`)만 쓴다. Git(저장소가 PUBLIC) · 메신저 · 메일 · Google Drive 금지. 받은 파일은 `deploy/.env.secret`에 두고 본인 계정만 읽게 권한을 줄인다. 원본은 비밀번호 관리자에 보관 (백업 폴더에 넣지 않는다).
 
 - **맥 개발 환경은 `AI_ENABLED=false`를 기본으로 둔다.** 맥과 운영이 같은 N100 Ollama를 동시에 부르면 둘 다 느려진다. 맥에서는 AI를 시험할 때만 켠다.
-- 번역 프로젝트의 배치 시각을 로또 배치(21:00)와 겹치지 않게 한다.
 
 ## 6. 배포 흐름
 
