@@ -300,6 +300,8 @@ lotto:
       korea: '/api/{country:korea}/{game}'
       australia: '/api/{country:australia}/{game}'
       latest-draw: /draws/latest
+      draw-by-date: '/draws/{drawDate}'
+      draw-dates: /draws
       picks: /picks
       recommendations: /recommendations
       admin-chat-message: '/api/admin/chat/messages/{id}'

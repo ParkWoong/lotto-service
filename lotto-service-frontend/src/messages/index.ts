@@ -40,6 +40,14 @@ export function getMessages(lang: Lang) {
     aiReplay: (draws: number, hit: number, random: number) =>
       fill(text.aiReplay, { draws: draws.toLocaleString(lang), hit: percent[lang].format(hit), random: percent[lang].format(random) }),
     strategyValues: (cold: number, hot: number, window: number) => fill(text.strategyValues, { cold, hot, window }),
+    seoCountryTitle: (country: string) => fill(text.seoCountryTitle, { country }),
+    seoCountryDescription: (country: string) => fill(text.seoCountryDescription, { country }),
+    seoGameTitle: (game: string) => fill(text.seoGameTitle, { game }),
+    seoGameDescription: (game: string) => fill(text.seoGameDescription, { game }),
+    drawHeading: (game: string, label: string) => fill(text.drawHeading, { game, label }),
+    seoDrawDescription: (game: string, date: string, numbers: string) =>
+      fill(text.seoDrawDescription, { game, date, numbers }),
+    drawPageCta: (game: string) => fill(text.drawPageCta, { game }),
     gameName: (game: { game: keyof typeof text.games; name: string }) => text.games[game.game] ?? game.name,
     buyLinkLabel: ({ label, url }: { label: string; url: string }) =>
       (text.buyLinks as Record<string, string>)[new URL(url).host] ?? label,

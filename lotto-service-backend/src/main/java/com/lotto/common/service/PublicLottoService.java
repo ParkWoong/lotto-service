@@ -17,6 +17,7 @@ import com.lotto.common.properties.GameProperties.Rule;
 import com.lotto.common.repository.CollectStatusRepository;
 import com.lotto.common.repository.DrawPickStatsRepository;
 import com.lotto.common.repository.DrawRepository;
+import com.lotto.common.repository.DrawRepository.DrawDate;
 import com.lotto.common.repository.PickRepository;
 import com.lotto.common.repository.StrategyRepository;
 
@@ -54,7 +55,7 @@ import tools.jackson.databind.JsonNode;
 @Transactional(readOnly = true)
 public class PublicLottoService {
 
-    private static final DateTimeFormatter BIRTHDAY_FORMAT = new DateTimeFormatterBuilder()
+    private static final DateTimeFormatter DATE_FORMAT = new DateTimeFormatterBuilder()
             .appendValue(ChronoField.YEAR_OF_ERA, 4)
             .appendLiteral('-')
             .appendValue(ChronoField.MONTH_OF_YEAR, 2)
@@ -150,6 +151,32 @@ public class PublicLottoService {
                 .orElseThrow(() -> new LottoException(ErrorCode.NOT_FOUND));
     }
 
+    public DatedDrawResponse drawByDate(
+            final String expected, final String country, final String game, final String drawDate) {
+        requireCountry(expected, country, game);
+        final LocalDate date = parseDate(drawDate);
+        final DrawResponse draw = draws.findByGameAndDrawDate(game, date)
+                .map(DrawResponse::from)
+                .orElseThrow(() -> new LottoException(ErrorCode.NOT_FOUND));
+        final LocalDate prevDrawDate = draws.findFirstByGameAndDrawDateLessThanOrderByDrawDateDesc(game, date)
+                .map(DrawDate::getDrawDate)
+                .orElse(null);
+        final LocalDate nextDrawDate = draws.findFirstByGameAndDrawDateGreaterThanOrderByDrawDateAsc(game, date)
+                .map(DrawDate::getDrawDate)
+                .orElse(null);
+        return new DatedDrawResponse(draw.game(), draw.drawDate(), draw.drawNo(), draw.main(), draw.extra(),
+                draw.source(), prevDrawDate, nextDrawDate);
+    }
+
+    public DrawDates drawDates(final String expected, final String country, final String game) {
+        requireCountry(expected, country, game);
+        final List<LocalDate> dates = draws.findByGameOrderByDrawDateDesc(game)
+                .stream()
+                .map(DrawDate::getDrawDate)
+                .toList();
+        return new DrawDates(game, dates);
+    }
+
     @Transactional
     public PickResponse picks(final String expected, final String country, final String game, final PickRequest request) {
         requireCountry(expected, country, game);
@@ -161,7 +188,7 @@ public class PublicLottoService {
         final LocalDate date = schedule.nextDrawDate(game);
         final List<Numbers> sets = switch (request.algorithm()) {
             case RANDOM -> engine.random(game, date, count);
-            case "SEEDED" -> engine.seeded(game, date, birthday(request.birthday()), count);
+            case "SEEDED" -> engine.seeded(game, date, parseDate(inputText(request.birthday())), count);
             case "NAME_SEEDED" -> engine.nameSeeded(game, date, inputText(request.name()), count);
             default -> throw new IllegalArgumentException();
         };
@@ -211,10 +238,9 @@ public class PublicLottoService {
         return configured;
     }
 
-    private LocalDate birthday(final JsonNode value) {
-        final String text = inputText(value);
+    private LocalDate parseDate(final String text) {
         try {
-            return LocalDate.parse(text, BIRTHDAY_FORMAT);
+            return LocalDate.parse(text, DATE_FORMAT);
         } catch (final DateTimeParseException failure) {
             throw new IllegalArgumentException();
         }
@@ -253,6 +279,14 @@ public class PublicLottoService {
     }
 
     public record ExtraSummary(int min, int max, int count, Pool pool) {
+    }
+
+    public record DatedDrawResponse(String game, LocalDate drawDate, Integer drawNo, List<Integer> main,
+                                    List<Integer> extra, String source, LocalDate prevDrawDate,
+                                    LocalDate nextDrawDate) {
+    }
+
+    public record DrawDates(String game, List<LocalDate> dates) {
     }
 
     public record DrawStats(String game, List<DrawRow> rows) {

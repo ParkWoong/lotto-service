@@ -54,6 +54,10 @@ export type LatestDraw = Numbers & {
   source: string;
 };
 
+export type DrawDetail = LatestDraw & { prevDrawDate: string | null; nextDrawDate: string | null };
+
+export type DrawDates = { game: GameKey; dates: string[] };
+
 export type PickRequest = { count: number } & (
   | { algorithm: "RANDOM" }
   | { algorithm: "SEEDED"; birthday: string }

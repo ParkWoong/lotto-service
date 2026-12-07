@@ -5,11 +5,18 @@ import { readBackend } from "@/backend";
 import GameEmblem from "@/components/game-emblem";
 import NumberChips from "@/components/number-chips";
 import DrawMachine from "@/components/draw-machine";
+import type { Metadata } from "next";
 import { serverMessages } from "@/messages/server";
+import { alternates } from "@/seo";
 import type { Messages } from "@/messages";
 import { apiPaths, countries, routes, type CountryKey } from "@/settings";
 
 // 메인: 가운데 서비스 이름 + 추첨기 그림, 아래 나라별 카드. 각 카드에 그 나라 게임의 최신 당첨 번호를 싣고, 자세한 건 나라 페이지로 보낸다.
+export async function generateMetadata(): Promise<Metadata> {
+  const messages = await serverMessages();
+  return { alternates: alternates(messages.lang, "") };
+}
+
 export default async function HomePage() {
   const messages = await serverMessages();
   return (

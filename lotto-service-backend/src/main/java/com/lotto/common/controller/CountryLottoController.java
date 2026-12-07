@@ -2,6 +2,8 @@ package com.lotto.common.controller;
 
 import com.lotto.common.controller.AdminController.DrawResponse;
 import com.lotto.common.service.PublicLottoService;
+import com.lotto.common.service.PublicLottoService.DatedDrawResponse;
+import com.lotto.common.service.PublicLottoService.DrawDates;
 import com.lotto.common.service.PublicLottoService.PickRequest;
 import com.lotto.common.service.PublicLottoService.PickResponse;
 import com.lotto.common.service.PublicLottoService.Recommendation;
@@ -24,6 +26,18 @@ public abstract class CountryLottoController {
     @GetMapping("${lotto.api.path.latest-draw}")
     public DrawResponse latest(@PathVariable("country") final String country, @PathVariable("game") final String game) {
         return service.latest(expectedCountry, country, game);
+    }
+
+    @GetMapping("${lotto.api.path.draw-by-date}")
+    public DatedDrawResponse drawByDate(@PathVariable("country") final String country,
+                                        @PathVariable("game") final String game,
+                                        @PathVariable("drawDate") final String drawDate) {
+        return service.drawByDate(expectedCountry, country, game, drawDate);
+    }
+
+    @GetMapping("${lotto.api.path.draw-dates}")
+    public DrawDates drawDates(@PathVariable("country") final String country, @PathVariable("game") final String game) {
+        return service.drawDates(expectedCountry, country, game);
     }
 
     @PostMapping("${lotto.api.path.picks}")

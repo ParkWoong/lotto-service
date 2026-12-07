@@ -21,10 +21,15 @@ export const routes = {
   home: (lang: string) => `/${lang}`,
   chat: (lang: string) => `/${lang}/chat`,
   country: (lang: string, country: string) => `/${lang}/${country}`,
-  game: (lang: string, { country, game }: Game) => `/${lang}/${country}/${game}`,
+  game: (lang: string, { country, game }: Pick<Game, "country" | "game">) => `/${lang}/${country}/${game}`,
+  draw: (lang: string, { country, game }: Pick<Game, "country" | "game">, drawDate: string) =>
+    `/${lang}/${country}/${game}/draws/${drawDate}`,
 };
 
-const gameApi = ({ country, game }: Game) => `/api/${country}/${game}`;
+// 검색엔진에 알리는 절대 주소의 기준. 배포 때 NEXT_PUBLIC_SITE_URL로 정한다.
+export const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
+const gameApi = ({ country, game }: Pick<Game, "country" | "game">) => `/api/${country}/${game}`;
 
 export const apiPaths = {
   games: "/api/games",
@@ -32,6 +37,8 @@ export const apiPaths = {
   latest: (game: Game) => `${gameApi(game)}/draws/latest`,
   picks: (game: Game) => `${gameApi(game)}/picks`,
   recommendations: (game: Game) => `${gameApi(game)}/recommendations`,
+  draw: (game: Game, drawDate: string) => `${gameApi(game)}/draws/${drawDate}`,
+  drawDates: (game: Game) => `${gameApi(game)}/draws`,
 };
 
 export const chatUrl = process.env.NEXT_PUBLIC_CHAT_WS_URL ?? "ws://localhost:8080/ws/chat";

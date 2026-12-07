@@ -117,3 +117,7 @@
 ## T-018 다국어 — DONE (2026-12-07)
 
 - `/ko` · `/ja` · `/en`, 페이지마다 한 언어(게임 이름 포함, U-10). 백엔드 V3 재생 숫자 → 다른 언어 AI 설명. 92/92, Playwright 3/3, next build 통과.
+
+## T-019 SEO — DONE (2026-12-07)
+
+- 페이지별 언어 제목 · 설명 · hreflang, 회차별 페이지, sitemap(2.6만 주소) · robots. 93/93, Playwright 4/4, next build 통과.

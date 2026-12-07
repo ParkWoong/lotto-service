@@ -336,3 +336,29 @@
 - **T-018-B (Codex, PARTIAL — 샌드박스 Gradle 불가):** V3 `strategy.replay_draws` · `arm_hit_rate` · `random_hit_rate`, 재생 후보로 만든 전략에 저장, 추천 응답에 `replayDraws` · `armHitRate` · `randomHitRate`, API 계약 갱신. Claude `./gradlew build` **92/92 통과**.
 - **프론트 (Claude):** `app/[lang]/` 아래로 이동(`generateStaticParams` ko · ja · en), `next/root-params`로 서버 컴포넌트가 언어를 읽음(`messages/server.ts`), 클라이언트는 `useParams`(`messages/client.ts`), `proxy.ts`가 언어 없는 주소를 `Accept-Language`로 리다이렉트(`/api` · `_next` · 정적 파일 제외). 사전 `ko` · `ja` · `en.json`(키 일치 확인, ja · en에 한글 0). 게임 이름 · 구매 링크 이름(호스트 기준)은 사전, 오류는 백엔드 한국어 문구 대신 사전 문구(`pickInvalid` · `chatRejected`, 채팅 오류는 사전 키로 보관해 연결 효과가 언어에 의존하지 않게), AI 설명은 ko 페이지만 원문 · 다른 언어는 재생 숫자로 만든 문장(숫자가 없는 옛 전략은 전략값 문장). 헤더에 언어 전환(각 언어 이름은 그 언어로, 현재 언어 밑줄).
 - 확인: `tsc` · `lint` · `next build` 통과, Playwright **3/3** (ko 기존 흐름 · ja 브라우저 언어 리다이렉트 + 한글 없음 · en 한글 · 가나 없음 + 언어 전환). `/` · `/usa` → `/ja…`(Accept-Language: ja) 307 확인. 화면 `design-ref/screenshots-2026-12-07/i18n-*.png`.
+
+## T-019 SEO: 메타 태그 · hreflang · 회차별 페이지 · sitemap (Phase 2)
+
+- **작업 목표:** 검색으로 들어올 수 있게 — 페이지별 언어 제목 · 설명, ko · ja · en 같은 페이지 연결(hreflang), **회차별 당첨 번호 페이지**, sitemap.xml · robots.txt.
+- **담당:** 프론트(메타 · 회차 페이지 · sitemap · robots) = Claude. 백엔드 = Codex (T-019-B).
+
+### T-019-B 백엔드: 회차 하나 · 회차 날짜 목록 API
+
+- **담당:** Codex (write, effort medium) → Claude 빌드 · 리뷰
+- **참조:** `docs/API_CONTRACT.md`(`draws/latest`), `common/controller/CountryLottoController` · `common/service/PublicLottoService` · `DrawRepository`, `AGENTS.md` §4 · §5
+- **수정 가능 파일:** `lotto-service-backend/src/main/java/com/lotto/common/`, `src/main/resources/application.yml`(경로) · `messages.properties`, `src/test/`, `docs/API_CONTRACT.md`
+- **작업 범위:**
+  1. `GET /api/{country}/{game}/draws/{drawDate}` (`yyyy-MM-dd`) → `draws/latest`와 같은 필드 + `prevDrawDate` · `nextDrawDate`(같은 게임의 바로 앞 · 뒤 회차 날짜, 없으면 null). 없는 날짜 · 형식 틀림 → 기존 오류 형식 404 / 400. 나라 · 게임 검사는 `latest`와 같게.
+  2. `GET /api/{country}/{game}/draws` → `{ "game": "...", "dates": ["2026-12-05", ...] }` 최신순 전체 날짜 (sitemap용, 게임당 최대 수천 개 — 날짜만이라 한 번에). 
+  3. 경로는 yml `lotto.api.path`에 (`draw-by-date` · `draw-dates`). 파생 메서드 쿼리 (앞 · 뒤 회차는 `findFirstBy…DrawDateLessThan…Desc` / `GreaterThan…Asc`, 날짜 목록은 필요한 열만 — 엔티티 전체를 수천 개 읽지 않게 프로젝션이나 named query).
+  4. API 계약 문서 갱신.
+- **완료 조건:** `./gradlew build` 통과. 테스트: 정상 · 앞뒤 null(첫 · 마지막 회차) · 없는 날짜 404 · 형식 400 · 다른 나라 경로 404 · 날짜 목록 최신순.
+- **금지:** 프론트 수정, 기존 응답 변경, 하드코딩, Java 안 `@Query` 문자열, 커밋. 샌드박스 Gradle 불가면 한 번만 시도하고 보고.
+- **보고:** M§7 형식.
+
+### T-019 결과 — DONE (2026-12-07)
+
+- **T-019-B (Codex, PARTIAL — 샌드박스 Gradle 불가):** `GET /api/{country}/{game}/draws/{drawDate}`(최신과 같은 필드 + `prevDrawDate` · `nextDrawDate`), `GET /api/{country}/{game}/draws`(날짜만, 최신순, 인터페이스 프로젝션), 날짜 파서는 생일 파서를 `parseDate`로 일반화해 재사용, API 계약 갱신.
+- **Claude 직접 수정:** 새 통합 테스트가 1건 실패 — `jsonPath(...).value(List.of(...))`가 배열을 null로 비교(이 Spring 버전) → Hamcrest `contains`로 변경. 실제 API는 처음부터 정상(curl 확인). `./gradlew build` **93/93**.
+- **프론트 (Claude):** 레이아웃 `metadataBase`(`NEXT_PUBLIC_SITE_URL`, 기본 localhost) · 제목 템플릿 `%s | 서비스 이름` · OG, 홈 · 나라 · 게임 · 회차 페이지별 제목 · 설명(언어별 사전 `seo*`), `alternates`(canonical + ko · ja · en + x-default, `src/seo.ts`). 회차 페이지 `/[lang]/[country]/[game]/draws/[date]`(경로 · 큰 번호 · 이전/다음 `rel` · 번호 만들기 버튼), 최신 결과 날짜가 회차 페이지로 연결. `sitemap.xml`(언어마다 한 줄 + alternates, 현재 26,346 주소 · 11MB — 한 파일 한도 5만 주소 · 50MB 안, 연 약 3천 주소씩 늘어 수년 뒤 `generateSitemaps`로 나눠야 함) · `robots.txt`(`/api/` 제외).
+- 확인: `tsc` · `lint` · `next build` 통과, Playwright **4/4**(회차 페이지 · hreflang · 제목 · 이전 회차 이동 추가). 화면 `design-ref/screenshots-2026-12-07/seo-draw-*.png`.

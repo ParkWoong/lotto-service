@@ -77,3 +77,23 @@ test.describe("영어", () => {
     await expect(page.getByRole("table", { name: "パワーボール 直近5回の等級別件数" })).toBeVisible();
   });
 });
+
+// T-019: 최신 결과 날짜 → 회차 페이지, 이전 회차 이동, 언어별 대체 주소(hreflang)
+test.describe("회차 페이지", () => {
+  test.use({ locale: "ko-KR" });
+
+  test("한국 최신 회차 페이지와 hreflang", async ({ page }) => {
+    await page.goto("/ko/korea");
+    await page.locator(".latest").getByRole("link").first().click();
+    await expect(page).toHaveURL(/\/ko\/korea\/lotto645\/draws\/\d{4}-\d{2}-\d{2}$/);
+    const heading = page.getByRole("heading", { level: 1 });
+    await expect(heading).toContainText("로또 6/45");
+    await expect(heading).toContainText("당첨 번호");
+    await expect(page.locator('link[rel="alternate"][hreflang="ja"]')).toHaveAttribute("href", /\/ja\/korea\/lotto645\/draws\//);
+    await expect(page).toHaveTitle(/당첨 번호.*\| AI 로또 생성기$/);
+
+    const before = await heading.textContent();
+    await page.getByRole("link", { name: "← 이전 회차" }).click();
+    await expect(heading).not.toHaveText(before ?? "");
+  });
+});

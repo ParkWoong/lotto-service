@@ -44,7 +44,9 @@ async function ResultBody({ game }: { game: Game }) {
         {latest ? (
           <>
             <p className="meta">
-              <time dateTime={latest.drawDate}>{latest.drawDate}</time>
+              <Link href={routes.draw(messages.lang, game, latest.drawDate)}>
+                <time dateTime={latest.drawDate}>{latest.drawDate}</time>
+              </Link>
               {latest.drawNo !== null && ` (${messages.roundNumber(latest.drawNo)})`}
             </p>
             <p>

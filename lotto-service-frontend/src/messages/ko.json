@@ -102,5 +102,15 @@
   "pickInvalid": "입력값을 확인해 주세요.",
   "chatRejected": "메시지를 보낼 수 없습니다.",
   "aiReplay": "과거 {draws}회 재생에서 고른 후보의 본번호 적중률은 {hit}, 무작위 기대 적중률은 {random}입니다.",
-  "strategyValues": "전략값: 미출현 가중치 {cold} · 빈출 가중치 {hot} · 최근 {window}회"
+  "strategyValues": "전략값: 미출현 가중치 {cold} · 빈출 가중치 {hot} · 최근 {window}회",
+  "seoCountryTitle": "{country} 복권 당첨 번호 · 번호 만들기",
+  "seoCountryDescription": "{country} 복권의 최신 당첨 번호와 최근 결과를 확인하고, 무료로 번호를 만들어 보세요.",
+  "seoGameTitle": "{game} 당첨 번호",
+  "seoGameDescription": "{game} 최신 당첨 번호, 최근 5회 등수별 결과, AI 추천 번호와 번호 만들기.",
+  "drawHeading": "{game} {label} 당첨 번호",
+  "seoDrawDescription": "{date} 추첨 {game} 당첨 번호: {numbers}.",
+  "prevDrawLink": "← 이전 회차",
+  "nextDrawLink": "다음 회차 →",
+  "drawPageCta": "{game} 번호 만들기",
+  "breadcrumb": "현재 위치"
 }

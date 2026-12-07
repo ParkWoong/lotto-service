@@ -7,7 +7,7 @@ import CountryTabs from "@/components/country-tabs";
 import LanguageSwitch from "@/components/language-switch";
 import { isLang, langs } from "@/messages";
 import { serverMessages } from "@/messages/server";
-import { routes } from "@/settings";
+import { routes, siteUrl } from "@/settings";
 import "../globals.css";
 
 export function generateStaticParams() {
@@ -16,7 +16,12 @@ export function generateStaticParams() {
 
 export async function generateMetadata(): Promise<Metadata> {
   const messages = await serverMessages();
-  return { title: messages.title, description: messages.tagline };
+  return {
+    metadataBase: new URL(siteUrl),
+    title: { default: messages.title, template: `%s | ${messages.title}` },
+    description: messages.tagline,
+    openGraph: { siteName: messages.title, type: "website", locale: messages.lang },
+  };
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

@@ -22,6 +22,8 @@ public record ApiProperties(
             String drawStats,
             String aiStats,
             String latestDraw,
+            String drawByDate,
+            String drawDates,
             String picks,
             String recommendations,
             String adminCollect,

@@ -216,10 +216,20 @@ h4 { font-size: var(--text-sm); font-weight: 600; color: var(--color-muted); }
 .result-head { display: flex; align-items: center; gap: var(--space-md); padding-bottom: var(--space-md); border-bottom: 1px solid var(--color-line); }
 .result-head h3 { font-size: var(--text-xl); }
 .result-head h3 a { text-decoration: none; }
+
+/* 회차 페이지 (T-019): 경로 · 큰 번호 · 이전/다음 */
+.breadcrumb { display: flex; flex-wrap: wrap; gap: var(--space-xs); color: var(--color-muted); font-size: var(--text-sm); }
+.breadcrumb a { color: var(--color-muted); }
+.breadcrumb a:hover { color: var(--world); }
+.draw-detail h1 { font-size: var(--text-2xl); }
+.draw-numbers .ball { --ball: 2.75rem; font-size: var(--text-lg); }
+.draw-pager { display: flex; justify-content: space-between; gap: var(--space-md); }
+.draw-pager a[rel="next"] { margin-left: auto; }
 .result-head h3 a:hover { color: var(--world); text-decoration: underline; }
 .latest, .ranks { display: grid; gap: var(--space-xs); align-content: start; }
 @media (min-width: 48rem) {
   .result { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--space-xl); }
+  .result.draw-detail { grid-template-columns: minmax(0, 1fr); }
   .result > .result-head, .result > .source, .result > .state { grid-column: 1 / -1; }
 }
 

@@ -102,5 +102,15 @@
   "pickInvalid": "Please check what you entered.",
   "chatRejected": "The message couldn't be sent.",
   "aiReplay": "Replaying {draws} past draws, the chosen candidate matched {hit} of main numbers; random picks would be expected to match {random}.",
-  "strategyValues": "Strategy: overdue weight {cold} · frequent weight {hot} · last {window} draws"
+  "strategyValues": "Strategy: overdue weight {cold} · frequent weight {hot} · last {window} draws",
+  "seoCountryTitle": "{country} lottery results & number generator",
+  "seoCountryDescription": "Check the latest winning numbers and recent results for lotteries in {country}, and make your own numbers for free.",
+  "seoGameTitle": "{game} winning numbers",
+  "seoGameDescription": "{game} latest winning numbers, prize counts for the last 5 draws, AI picks and a number generator.",
+  "drawHeading": "{game} {label} winning numbers",
+  "seoDrawDescription": "{game} winning numbers for the draw on {date}: {numbers}.",
+  "prevDrawLink": "← Previous draw",
+  "nextDrawLink": "Following draw →",
+  "drawPageCta": "Make {game} numbers",
+  "breadcrumb": "Breadcrumb"
 }

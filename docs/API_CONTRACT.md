@@ -82,6 +82,26 @@ AI vs 랜덤 누적 성적 (A§6-4). 화면은 Phase 2, API는 Phase 1.
   "main": [3, 11, 19, 25, 38, 42], "extra": [7], "source": "CHAOS_WORLD" }
 ```
 
+### GET `/api/{country}/{game}/draws/{drawDate}`
+
+`drawDate`는 게임 현지 날짜이며 `yyyy-MM-dd` 형식이다. 날짜 형식이 틀리거나 달력에 없는 날짜면 400, 해당 날짜의 회차가 없거나 나라와 게임이 맞지 않으면 404다.
+
+```json
+{ "game": "loto6", "drawDate": "2026-12-03", "drawNo": 2160,
+  "main": [3, 11, 19, 25, 38, 42], "extra": [7], "source": "CHAOS_WORLD",
+  "prevDrawDate": "2026-11-30", "nextDrawDate": null }
+```
+
+`draws/latest` 응답 필드에 `prevDrawDate`와 `nextDrawDate`를 추가한다. 각각 같은 게임에 저장된 바로 앞 회차와 바로 뒤 회차 날짜이며, 해당 방향에 회차가 없으면 `null`이다.
+
+### GET `/api/{country}/{game}/draws`
+
+```json
+{ "game": "loto6", "dates": ["2026-12-03", "2026-11-30"] }
+```
+
+게임에 저장된 전체 회차 날짜를 최신순으로 반환한다. 회차가 없으면 `dates`는 빈 배열이다. 나라와 게임이 맞지 않으면 404다.
+
 ### POST `/api/{country}/{game}/picks`
 요청:
 ```json

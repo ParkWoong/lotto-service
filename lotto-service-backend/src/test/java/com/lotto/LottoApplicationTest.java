@@ -36,6 +36,7 @@ import com.lotto.usa.collector.NyOpenDataClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.nullValue;
@@ -670,6 +671,69 @@ class LottoApplicationTest {
         mvc.perform(get("/api/korea/powerball/draws/latest"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void servesStoredDrawsAndNeighborDatesOnlyForTheRequestedGame() throws Exception {
+        final String route = "/api/japan/loto6/draws";
+        final LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        final List<String> dates = List.of("2026-11-26", "2026-11-30", "2026-12-03");
+        draws.saveAll(IntStream.of(2, 0, 1)
+                .mapToObj(index -> Draw.builder().game("loto6").drawDate(LocalDate.parse(dates.get(index)))
+                        .drawNo(2158 + index).source("ADMIN")
+                        .mainNumbers(List.of(3, 11, 19, 25, 38, 42)).extraNumbers(List.of(7))
+                        .createdAt(now).build())
+                .toList());
+        draws.save(Draw.builder().game("loto7").drawDate(LocalDate.parse("2026-11-27"))
+                .source("ADMIN").mainNumbers(List.of(1, 2, 3, 4, 5, 6, 7)).extraNumbers(List.of(8, 9))
+                .createdAt(now).build());
+
+        mvc.perform(get(route + "/2026-11-30"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.game").value("loto6"))
+                .andExpect(jsonPath("$.drawDate").value("2026-11-30"))
+                .andExpect(jsonPath("$.drawNo").value(2159))
+                .andExpect(jsonPath("$.main", contains(3, 11, 19, 25, 38, 42)))
+                .andExpect(jsonPath("$.extra", contains(7)))
+                .andExpect(jsonPath("$.source").value("ADMIN"))
+                .andExpect(jsonPath("$.prevDrawDate").value("2026-11-26"))
+                .andExpect(jsonPath("$.nextDrawDate").value("2026-12-03"));
+        mvc.perform(get(route + "/2026-11-26"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.prevDrawDate").value(nullValue()))
+                .andExpect(jsonPath("$.nextDrawDate").value("2026-11-30"));
+        mvc.perform(get(route + "/2026-12-03"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.prevDrawDate").value("2026-11-30"))
+                .andExpect(jsonPath("$.nextDrawDate").value(nullValue()));
+        mvc.perform(get(route + "/latest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.drawDate").value("2026-12-03"))
+                .andExpect(jsonPath("$.prevDrawDate").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.nextDrawDate").doesNotHaveJsonPath());
+
+        mvc.perform(get(route))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.game").value("loto6"))
+                .andExpect(jsonPath("$.dates", contains("2026-12-03", "2026-11-30", "2026-11-26")));
+        mvc.perform(get("/api/usa/powerball/draws"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.game").value("powerball"))
+                .andExpect(jsonPath("$.dates").isEmpty());
+
+        for (final String missing : List.of(route + "/2026-11-27", "/api/usa/loto6/draws/2026-11-30",
+                "/api/usa/loto6/draws")) {
+            mvc.perform(get(missing))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                    .andExpect(jsonPath("$.message").isNotEmpty());
+        }
+        for (final String invalid : List.of("2026-2-03", "2026-02-30")) {
+            mvc.perform(get(route + "/" + invalid))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                    .andExpect(jsonPath("$.message").isNotEmpty());
+        }
     }
 
     @Test

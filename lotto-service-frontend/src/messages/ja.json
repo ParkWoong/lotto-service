@@ -102,5 +102,15 @@
   "pickInvalid": "入力内容を確認してください。",
   "chatRejected": "メッセージを送信できません。",
   "aiReplay": "過去{draws}回の再生で選んだ候補の本数字的中率は{hit}、無作為の期待的中率は{random}です。",
-  "strategyValues": "戦略値: 未出現の重み {cold}・頻出の重み {hot}・直近{window}回"
+  "strategyValues": "戦略値: 未出現の重み {cold}・頻出の重み {hot}・直近{window}回",
+  "seoCountryTitle": "{country}の宝くじ当選番号・番号作成",
+  "seoCountryDescription": "{country}の宝くじの最新当選番号と直近の結果を確認し、無料で番号を作ってみましょう。",
+  "seoGameTitle": "{game}の当選番号",
+  "seoGameDescription": "{game}の最新当選番号、直近5回の等級別結果、AIおすすめ番号と番号作成。",
+  "drawHeading": "{game} {label}の当選番号",
+  "seoDrawDescription": "{date}抽せんの{game}当選番号: {numbers}。",
+  "prevDrawLink": "← 前の回",
+  "nextDrawLink": "次の回 →",
+  "drawPageCta": "{game}の番号を作る",
+  "breadcrumb": "現在地"
 }
