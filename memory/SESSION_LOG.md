@@ -62,3 +62,4 @@
 - **사용자 결정:** 서비스 이름 `AI 로또 생성기`. 나라 페이지 추첨기는 이름 오른쪽에 크게 (T-013)
 - **Phase 2 시작:** dev push(비밀값 검사 0건). U-09 호주 전국(Weekday Windfall), Q-01 해결. 동행복권 API 실측(`harness/data-raw/T-014_dhlottery_api.md`) → T-014 블록 → Codex
 - **T-014 PARTIAL:** 빌드 77/77, 실수집은 동행복권 TCP 연결 불가로 대기 (확인 요청 뒤 일시 차단 추정, 우회 안 함). 페이지 간격 3s
+- **T-014 DONE:** 연결 복구 후 1253건 수집(386초), 재실행 NO_NEW. 다음 4B vs 9B 비교 (T-015, 미니 PC Ollama 재시작 대기)
