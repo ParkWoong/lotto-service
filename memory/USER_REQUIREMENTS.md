@@ -89,3 +89,9 @@
 - DB: **MySQL 8.4 Docker** (이름 있는 볼륨). 운영 DB는 비어서 시작 (호주 `draw`만 예외로 옮김).
 - 백업: 매일 gzip 덤프를 **Google Drive 동기화 폴더**(`BACKUP_DIR`)에, 30일 보관. 복원은 **수동**(`restore.ps1`), 빈 DB에만.
 - 설정: 비밀값 없는 `deploy/.env.prod` 커밋, 비밀값은 `deploy/.env.secret`(Git 제외, Taildrop으로만 전달). `*.example` 없음(U-01).
+
+## U-14 첫 운영 배포 결정 (2026-12-08)
+
+- AI 모델은 **`qwen3.5:4b`** 로 확정 (9b 비교 없이). 운영은 `OLLAMA_MODEL`을 지정하지 않아 `application.yml` 기본값을 쓴다.
+- 운영 DB는 빈 DB 대신 **개발 DB 백업(`lotto-20261208-1628.sql.gz`)을 복원**해서 시작 (U-13 "운영 DB는 비어서 시작"을 대체).
+- Cloudflare Tunnel은 **`/api`만 백엔드로** 연결하고 `/ws`는 열지 않는다 (채팅이 화면에 없음). 채팅을 되살리면 그때 추가.
