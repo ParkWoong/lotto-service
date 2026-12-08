@@ -452,3 +452,7 @@
 - `docs/CICD.md`(Jenkins 흐름 · 체크리스트 · Pipeline 예), `deploy/README.md` 링크.
 - `deploy.ps1` `Remove-LottoOldImages`: 배포 성공 후 `lotto-backend` · `lotto-frontend`에서 이번 · 직전 태그만 남기고 삭제, 7일 지난 빌드 캐시 삭제, 실패는 경고만. Claude 직접 수정 — 배포 스크립트 15줄, Codex 샌드박스 · 맥 모두 pwsh 실행 불가라 위임 이득 없음.
 - 확인: Docker의 PowerShell로 `deploy.ps1` · `backup.ps1` · `common.ps1` 문법 검사 0 오류. **실제 삭제 동작은 미확인**(맥 에뮬레이션에서 pwsh 충돌) → 미니 PC 첫 배포 때 확인.
+
+## T-027 Jenkins 배포 단계를 Groovy로 옮길지 — 대기 (2026-12-08, 사용자 검토 중)
+
+- 선택지: ① 지금처럼 `deploy.ps1` 하나 호출 ② Jenkins 단계로 분리(Pull · Build · Switch · Health · Record, `post failure` 복귀). 장단점은 `docs/CICD.md` §7. 결정 전에는 손대지 않는다.

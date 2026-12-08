@@ -115,5 +115,5 @@
 ## U-17 CI/CD: main 병합 → Jenkins 배포 (2026-12-08)
 
 - main에 병합되면 미니 PC Jenkins(폴링으로 감지) → `backup.ps1` → `deploy.ps1`. **테스트 단계는 두지 않는다.**
-- 트리거는 **Jenkins 폴링**(5분, 한국 시간, 21:00~21:20 제외). 웹훅 · self-hosted runner는 쓰지 않는다.
+- 트리거는 **Jenkins 폴링, 하루 한 번 08:00대(한국 시간)** — 병합분은 다음 날 아침 배포. 웹훅 · self-hosted runner는 쓰지 않는다.
 - 오래된 이미지 정리는 `deploy.ps1`에 넣는다 (이번 · 직전 태그만 유지). 상세 `docs/CICD.md`.
