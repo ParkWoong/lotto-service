@@ -1,6 +1,5 @@
 package com.lotto.common.notify;
 
-import com.lotto.common.entity.Strategy;
 import com.lotto.common.exception.LottoException;
 import com.lotto.common.properties.GameProperties;
 import com.lotto.common.service.CollectService.CollectResult;
@@ -8,7 +7,6 @@ import com.lotto.common.service.CollectService.CollectResult;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Service;
@@ -27,11 +25,10 @@ public class BatchAlertService {
     private final GameProperties games;
 
     public void send(final boolean manual, final boolean completed, final long elapsed,
-                     final List<CollectResult> collected, final Map<String, Strategy> prepared,
-                     final List<Failure> failures) {
+                     final List<CollectResult> collected, final List<Failure> failures) {
         SlackWebhookClient.Result result;
         try {
-            result = slack.send(summary(manual, completed, elapsed, collected, prepared, failures));
+            result = slack.send(summary(manual, completed, elapsed, collected, failures));
         } catch (final RuntimeException failure) {
             result = SlackWebhookClient.Result.FAILED;
         }
@@ -43,8 +40,7 @@ public class BatchAlertService {
     }
 
     private String summary(final boolean manual, final boolean completed, final long elapsed,
-                           final List<CollectResult> collected, final Map<String, Strategy> prepared,
-                           final List<Failure> failures) {
+                           final List<CollectResult> collected, final List<Failure> failures) {
         final List<String> lines = new ArrayList<>();
         final List<String> issues = new ArrayList<>();
         if (!collected.isEmpty()) {
@@ -62,13 +58,6 @@ public class BatchAlertService {
                 }
             }
         }
-        if (!prepared.isEmpty()) {
-            lines.add(message("strategy.heading"));
-        }
-        prepared.forEach((game, strategy) -> lines.add(message("strategy.line", gameName(game), strategy.getDrawDate(),
-                strategy.isFallback() ? message("strategy.fallback", oneLine(strategy.getFallbackReason()))
-                        : message("strategy.ai"),
-                presence(strategy.getReasonJa()), presence(strategy.getReasonEn()))));
 
         failures.forEach(failure -> issues.add(message("issue.line", gameName(failure.game()),
                 message(failure.stage().messageKey), reason(failure.cause()))));
@@ -83,10 +72,6 @@ public class BatchAlertService {
 
     private String gameName(final String game) {
         return game == null ? message("all-games") : games.games().get(game).name();
-    }
-
-    private String presence(final String text) {
-        return message(StringUtils.hasText(text) ? "present" : "missing");
     }
 
     private String reason(final Throwable cause) {

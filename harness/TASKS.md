@@ -441,3 +441,4 @@
 - **Codex 구현:** `notify/BatchAlertService`(요약 문구 조립 · 전송, 외부 예외는 클래스 이름만), `LottoBatchService`가 `finally`에서 수집 결과 · 전략 · 실패 목록을 넘김, `notify.batch.*` 22개 키, 테스트 6개.
 - **Claude 직접 수정 (리뷰 지적의 작은 수정):** 생성자 2개(알림 `null` 허용) → 1개로 합치고 `LottoApplicationTest`에 mock 전달. 소요 시간 ms → 초.
 - **확인:** `./gradlew build` **107/107**. 로컬에서 정기 배치를 cron 1회로 실행 → 7.6초 완료, Slack 전송 `SENT`(실제 웹훅).
+- **변경 (2026-12-08, U-16 보완):** 사용자 요청으로 Slack 요약에서 "다음 회차 전략" 부분 삭제 — 수집 결과와 문제 목록(수집 실패 · 재생 · 전략 준비 실패 · 배치 중단)만. Claude 직접 수정(구역 삭제뿐인 작은 변경). 107/107.

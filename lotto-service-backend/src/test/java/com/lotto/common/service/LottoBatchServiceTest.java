@@ -120,9 +120,8 @@ class LottoBatchServiceTest {
         batch.runOnce();
 
         assertThat(summary()).contains("[lotto] 정기 배치 완료", "문제 0건", "수집",
-                        "ロト6 · 새 회차 2건 (최신 2026-12-07)",
-                        "ロト6 · 2026-12-10 · AI · ja 있음 / en 있음")
-                .doesNotContain("문제 목록");
+                        "ロト6 · 새 회차 2건 (최신 2026-12-07)")
+                .doesNotContain("문제 목록", "다음 회차 전략");
     }
 
     @Test
@@ -142,15 +141,15 @@ class LottoBatchServiceTest {
     }
 
     @Test
-    void reportsNoChangeAndFallbackWithMissingTranslations() {
+    void omitsStrategyDetailsFromSummary() {
         when(collector.collect(null)).thenReturn(List.of(new CollectResult(GAME, Result.NO_NEW, 0, null, null)));
         when(strategies.prepareNext(GAME, false)).thenReturn(Strategy.builder()
                 .drawDate(DRAW_DATE).fallback(true).fallbackReason("TIMEOUT").reasonJa(" ").build());
 
         batch.runOnce();
 
-        assertThat(summary()).contains("ロト6 · 변화 없음", "문제 0건",
-                "ロト6 · 2026-12-10 · 대체 (TIMEOUT) · ja 없음 / en 없음");
+        // 전략 정보는 Slack에 보내지 않는다 (U-16).
+        assertThat(summary()).contains("ロト6 · 변화 없음", "문제 0건").doesNotContain("대체", "TIMEOUT", "ja ");
     }
 
     @Test

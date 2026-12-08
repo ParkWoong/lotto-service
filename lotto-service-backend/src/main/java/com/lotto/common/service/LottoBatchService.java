@@ -1,6 +1,5 @@
 package com.lotto.common.service;
 
-import com.lotto.common.entity.Strategy;
 import com.lotto.common.notify.BatchAlertService;
 import com.lotto.common.notify.BatchAlertService.Failure;
 import com.lotto.common.notify.BatchAlertService.Stage;
@@ -10,9 +9,7 @@ import com.lotto.common.service.CollectService.CollectResult;
 import static org.springframework.boot.autoconfigure.task.TaskExecutionAutoConfiguration.APPLICATION_TASK_EXECUTOR_BEAN_NAME;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -80,7 +77,6 @@ public class LottoBatchService {
     private void run(final boolean manual) {
         final long started = System.nanoTime();
         List<CollectResult> collected = List.of();
-        final Map<String, Strategy> prepared = new LinkedHashMap<>();
         final List<Failure> failures = new ArrayList<>();
         boolean completed = false;
         try {
@@ -96,7 +92,7 @@ public class LottoBatchService {
                     .sorted()
                     .toList();
             gameKeys.forEach(game -> replay(game, failures));
-            gameKeys.forEach(game -> prepareNext(game, manual, prepared, failures));
+            gameKeys.forEach(game -> prepareNext(game, manual, failures));
             completed = true;
         } catch (final RuntimeException | Error failure) {
             failures.add(new Failure(null, Stage.BATCH, failure));
@@ -110,7 +106,7 @@ public class LottoBatchService {
                       manual    : {}
                       completed : {}
                       elapsed   : {}ms""", manual, completed, elapsed);
-            alerts.send(manual, completed, elapsed, collected, prepared, failures);
+            alerts.send(manual, completed, elapsed, collected, failures);
         }
     }
 
@@ -123,10 +119,9 @@ public class LottoBatchService {
         }
     }
 
-    private void prepareNext(final String game, final boolean manual, final Map<String, Strategy> prepared,
-                             final List<Failure> failures) {
+    private void prepareNext(final String game, final boolean manual, final List<Failure> failures) {
         try {
-            prepared.put(game, strategies.prepareNext(game, manual));
+            strategies.prepareNext(game, manual);
         } catch (final RuntimeException failure) {
             failures.add(new Failure(game, Stage.STRATEGY, failure));
             // 한 게임이 실패해도 나머지 게임 추천은 계속 만든다.
