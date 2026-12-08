@@ -198,7 +198,7 @@ AI 추천 · 전략(`strategy`, AI `pick`)은 영구 보관 데이터라 다시 
 
 1. [x] §9 코드 변경 (T-021). 맥에서는 이미지 빌드까지만 확인 — 실행 확인은 4~5단계에서 미니 PC로
 2. [ ] 미니 PC 기본 설정 §3, Ollama 상시 실행 §3-1
-3. [ ] `dev` → `main` 병합 · push (사용자 승인) → 미니 PC에서 clone (`main`)
+3. [x] `dev` → `main` 병합 · push (사용자 승인, 2026-12-07 `2c8ef9e`) → 미니 PC에서 clone (`main`)
 4. [ ] `deploy/.env.secret` 준비 (Taildrop으로 받은 파일에 운영용 `DB_PASSWORD` · `MYSQL_ROOT_PASSWORD` · `ADMIN_TOKEN`을 새로 채움) → `docker compose up -d mysql` → `backup.ps1` 작업 스케줄러 등록 → Google Drive에 올라갔는지 확인 → `restore.ps1`로 복원 시험
 5. [ ] backend · frontend 올리기 → 미니 PC에서 `http://localhost:3000` 확인 → 관리자 수집으로 과거 회차 적재
 6. [ ] Cloudflare Tunnel · WAF §7 → LTE로 외부 확인
