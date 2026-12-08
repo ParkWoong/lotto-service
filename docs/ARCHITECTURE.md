@@ -488,3 +488,4 @@ sequenceDiagram
 | 2026-12-08 | U-15 · T-022 · T-023 | §11 · §6-3 · API_CONTRACT | 메인 한 줄 표시 · 게임 탭 원어, `strategy.reason_ja/en`(V4) · 추천 API `reasonJa/En`, `POST /api/admin/batch`(202/409, 설명만 재생성) |
 | 2026-12-08 | U-16 · T-024 | §9 알림 | 배치 끝 Slack 요약(수집 · 전략 · 문제) |
 | 2026-12-08 | U-16 | §9 알림 | Slack 배치 요약에서 다음 회차 전략 제외(수집 · 문제만). main 대비 dev 차이 문서 `docs/DEV_CHANGES.md` |
+| 2026-12-08 | U-17 · T-026 | §15 · DEPLOY | main 병합 → Jenkins → backup · deploy 자동 배포(`docs/CICD.md`), 배포 성공 후 이미지 정리(이번 · 직전 태그만) |

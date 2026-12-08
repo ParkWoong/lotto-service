@@ -16,6 +16,25 @@ function Send-LottoDeployFailure([string]$Message) {
     }
 }
 
+# 이번 · 직전 태그(복귀용)만 남기고 앱 이미지를 지운다. 정리 실패는 배포 결과에 영향을 주지 않는다.
+function Remove-LottoOldImages([string[]]$Keep) {
+    try {
+        foreach ($name in 'lotto-backend', 'lotto-frontend') {
+            $tags = & docker image ls $name --format '{{.Tag}}'
+            if ($LASTEXITCODE -ne 0) { throw "$name 이미지 목록 조회 실패" }
+            foreach ($tag in $tags | Where-Object { $_ -ne '<none>' -and $_ -notin $Keep }) {
+                & docker image rm "${name}:$tag" | Out-Null
+                if ($LASTEXITCODE -ne 0) { Write-Warning "${name}:$tag 삭제 실패 (사용 중일 수 있음)" }
+            }
+        }
+        # 빌드 캐시(gradle · npm 단계)는 7일 지난 것만 지운다.
+        & docker builder prune -f --filter 'until=168h' | Out-Null
+        if ($LASTEXITCODE -ne 0) { Write-Warning '빌드 캐시 정리 실패' }
+    } catch {
+        Write-Warning "오래된 이미지 정리 실패: $($_.Exception.Message)"
+    }
+}
+
 $repo = Split-Path -Parent $PSScriptRoot
 $tagFile = Join-Path $PSScriptRoot '.last-tag'
 $pendingTagFile = "$tagFile.tmp"
@@ -56,6 +75,7 @@ try {
     Set-Content -LiteralPath $pendingTagFile -Value $revision
     [IO.File]::Move($pendingTagFile, $tagFile, $true)
     Write-Output "배포 완료 ($revision)"
+    Remove-LottoOldImages @($revision, $previous)
 } catch {
     $failure = $_
     $rollback = '운영 컨테이너 갱신 전 실패'

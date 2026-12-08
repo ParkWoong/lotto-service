@@ -446,3 +446,9 @@
 ## T-025 AI 제안이 후보와 멀 때 설명도 AI로 — TODO (보류, 2026-12-08 사용자 결정 "추후 수정")
 
 - 지금은 AI 제안이 고른 후보와 ±0.1 · ±5회를 넘으면 설명이 코드 문장(`ai.strategy.bandit`)이 된다. `explain` 프롬프트로 확정 가중치를 AI가 설명하게 바꾸는 안. 회차 변경 시 전략당 AI 호출 +1(~30초).
+
+## T-026 CI/CD 문서 + 배포 후 이미지 정리 (U-17) — PARTIAL (2026-12-08, Claude 직접)
+
+- `docs/CICD.md`(Jenkins 흐름 · 체크리스트 · Pipeline 예), `deploy/README.md` 링크.
+- `deploy.ps1` `Remove-LottoOldImages`: 배포 성공 후 `lotto-backend` · `lotto-frontend`에서 이번 · 직전 태그만 남기고 삭제, 7일 지난 빌드 캐시 삭제, 실패는 경고만. Claude 직접 수정 — 배포 스크립트 15줄, Codex 샌드박스 · 맥 모두 pwsh 실행 불가라 위임 이득 없음.
+- 확인: Docker의 PowerShell로 `deploy.ps1` · `backup.ps1` · `common.ps1` 문법 검사 0 오류. **실제 삭제 동작은 미확인**(맥 에뮬레이션에서 pwsh 충돌) → 미니 PC 첫 배포 때 확인.
