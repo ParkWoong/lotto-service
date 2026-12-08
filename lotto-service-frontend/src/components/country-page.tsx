@@ -5,7 +5,7 @@ import type { Game, Recommendation } from "@/api-contract";
 import { readBackend } from "@/backend";
 import type { Messages } from "@/messages";
 import { serverMessages } from "@/messages/server";
-import { apiPaths, isCountryKey, routes, type CountryKey } from "@/settings";
+import { apiPaths, countryLang, isCountryKey, routes, type CountryKey } from "@/settings";
 import DrawMachine from "./draw-machine";
 import GameResults from "./game-results";
 import NumberSets from "./number-sets";
@@ -48,10 +48,11 @@ async function CountryDetails({ params }: { params: Params }) {
   return (
     <World messages={messages} country={country} games={countryGames}>
       {countryGames.length > 1 && (
-        <nav className="game-switch" aria-label={messages.game}>
+        // 게임 선택은 화면 언어와 관계없이 그 나라 말로 보여준다 (백엔드 name이 원어).
+        <nav className="game-switch" aria-label={messages.game} lang={countryLang[country]}>
           {countryGames.map((entry) => (
             <Link key={entry.game} href={routes.game(messages.lang, entry)} aria-current={entry.game === game.game ? "page" : undefined}>
-              {messages.gameName(entry)}
+              {entry.name}
             </Link>
           ))}
         </nav>

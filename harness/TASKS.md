@@ -408,3 +408,15 @@
 - **외부 확인:** `/ko` · `/ja` · `/en` · `robots.txt` · `sitemap.xml` 200, `/api/games` · `/api/korea/lotto645/draws/latest`(1253회) 정상, `/ws/chat`은 프론트로(백엔드 미노출), `/api/actuator` · `/api/v3/api-docs` 404.
 - **보안 점검:** 호스트에 열린 앱 포트는 `127.0.0.1:3000` · `127.0.0.1:8080`뿐, MySQL은 호스트 포트 없음, 응답 헤더에 원본 IP 없음(`Server: cloudflare`). 단 **Ollama가 `0.0.0.0:11434`에 떠 있고 Windows 방화벽에 `ollama.exe` 공용 프로필 전체 허용 규칙 2개** → 같은 Wi-Fi에서 인증 없이 접근 가능. 'Ollama - Tailscale only' 규칙만 남길 것.
 - **남은 것 (DEPLOY §7-4 · §10):** WAF `/api/admin` 차단(현재 외부에서 401 — 토큰만으로 보호), Rate limiting, Always Use HTTPS(현재 http 200), Ollama 방화벽 정리, 재부팅 시험, 21:00 배치 확인, `BACKUP_DIR`을 Google Drive 경로로.
+
+## T-022 화면 다듬기: 한 줄 표시 · 게임 이름 원어 (U-15) — DONE (2026-12-08, Claude 직접)
+
+- 메인 카드 "나라 페이지로" 버튼은 언어와 관계없이 한 줄 (`white-space: nowrap`).
+- 메인 카드 번호: 보너스를 뺀 본번호는 한 줄 (`.country-games .slip-group` nowrap, 간격 4px). 4칸 배치에선 7개가 카드 밖으로 넘쳐서 카드 최소 폭 280 → 400px (데스크톱 2×2).
+- 나라 페이지 게임 선택 탭은 화면 언어와 관계없이 그 나라 말(백엔드 `name`)로, `lang` 속성 표시.
+- 확인: `tsc` · `lint` 통과. 운영 API로 띄운 dev 서버에서 1280 · 1024 · 390 · 360px × en · ja — 버튼 높이 32px(한 줄), 본번호 그룹 모두 한 줄, 카드 밖으로 넘친 공 · 버튼 없음. `/ko/australia` 탭 영어 표시.
+
+## T-023 AI 설명문 번역 저장 + 관리자 수동 배치 (U-15)
+
+- **번역:** 전략 설명(`reason`, 한국어)을 만든 직후 같은 Ollama(4b)로 ja · en 번역 → `strategy`에 저장(Flyway 새 버전). 실패하면 비워두고 다음 배치에서 다시 시도. 화면은 번역이 있으면 그 언어로, 없으면 지금처럼 숫자로 만든 문장.
+- **수동 배치:** `POST /api/admin/batch` (기존 관리자 토큰). 수집 → 집계 → 다음 회차 전략 준비. 이미 있는 다음 회차 전략은 가중치 · 번호는 그대로 두고 **설명문과 번역만 새로 만든다**(사용자 결정). Cloudflare 응답 제한(100초) 때문에 비동기 202, 실행 중이면 409. 21:00 배치와 겹치지 않게 한다.
