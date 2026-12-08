@@ -58,10 +58,8 @@ GitHub main 병합
 
 - [ ] Jenkins 서비스를 **Docker Desktop을 쓰는 Windows 사용자 계정으로 실행**. 기본값(Local System)은 Docker Desktop 엔진 · Google Drive 폴더에 접근하지 못할 수 있다.
 - [ ] PowerShell 7(`pwsh`)이 그 계정의 PATH에 있는지.
-- [ ] 트리거: GitHub 웹훅이 미니 PC Jenkins에 닿아야 한다.
-  - Cloudflare Tunnel로 Jenkins 웹훅 경로만 열고 Access/WAF로 GitHub IP만 허용, **또는**
-  - 외부에 열지 않는 **SCM 폴링**(예: 5분마다 main 확인) — 더 단순하고 안전하다.
-- [ ] main 브랜치 push/병합에만 반응하도록 브랜치 필터.
+- [ ] 트리거: **SCM 폴링**(§6 일정). Jenkins를 외부에 열지 않는다 — 웹훅 · Tunnel 경로 추가 금지.
+- [ ] 폴링 대상 브랜치는 `main`만 (§6 `Detect` 단계).
 - [ ] 비밀값(`deploy/.env.secret`)은 Jenkins 자격 증명이나 git에 넣지 않는다. 미니 PC 파일만 쓴다.
 - [ ] **21:00 ~ 21:20 배치 시간대에는 배포를 피한다** — 배포 중 백엔드가 재시작되면 그날 배치가 끊긴다. Jenkins 작업에 시간 조건을 두거나, 병합 시간을 피한다.
 - [ ] 처음 한 번은 Jenkins 없이 같은 계정으로 `backup.ps1` → `deploy.ps1`을 직접 실행해 확인한 뒤 Jenkins에 건다.
