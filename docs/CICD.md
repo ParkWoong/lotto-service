@@ -1,13 +1,13 @@
 # CI/CD — main 병합 → Jenkins → 미니 PC 배포
 
-> 결정 (2026-12-08, U-17): **main에 병합되면** GitHub 웹훅 → 미니 PC의 Jenkins → 운영 배포. 테스트 단계는 두지 않는다.
+> 결정 (2026-12-08, U-17): **main에 병합되면** 미니 PC의 Jenkins가 폴링으로 감지 → 운영 배포. 테스트 단계는 두지 않는다.
 > 미니 PC에서 작업하는 Claude는 이 문서와 `deploy/README.md` · `docs/DEPLOY.md`를 함께 읽는다.
 
 ## 1. 전체 흐름
 
 ```
 GitHub main 병합
-  └─ 웹훅 ─▶ Jenkins (미니 PC)
+  └─ 폴링(5분) ─▶ Jenkins (미니 PC)
               ├─ 1) pwsh deploy/backup.ps1   DB 백업 (Google Drive 동기화 폴더)
               └─ 2) pwsh deploy/deploy.ps1   pull → 이미지 빌드 → 컨테이너 교체 → health → 태그 기록 → 오래된 이미지 정리
                                              실패 시 직전 태그로 복귀 + Slack 알림
@@ -72,7 +72,10 @@ GitHub main 병합
 pipeline {
     agent any
     options { disableConcurrentBuilds() }
-    triggers { pollSCM('H/5 * * * *') }   // 권장: 폴링. 웹훅이면 githubPush()
+    // 한국 시간 기준 5분마다, 21:00~21:20 배치 시간에는 확인하지 않는다 (그 사이 병합은 21:20 이후 배포)
+    triggers { pollSCM('''TZ=Asia/Seoul
+H/5 0-20,22-23 * * *
+H(20-55)/5 21 * * *''') }
     stages {
         // 변경 감지용 체크아웃 (작업 공간). 배포는 C:\lotto-service에서 deploy.ps1이 한다.
         stage('Detect') { steps { git branch: 'main', url: 'https://github.com/ParkWoong/lotto-service.git' } }
@@ -85,7 +88,9 @@ pipeline {
 - 작업 종류는 **Pipeline**, 정의는 **"Pipeline script"**(위 내용을 그대로 붙여넣기). 저장소에 Jenkinsfile을 두지 않는다.
 - 폴링 · 웹훅 모두 작업이 `git` 단계로 받은 저장소를 기준으로 변경을 감지한다. 그래서 `Detect` 단계를 빼거나 `skipDefaultCheckout()`만 두면 감지할 대상이 없어 배포가 시작되지 않는다. 작업 공간에 받은 소스는 감지용일 뿐이다.
 - **폴링 등록은 첫 실행 후부터** 동작한다 → 처음 한 번은 "지금 빌드"로 수동 실행한다 (이때 실제 배포가 된다).
-- 폴링(`H/5 * * * *`): 5분마다 main 최신 커밋 해시만 확인(`git ls-remote`), 바뀌었을 때만 실행. 미니 PC에 들어오는 포트를 열 필요가 없다. 반영은 최대 5분 늦다.
+- 폴링: 5분마다 main 최신 커밋 해시만 확인(`git ls-remote`), 바뀌었을 때만 실행. 미니 PC에 들어오는 포트를 열 필요가 없다(웹훅은 GitHub → 미니 PC로 들어오는 입구가 필요해 쓰지 않는다). 반영은 최대 5분 늦다.
+- 일정은 cron(`분 시 일 월 요일`, `H` = 분 분산). 21시대는 21:20~21:55만 확인해 배치와 겹치지 않게 한다. 배치가 길어지는 날이 잦으면 셋째 줄 시작 분을 늘린다. **설정 화면의 "다음 실행 시각" 표시로 문법을 확인한다** (미확인).
+- self-hosted runner(즉시 반영)는 public 저장소라 남의 코드가 미니 PC에서 실행될 위험이 있어 쓰지 않는다.
 - `bat`으로 `pwsh`를 부르므로 PowerShell 플러그인이 필요 없다. 스크립트가 실패하면 `pwsh`가 0이 아닌 코드로 끝나 다음 단계가 실행되지 않는다.
 
 ## 7. 아직 확인하지 않은 것
