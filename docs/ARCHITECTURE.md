@@ -487,3 +487,4 @@ sequenceDiagram
 | 2026-12-08 | U-14 · T-021 | §15 · DEPLOY §7 | 미니 PC 첫 운영 배포(`www.everylottoai.com`). 모델 `qwen3.5:4b` 확정, 백업 복원으로 DB 시작, Tunnel은 `/api`만(`/ws` 닫음) |
 | 2026-12-08 | U-15 · T-022 · T-023 | §11 · §6-3 · API_CONTRACT | 메인 한 줄 표시 · 게임 탭 원어, `strategy.reason_ja/en`(V4) · 추천 API `reasonJa/En`, `POST /api/admin/batch`(202/409, 설명만 재생성) |
 | 2026-12-08 | U-16 · T-024 | §9 알림 | 배치 끝 Slack 요약(수집 · 전략 · 문제) |
+| 2026-12-08 | U-16 | §9 알림 | Slack 배치 요약에서 다음 회차 전략 제외(수집 · 문제만). main 대비 dev 차이 문서 `docs/DEV_CHANGES.md` |
