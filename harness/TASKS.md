@@ -426,3 +426,18 @@
 - **Codex 구현:** V4(`reason_ja` · `reason_en` VARCHAR(600)), `OllamaClient#translate` · `#explain`(JSON 스키마 강제, 실패 시 빈 값), `prompts/translate.txt` · `explain.txt`, `StrategyService#prepareNext(game, refreshExplanation)` — 트랜잭션 밖에서 호출 후 설명 필드만 갱신, `LottoBatchService` 실행 가드(`AtomicBoolean`) 하나로 정기 · 수동 공유, `POST /api/admin/batch` 202 / 409, 추천 API `reasonJa` · `reasonEn`, 화면은 번역 있으면 사용.
 - **확인:** `./gradlew build` **102/102**. 로컬 DB V4 적용. 미니 PC 4b로 수동 배치: 토큰 없음 401 · 첫 호출 202 · 중복 409, AI 호출 27번 실패 0, **전체 14분 26초(호출당 약 30초)**. 다음 회차 전략 10개 모두 ja · en 저장, `/ja` · `/en` · `/ko` 화면에 각 언어 설명 표시.
 - **남은 점:** 4b 설명이 가끔 사실과 다른 문장을 만든다(예: "추가번호는 최근 10회 패턴으로 선택"), 일본어는 본번호를 `当選番号`로 옮기기도 함 → 프롬프트 다듬기 후보.
+
+## T-024 배치 결과 Slack 알림 (U-16) — DONE (2026-12-08)
+
+- **요구 (사용자):** 매일 도는 배치가 끝나면 Slack으로 알린다. 모든 데이터를 잘 받았는지, 중간에 에러가 났는지.
+- **범위:** `LottoBatchService#run` 끝(성공 · 실패 · 중단 모두, `finally`)에 요약 한 통. 기존 `SlackWebhookClient`(`SLACK_WEBHOOK_URL`) 사용, 기존 개별 알림(`notify.failure` · `delay` · `recovery` · `ai-failure`)은 그대로 둔다. 정기 · 수동 배치 모두.
+- **내용:** 머리줄(정기/수동 · 완료/중단 · 소요 · 문제 건수) / 수집(게임별 새 회차 · 변화 없음 · 실패와 원인, `CollectService.collect` 결과) / 전략(게임별 다음 회차 · AI 또는 대체와 이유 · 번역 ja·en 유무, `prepareNext` 반환값) / 문제 목록(수집 실패, 배치 중단 예외, replay · prepareNext 실패 — 게임 이름과 한 줄 원인). 문제 없으면 짧게.
+- **규칙:** 문구는 `messages.properties`(`notify.batch.*`), 게임 이름은 설정의 `name`. Slack 전송 실패가 배치를 실패시키지 않는다. 웹훅 URL · 토큰은 로그 금지. `[NOTIFY]` 로그 블록. 
+- **수정 가능 파일:** `LottoBatchService.java`, `notify/` 패키지, `messages.properties`, `LottoBatchServiceTest.java`(+ 새 테스트). 프론트엔드 금지.
+- **완료 조건:** 단위 테스트 — 정상 · 수집 실패 · 전략 대체 · 배치 중단(예외) 때 요약 내용, Slack 실패해도 배치 결과 영향 없음. 빌드는 Claude가 실행.
+
+### T-024 결과 — DONE (2026-12-08)
+
+- **Codex 구현:** `notify/BatchAlertService`(요약 문구 조립 · 전송, 외부 예외는 클래스 이름만), `LottoBatchService`가 `finally`에서 수집 결과 · 전략 · 실패 목록을 넘김, `notify.batch.*` 22개 키, 테스트 6개.
+- **Claude 직접 수정 (리뷰 지적의 작은 수정):** 생성자 2개(알림 `null` 허용) → 1개로 합치고 `LottoApplicationTest`에 mock 전달. 소요 시간 ms → 초.
+- **확인:** `./gradlew build` **107/107**. 로컬에서 정기 배치를 cron 1회로 실행 → 7.6초 완료, Slack 전송 `SENT`(실제 웹훅).

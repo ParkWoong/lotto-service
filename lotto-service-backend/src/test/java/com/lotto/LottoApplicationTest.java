@@ -10,6 +10,7 @@ import com.lotto.common.entity.Draw;
 import com.lotto.common.entity.DrawPickStats;
 import com.lotto.common.entity.Pick;
 import com.lotto.common.entity.Strategy;
+import com.lotto.common.notify.BatchAlertService;
 import com.lotto.common.notify.SlackWebhookClient;
 import com.lotto.common.properties.AiProperties;
 import com.lotto.common.properties.GameProperties;
@@ -560,7 +561,7 @@ class LottoApplicationTest {
         final LocalDate secondDate = firstDate.plusWeeks(1);
         final LocalDateTime created = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         final LottoBatchService batch = new LottoBatchService(mock(CollectService.class), grading, recommendations,
-                bandit, games, Runnable::run);
+                bandit, games, mock(BatchAlertService.class), Runnable::run);
         try {
             draws.save(Draw.builder().game(game).drawDate(firstDate).source("ADMIN")
                     .mainNumbers(List.of(1, 2, 3, 4, 5, 6)).extraNumbers(List.of(7)).createdAt(created).build());
