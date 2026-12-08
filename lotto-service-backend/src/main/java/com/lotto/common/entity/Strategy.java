@@ -48,6 +48,12 @@ public class Strategy {
     @Column(name = "reason", length = 300)
     private String reason;
 
+    @Column(name = "reason_ja", length = 600)
+    private String reasonJa;
+
+    @Column(name = "reason_en", length = 600)
+    private String reasonEn;
+
     @Column(name = "model", length = 60, nullable = false)
     private String model;
 
@@ -89,6 +95,12 @@ public class Strategy {
 
     @Column(name = "created_at", nullable = false, secondPrecision = 3)
     private LocalDateTime createdAt;
+
+    public void updateExplanation(final String reason, final String reasonJa, final String reasonEn) {
+        this.reason = reason;
+        this.reasonJa = reasonJa;
+        this.reasonEn = reasonEn;
+    }
 
     public void recordScore(
             final BigDecimal main, final BigDecimal extra, final byte bestRank, final LocalDateTime at) {

@@ -208,10 +208,19 @@ lotto:
     concurrency: 1
     retry: { max-attempts: 2, backoff: 30s }
     prompt: classpath:prompts/strategy.txt
+    translate-prompt: classpath:prompts/translate.txt
+    explain-prompt: classpath:prompts/explain.txt
     summary-top-numbers: 5
     feedback-draws: 10
     debug-response-chars: 300
-    bounds: { min-weight: 0, max-weight: 1, min-window: 5, max-window: 50, max-reason-chars: 200 }
+    bounds:
+      min-weight: 0
+      max-weight: 1
+      min-window: 5
+      max-window: 50
+      max-reason-chars: 200
+      max-translation-chars: 600
+      max-explanation-chars: 300
     defaults: { cold-weight: 0.5, hot-weight: 0.5, recent-window: 10, model: fallback }
     bandit:
       enabled: true
@@ -309,5 +318,6 @@ lotto:
       admin-chat-message: '/api/admin/chat/messages/{id}'
       admin-chat-bans: /api/admin/chat/bans
       admin-collect: /api/admin/collect
+      admin-batch: /api/admin/batch
       admin-draws: /api/admin/draws
       admin-collect-status: /api/admin/collect/status

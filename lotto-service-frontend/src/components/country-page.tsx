@@ -154,10 +154,13 @@ async function Recommendations({ game }: { game: Game }) {
 const extraLabel = (messages: Messages, game: Game) =>
   game.rule.extra.pool === "SAME" ? messages.bonusNumbers : messages.extraNumbers;
 
-// 백엔드 설명 원문은 한국어다. 한국어 페이지는 원문을, 다른 언어는 숫자로 그 언어 문장을 만든다 (U-10).
 function reason(messages: Messages, strategy: Recommendation["strategy"]) {
   if (messages.lang === "ko") {
     return strategy.reason;
+  }
+  const translated = messages.lang === "ja" ? strategy.reasonJa : strategy.reasonEn;
+  if (translated?.trim()) {
+    return translated;
   }
   const { replayDraws, armHitRate, randomHitRate } = strategy;
   if (replayDraws != null && armHitRate != null && randomHitRate != null) {

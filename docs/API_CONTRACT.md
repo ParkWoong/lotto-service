@@ -19,7 +19,7 @@
 | 400 | `INVALID_REQUEST` | 검증 실패 (`count` 범위, 생일 형식, 이름 길이, 알 수 없는 algorithm, 번호 범위 등) |
 | 401 | `UNAUTHORIZED` | 관리자 토큰 |
 | 404 | `NOT_FOUND` | 게임 · 회차 · 추천 없음 |
-| 409 | `CONFLICT` | 이미 있는 회차를 다른 번호로 직접 입력 |
+| 409 | `CONFLICT` | 이미 있는 회차를 다른 번호로 직접 입력하거나 수동 배치 요청 시 배치 실행 중 |
 | 500 | `INTERNAL_ERROR` | 그 밖의 오류 (내부 메시지는 응답에 넣지 않음) |
 
 `message`는 `messages.properties`의 한국어 문구.
@@ -139,13 +139,16 @@ AI vs 랜덤 누적 성적 (A§6-4). 화면은 Phase 2, API는 Phase 1.
   "strategy": {
     "coldWeight": 0.2, "hotWeight": 0.3, "recentWindow": 5,
     "reason": "최근 5회 데이터에서 자주 나온 번호를 높게 반영했습니다.",
+    "reasonJa": "直近5回でよく出た番号に高い重みを付けました。",
+    "reasonEn": "Numbers that appeared often in the last five draws received higher weights.",
     "model": "qwen3.5:4b", "fallback": false, "createdAt": "2026-12-04T10:05:12.000Z",
     "replayDraws": 2160, "armHitRate": 0.1364, "randomHitRate": 0.139535
   },
   "sets": [ { "main": [2, 9, 15, 27, 33, 41], "extra": [] } ]
 }
 ```
-- `fallback=true`면 AI 연결 없이 선택한 후보 또는 기본값을 사용했고, `reason`은 설정 문구다. 화면 표시 방식은 T-018 및 A§6-3-1을 따른다.
+- `fallback=true`면 추천을 만들 때 AI 연결 없이 선택한 후보 또는 기본값을 사용했다.
+- `reason`은 한국어 설명이다. `reasonJa`와 `reasonEn`은 각각 일본어와 영어 번역이며, 아직 저장된 번역이 없으면 `null`이다. 일본어와 영어 화면은 해당 번역이 없으면 기존 수치 기반 문장을 표시한다.
 - `replayDraws`는 선택한 후보의 재생 회차 수다. `armHitRate`는 그 후보의 본번호 적중률, `randomHitRate`는 무작위 추첨의 본번호 기대 적중률이다. 적중률은 0~1 사이의 소수로 제공한다.
 - AI가 가중치를 조정해도 재생 통계는 선택한 후보를 기준으로 한다. 후보가 없거나 이 통계를 저장하기 전에 만든 전략이면 세 필드 모두 `null`이다.
 
@@ -157,6 +160,12 @@ AI vs 랜덤 누적 성적 (A§6-4). 화면은 Phase 2, API는 Phase 1.
 [ { "game": "loto6", "result": "SUCCESS", "inserted": 1, "latestDrawDate": "2026-12-03", "error": null } ]
 ```
 `result`: `SUCCESS`(새 회차 있음) · `NO_NEW`(실패 아님, A§8-3) · `FAILED`.
+
+### POST `/api/admin/batch`
+
+요청 본문 없이 호출한다. `202 Accepted`는 배치를 백그라운드에 등록했다는 뜻이며 응답 본문은 비어 있다. 정기 또는 수동 배치가 이미 실행 중이면 `409 CONFLICT`를 반환한다.
+
+전체 게임의 수집 → 지연 확인 → 판정 · 집계 → 후보 재생 → 다음 회차 추천 준비를 실행한다. 다음 회차 전략이 이미 있으면 가중치, 최근 회차 기준, 추천 번호를 유지하며 AI가 활성화된 경우 설명과 번역을 갱신한다. 새 설명을 만들지 못하면 기존 설명을 유지한다. 정기 배치는 기존 설명의 누락된 번역만 다시 시도한다.
 
 ### POST `/api/admin/draws` — 직접 입력 (예비 수단)
 ```json

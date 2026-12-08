@@ -1,0 +1,3 @@
+ALTER TABLE strategy
+    ADD COLUMN reason_ja VARCHAR(600) NULL,
+    ADD COLUMN reason_en VARCHAR(600) NULL;

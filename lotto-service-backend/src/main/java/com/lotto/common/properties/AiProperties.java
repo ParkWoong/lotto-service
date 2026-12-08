@@ -23,6 +23,8 @@ public record AiProperties(
         int concurrency,
         Retry retry,
         Resource prompt,
+        Resource translatePrompt,
+        Resource explainPrompt,
         int summaryTopNumbers,
         int feedbackDraws,
         int debugResponseChars,
@@ -35,7 +37,8 @@ public record AiProperties(
             int setsPerDraw, long seed, BigDecimal refineWeightDelta, int refineWindowDelta, int summaryArms) {
     }
 
-    public record Bounds(BigDecimal minWeight, BigDecimal maxWeight, int minWindow, int maxWindow, int maxReasonChars) {
+    public record Bounds(BigDecimal minWeight, BigDecimal maxWeight, int minWindow, int maxWindow,
+                         int maxReasonChars, int maxTranslationChars, int maxExplanationChars) {
     }
 
     public record Defaults(BigDecimal coldWeight, BigDecimal hotWeight, int recentWindow, String model) {

@@ -398,6 +398,8 @@ class LottoApplicationTest {
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
         mvc.perform(post(DRAWS_URL))
                 .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/admin/batch"))
+                .andExpect(status().isUnauthorized());
         mvc.perform(get(STATUS_URL).header(TOKEN_HEADER, "invalid"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/admin/unknown"))
@@ -558,7 +560,7 @@ class LottoApplicationTest {
         final LocalDate secondDate = firstDate.plusWeeks(1);
         final LocalDateTime created = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         final LottoBatchService batch = new LottoBatchService(mock(CollectService.class), grading, recommendations,
-                bandit, games);
+                bandit, games, Runnable::run);
         try {
             draws.save(Draw.builder().game(game).drawDate(firstDate).source("ADMIN")
                     .mainNumbers(List.of(1, 2, 3, 4, 5, 6)).extraNumbers(List.of(7)).createdAt(created).build());
@@ -792,11 +794,20 @@ class LottoApplicationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.drawDate").value(strategy.getDrawDate().toString()))
                 .andExpect(jsonPath("$.strategy.fallback").value(true))
+                .andExpect(jsonPath("$.strategy.reasonJa").value(nullValue()))
+                .andExpect(jsonPath("$.strategy.reasonEn").value(nullValue()))
                 .andExpect(jsonPath("$.strategy.replayDraws").value(nullValue()))
                 .andExpect(jsonPath("$.strategy.armHitRate").value(nullValue()))
                 .andExpect(jsonPath("$.strategy.randomHitRate").value(nullValue()))
                 .andExpect(jsonPath("$.strategy.createdAt", endsWith("Z")))
                 .andExpect(jsonPath("$.sets.length()").value(5));
+
+        strategy.updateExplanation("전략 설명", "戦略の説明", "Strategy explanation");
+        strategies.save(strategy);
+        mvc.perform(get(route + "/recommendations"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.strategy.reasonJa").value("戦略の説明"))
+                .andExpect(jsonPath("$.strategy.reasonEn").value("Strategy explanation"));
     }
 
     @Test

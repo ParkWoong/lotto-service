@@ -73,7 +73,9 @@ export type Recommendation = PickSets & {
     coldWeight: number;
     hotWeight: number;
     recentWindow: number;
-    reason: string;
+    reason: string | null;
+    reasonJa: string | null;
+    reasonEn: string | null;
     model: string | null;
     fallback: boolean;
     createdAt: string;

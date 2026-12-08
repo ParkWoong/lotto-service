@@ -5,12 +5,15 @@ import com.lotto.common.collector.DrawInput;
 import com.lotto.common.entity.AiStatus;
 import com.lotto.common.entity.CollectStatus;
 import com.lotto.common.entity.Draw;
+import com.lotto.common.exception.ErrorCode;
+import com.lotto.common.exception.LottoException;
 import com.lotto.common.properties.GameProperties;
 import com.lotto.common.repository.AiStatusRepository;
 import com.lotto.common.repository.CollectStatusRepository;
 import com.lotto.common.service.CollectService;
 import com.lotto.common.service.CollectService.CollectResult;
 import com.lotto.common.service.CollectService.ManualResult;
+import com.lotto.common.service.LottoBatchService;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -43,6 +46,15 @@ public class AdminController {
     private final CollectStatusRepository statuses;
     private final AiStatusRepository aiStatuses;
     private final ChatHandler chat;
+    private final LottoBatchService batch;
+
+    @PostMapping("${lotto.api.path.admin-batch}")
+    public ResponseEntity<Void> startBatch() {
+        if (!batch.startManual()) {
+            throw new LottoException(ErrorCode.CONFLICT, "error.batch-running");
+        }
+        return ResponseEntity.accepted().build();
+    }
 
     @PostMapping("${lotto.api.path.admin-collect}")
     public List<CollectResult> collect(@RequestBody(required = false) final CollectRequest request) {

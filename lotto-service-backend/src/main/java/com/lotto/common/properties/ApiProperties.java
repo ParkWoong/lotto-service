@@ -27,6 +27,7 @@ public record ApiProperties(
             String picks,
             String recommendations,
             String adminCollect,
+            String adminBatch,
             String adminDraws,
             String adminCollectStatus,
             String japan,

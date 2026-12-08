@@ -30,6 +30,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
@@ -40,6 +41,8 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -52,13 +55,16 @@ import org.springframework.boot.test.context.ConfigDataApplicationContextInitial
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.data.domain.Limit;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import reactor.core.publisher.Mono;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -93,7 +99,17 @@ class OllamaStrategyTest {
                             {"models":[{"name":"test-model","model":"test-model","size":123}]}
                             """));
                     server.createContext(ai.path(), exchange -> {
-                        requests.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+                        final String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                        requests.add(body);
+                        final JsonNode request = MAPPER.readTree(body);
+                        if ("text".equals(request.path("format").path("required").get(0).stringValue())) {
+                            final String prompt = request.path("messages").get(0).path("content").stringValue();
+                            final String text = prompt.contains("Japanese") ? "  戦略の説明  " : "  Strategy explanation  ";
+                            final String content = scenario == Scenario.NORMAL
+                                    ? MAPPER.writeValueAsString(Map.of("text", text)) : "{}";
+                            respond(exchange, chatResponse(content));
+                            return;
+                        }
                         if (scenario != Scenario.TIMEOUT) {
                             final String content = switch (scenario) {
                                 case OUT_OF_RANGE -> DECISION.replace("0.2", "1.2");
@@ -124,6 +140,7 @@ class OllamaStrategyTest {
                         when(strategies.save(any(Strategy.class))).thenAnswer(call -> {
                             final Strategy strategy = call.getArgument(0);
                             ReflectionTestUtils.setField(strategy, "id", 1L);
+                            when(strategies.findById(1L)).thenReturn(Optional.of(strategy));
                             return strategy;
                         });
                         final DrawRepository draws = mock(DrawRepository.class);
@@ -160,11 +177,22 @@ class OllamaStrategyTest {
                             assertThat(strategy.getHotWeight()).isEqualByComparingTo("0.3");
                             assertThat(strategy.getRecentWindow()).isEqualTo((short) 5);
                             assertThat(strategy.getReason()).isEqualTo("전략 설명");
+                            assertThat(strategy.getReasonJa()).isEqualTo("戦略の説明");
+                            assertThat(strategy.getReasonEn()).isEqualTo("Strategy explanation");
                             assertThat(strategy.getTotalDurationMs()).isEqualTo(12);
                             assertThat(strategy.getLoadDurationMs()).isEqualTo(2);
                             assertThat(strategy.getEvalCount()).isEqualTo(17);
                             verify(status).recordSuccess(any());
                             assertRequest(requests.element(), ai);
+                            assertThat(requests.stream().skip(1).map(MAPPER::readTree)).allSatisfy(request -> {
+                                assertThat(request.path("model").stringValue()).isEqualTo(ai.model());
+                                assertThat(request.path("think").isBoolean()).isTrue();
+                                assertThat(request.path("think").booleanValue()).isFalse();
+                                assertThat(request.path("format").path("properties").path("text").path("maxLength")
+                                        .intValue()).isEqualTo(600);
+                                assertThat(request.path("messages").get(0).path("content").stringValue())
+                                        .contains("전략 설명");
+                            });
                         } else {
                             assertThat(strategy.isFallback()).isTrue();
                             assertThat(strategy.getFallbackReason()).isEqualTo(scenario.failure.name());
@@ -172,18 +200,21 @@ class OllamaStrategyTest {
                             assertThat(strategy.getHotWeight()).isEqualByComparingTo("0.5");
                             assertThat(strategy.getRecentWindow()).isEqualTo((short) 10);
                             assertThat(strategy.getReason()).isEqualTo("기본 가중치를 사용했습니다.");
+                            assertThat(strategy.getReasonJa()).isNull();
+                            assertThat(strategy.getReasonEn()).isNull();
                             verify(status).recordFailure(any(), any());
                         }
 
                         if (scenario == Scenario.CONNECTION_REFUSED) {
-                            assertThat(attempts).containsExactly(ai.healthPath(), ai.healthPath());
+                            assertThat(attempts).containsExactly(ai.healthPath(), ai.healthPath(),
+                                    ai.path(), ai.path(), ai.path(), ai.path());
                             assertThat(requests).isEmpty();
                         } else if (scenario == Scenario.TIMEOUT) {
-                            assertThat(attempts).containsExactly(ai.healthPath(), ai.path(), ai.path());
-                            assertThat(requests).hasSize(2);
+                            assertThat(attempts).containsExactly(ai.healthPath(), ai.path(), ai.path(), ai.path(), ai.path());
+                            assertThat(requests).hasSize(4);
                         } else {
-                            assertThat(attempts).containsExactly(ai.healthPath(), ai.path());
-                            assertThat(requests).hasSize(1);
+                            assertThat(attempts).containsExactly(ai.healthPath(), ai.path(), ai.path(), ai.path());
+                            assertThat(requests).hasSize(3);
                         }
                     } finally {
                         if (scenario != Scenario.CONNECTION_REFUSED) {
@@ -191,6 +222,85 @@ class OllamaStrategyTest {
                         }
                     }
                 });
+    }
+
+    @Test
+    void rejectsInvalidTranslationContent() {
+        CONFIG.run(context -> {
+            final AiProperties ai = context.getBean(AiProperties.class);
+            for (final String content : List.of("{", "null", "{\"text\":42}", "{\"text\":\"  \"}",
+                    "{\"text\":\"ok\"} {}", "{\"text\":\"" + "a".repeat(601) + "\"}")) {
+                final WebClient.Builder builder = WebClient.builder().exchangeFunction(request ->
+                        Mono.just(ClientResponse.create(HttpStatus.OK).body(chatResponse(content)).build()));
+                final OllamaClient client = new OllamaClient(builder, MAPPER, ai);
+
+                assertThat(client.translate(GAME, DATE, Locale.ENGLISH, "설명")).as(content).isEmpty();
+            }
+        });
+    }
+
+    @Test
+    void manualRefreshUpdatesOnlyExplanationAndKeepsItWhenOllamaFails() {
+        CONFIG.run(context -> {
+            final OllamaClient ollama = mock(OllamaClient.class);
+            final StrategyRepository strategies = mock(StrategyRepository.class);
+            final PickRepository picks = mock(PickRepository.class);
+            final Strategy existing = Strategy.builder().id(1L).game(GAME).drawDate(DATE)
+                    .coldWeight(new BigDecimal("0.25")).hotWeight(new BigDecimal("0.5")).recentWindow((short) 10)
+                    .reason("이전 설명").reasonJa("旧").reasonEn("Old").replayDraws(10)
+                    .armHitRate(new BigDecimal("0.125")).randomHitRate(new BigDecimal("0.1")).build();
+            when(strategies.findByGameAndDrawDate(GAME, DATE)).thenReturn(Optional.of(existing));
+            when(strategies.findById(1L)).thenReturn(Optional.of(existing));
+            when(ollama.explain(any(), anyString(), any())).thenReturn(Optional.of("새 설명"), Optional.empty());
+            when(ollama.translate(GAME, DATE, Locale.JAPANESE, "새 설명")).thenReturn(Optional.of("新しい説明"));
+            when(ollama.translate(GAME, DATE, Locale.ENGLISH, "새 설명")).thenReturn(Optional.empty(),
+                    Optional.of("New explanation"));
+
+            final StrategyService service = service(context.getBean(AiProperties.class),
+                    context.getBean(PickProperties.class), ollama, strategies, picks,
+                    mock(AiStatusRepository.class), mock(DrawRepository.class), mock(DrawPickStatsRepository.class));
+
+            assertThat(service.prepareNext(GAME, true)).isSameAs(existing);
+            assertThat(existing.getReason()).isEqualTo("새 설명");
+            assertThat(existing.getReasonJa()).isEqualTo("新しい説明");
+            assertThat(existing.getReasonEn()).isNull();
+
+            assertThat(service.prepareNext(GAME, true).getReason()).isEqualTo("새 설명");
+            assertThat(existing.getReasonEn()).isEqualTo("New explanation");
+            assertThat(existing.getColdWeight()).isEqualByComparingTo("0.25");
+            assertThat(existing.getHotWeight()).isEqualByComparingTo("0.5");
+            assertThat(existing.getRecentWindow()).isEqualTo((short) 10);
+            assertThat(existing.getReplayDraws()).isEqualTo(10);
+            verify(ollama).translate(GAME, DATE, Locale.JAPANESE, "새 설명");
+            verifyNoInteractions(picks);
+        });
+    }
+
+    @Test
+    void scheduledPreparationRetriesOnlyTheMissingTranslation() {
+        CONFIG.run(context -> {
+            final OllamaClient ollama = mock(OllamaClient.class);
+            final StrategyRepository strategies = mock(StrategyRepository.class);
+            final PickRepository picks = mock(PickRepository.class);
+            final PickProperties pickProperties = context.getBean(PickProperties.class);
+            final Strategy existing = Strategy.builder().id(1L).game(GAME).drawDate(DATE)
+                    .reason("원문").reasonJa("既存の説明").build();
+            when(strategies.findByGameAndDrawDate(GAME, DATE)).thenReturn(Optional.of(existing));
+            when(strategies.findById(1L)).thenReturn(Optional.of(existing));
+            when(picks.countByStrategyIdAndAlgorithm(1L, "WEIGHTED_AI")).thenReturn(pickProperties.maxCount());
+            when(ollama.translate(GAME, DATE, Locale.ENGLISH, "원문")).thenReturn(Optional.of("Explanation"));
+            final StrategyService service = service(context.getBean(AiProperties.class), pickProperties, ollama,
+                    strategies, picks, mock(AiStatusRepository.class), mock(DrawRepository.class),
+                    mock(DrawPickStatsRepository.class));
+
+            final Strategy strategy = service.prepareNext(GAME);
+
+            assertThat(strategy.getReason()).isEqualTo("원문");
+            assertThat(strategy.getReasonJa()).isEqualTo("既存の説明");
+            assertThat(strategy.getReasonEn()).isEqualTo("Explanation");
+            verify(ollama).translate(GAME, DATE, Locale.ENGLISH, "원문");
+            verifyNoMoreInteractions(ollama);
+        });
     }
 
     @Test
@@ -384,6 +494,12 @@ class OllamaStrategyTest {
             exchange.sendResponseHeaders(200, body.length);
             exchange.getResponseBody().write(body);
         }
+    }
+
+    private static String chatResponse(final String content) {
+        return """
+                {"done":true,"message":{"content":%s}}
+                """.formatted(MAPPER.writeValueAsString(content));
     }
 
     private enum Scenario {

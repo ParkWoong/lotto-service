@@ -43,6 +43,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -86,12 +87,18 @@ public class StrategyService {
     private final SecureRandom random = new SecureRandom();
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public synchronized Strategy prepareNext(final String game) {
+    public Strategy prepareNext(final String game) {
+        return prepareNext(game, false);
+    }
+
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public synchronized Strategy prepareNext(final String game, final boolean refreshExplanation) {
         final LocalDate date = schedule.nextDrawDate(game);
         final Strategy existing = strategies.findByGameAndDrawDate(game, date).orElse(null);
         if (existing != null
-                && picks.countByStrategyIdAndAlgorithm(existing.getId(), WEIGHTED_AI) >= pickProperties.maxCount()) {
-            return existing;
+                && (refreshExplanation
+                || picks.countByStrategyIdAndAlgorithm(existing.getId(), WEIGHTED_AI) >= pickProperties.maxCount())) {
+            return updateExplanation(existing, refreshExplanation);
         }
 
         final Rule rule = rules.ruleAt(game, date);
@@ -104,7 +111,44 @@ public class StrategyService {
         final RequestedStrategy requested = existing != null ? null : request(game, date, rule, history);
         final Prepared prepared = transaction.execute(status -> persist(game, date, history, requested, started));
         alerts.send(prepared.notice());
-        return prepared.strategy();
+        return updateExplanation(prepared.strategy(), false);
+    }
+
+    private Strategy updateExplanation(final Strategy strategy, final boolean refreshExplanation) {
+        if (!ai.enabled()) {
+            return strategy;
+        }
+        final String game = strategy.getGame();
+        final LocalDate date = strategy.getDrawDate();
+        final String refreshed = refreshExplanation
+                ? ollama.explain(strategy, rules.game(game).name(), rules.ruleAt(game, date)).orElse(null) : null;
+        final String reason = refreshed == null ? strategy.getReason() : refreshed;
+        if (reason == null || reason.isBlank()) {
+            return strategy;
+        }
+
+        final String previousJa = refreshed == null ? strategy.getReasonJa() : null;
+        final String previousEn = refreshed == null ? strategy.getReasonEn() : null;
+        final String ja = translateMissing(game, date, Locale.JAPANESE, reason, previousJa);
+        final String en = translateMissing(game, date, Locale.ENGLISH, reason, previousEn);
+        if (refreshed == null && Objects.equals(previousJa, ja) && Objects.equals(previousEn, en)) {
+            return strategy;
+        }
+
+        // 외부 호출이 끝난 뒤 현재 행을 다시 읽어 설명 필드만 갱신한다.
+        return transaction.execute(status -> strategies.findById(strategy.getId())
+                .filter(saved -> Objects.equals(saved.getReason(), strategy.getReason()))
+                .map(saved -> {
+                    saved.updateExplanation(reason, ja, en);
+                    return saved;
+                })
+                .orElse(strategy));
+    }
+
+    private String translateMissing(final String game, final LocalDate date, final Locale language,
+                                    final String reason, final String previous) {
+        return previous != null && !previous.isBlank() ? previous
+                : ollama.translate(game, date, language, reason).orElse(previous);
     }
 
     private RequestedStrategy request(

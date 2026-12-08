@@ -1,19 +1,26 @@
 package com.lotto.common.ai;
 
+import com.lotto.common.entity.Strategy;
 import com.lotto.common.properties.AiProperties;
 import com.lotto.common.properties.AiProperties.Bounds;
+import com.lotto.common.properties.GameProperties.Rule;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.stereotype.Component;
@@ -83,10 +90,7 @@ public class OllamaClient {
                   promptChars : {}""", game, drawDate, properties.model(), prompt.length());
         final Response response;
         try {
-            response = decode(exchange(client.post()
-                    .uri(properties.url().resolve(properties.path()))
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .bodyValue(request(prompt)), "chat"), Response.class);
+            response = chat(strategyRequest(prompt), "chat");
         } catch (final RuntimeException error) {
             return Result.fallback(failure(error));
         }
@@ -96,10 +100,7 @@ public class OllamaClient {
             return Result.fallback(Failure.INVALID_RESPONSE);
         }
         final String content = response.message().content();
-        if (log.isDebugEnabled()) {
-            log.debug("[AI] 응답 원문: {}", content.substring(0,
-                    Math.min(content.length(), properties.debugResponseChars())));
-        }
+        debugContent(content);
 
         final Integer totalMs = milliseconds(response.totalDuration());
         final Integer loadMs = milliseconds(response.loadDuration());
@@ -108,6 +109,96 @@ public class OllamaClient {
             return new Result(validate(content), null, totalMs, loadMs, tokens);
         } catch (final JacksonException | IllegalArgumentException error) {
             return new Result(null, Failure.INVALID_RESPONSE, totalMs, loadMs, tokens);
+        }
+    }
+
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public synchronized Optional<String> translate(
+            final String game, final LocalDate date, final Locale language, final String reason) {
+        final int limit = properties.bounds().maxTranslationChars();
+        return requestText(game, date, language.toLanguageTag(), "text", limit, properties.translatePrompt(),
+                language.getDisplayLanguage(Locale.ENGLISH), limit, reason);
+    }
+
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public synchronized Optional<String> explain(final Strategy strategy, final String gameName, final Rule rule) {
+        final int limit = properties.bounds().maxExplanationChars();
+        return requestText(strategy.getGame(), strategy.getDrawDate(), Locale.KOREAN.toLanguageTag(),
+                "reason", limit, properties.explainPrompt(),
+                gameName, rule.main().count(), rule.main().min(), rule.main().max(),
+                rule.extra().count(), rule.extra().min(), rule.extra().max(), rule.extra().pool(),
+                strategy.getColdWeight(), strategy.getHotWeight(), strategy.getRecentWindow(),
+                strategy.getReplayDraws(), strategy.getArmHitRate(), strategy.getRandomHitRate(), limit);
+    }
+
+    private Optional<String> requestText(
+            final String game, final LocalDate date, final String language, final String field,
+            final int limit, final Resource template, final Object... arguments) {
+        if (!properties.enabled()) {
+            return Optional.empty();
+        }
+        final long started = System.nanoTime();
+        String text = null;
+        Failure reason = null;
+        Response response = null;
+        try {
+            final String prompt = String.format(Locale.ROOT, template.getContentAsString(StandardCharsets.UTF_8),
+                    arguments);
+            log.info("""
+
+                    [AI] 설명문 요청
+                      game        : {}
+                      draw        : {}
+                      language    : {}
+                      model       : {}
+                      promptChars : {}""", game, date, language, properties.model(), prompt.length());
+            response = chat(request(prompt, false,
+                    Map.of(field, Map.of("type", "string", "maxLength", limit)), List.of(field)), field);
+            if (response == null || !response.done() || response.message() == null
+                    || response.message().content() == null) {
+                throw new IllegalArgumentException();
+            }
+            final String content = response.message().content();
+            debugContent(content);
+            final JsonNode root = decode(content, JsonNode.class);
+            final JsonNode value = root.path(field);
+            if (!root.isObject() || !value.isString()) {
+                throw new IllegalArgumentException();
+            }
+            final String trimmed = value.stringValue().strip();
+            if (trimmed.isBlank() || trimmed.codePointCount(0, trimmed.length()) > limit) {
+                throw new IllegalArgumentException();
+            }
+            text = trimmed;
+        } catch (final IOException | RuntimeException error) {
+            reason = failure(error);
+        }
+
+        log.info("""
+
+                [AI] 설명문 결과
+                  game     : {}
+                  draw     : {}
+                  language : {}
+                  elapsed  : {}ms
+                  tokens   : {}
+                  fallback : {}
+                  reason   : {}""", game, date, language, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started),
+                response == null ? null : response.evalCount(), reason != null, reason);
+        return Optional.ofNullable(text);
+    }
+
+    private Response chat(final Map<String, Object> request, final String operation) {
+        return decode(exchange(client.post()
+                .uri(properties.url().resolve(properties.path()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(request), operation), Response.class);
+    }
+
+    private void debugContent(final String content) {
+        if (log.isDebugEnabled()) {
+            log.debug("[AI] 응답 원문: {}", content.substring(0,
+                    Math.min(content.length(), properties.debugResponseChars())));
         }
     }
 
@@ -142,7 +233,7 @@ public class OllamaClient {
         return response.block();
     }
 
-    private Map<String, Object> request(final String prompt) {
+    private Map<String, Object> strategyRequest(final String prompt) {
         final Bounds bounds = properties.bounds();
         final Map<String, Object> weight = Map.of("type", "number", "minimum", bounds.minWeight(),
                 "maximum", bounds.maxWeight());
@@ -151,13 +242,17 @@ public class OllamaClient {
                 "hot_weight", weight,
                 "recent_window", Map.of("type", "integer", "minimum", bounds.minWindow(), "maximum", bounds.maxWindow()),
                 "reason", Map.of("type", "string", "maxLength", bounds.maxReasonChars()));
+        return request(prompt, properties.think(), fields, List.of("cold_weight", "hot_weight", "recent_window", "reason"));
+    }
+
+    private Map<String, Object> request(final String prompt, final boolean think,
+                                        final Map<String, Object> fields, final List<String> required) {
         final Duration keepAlive = properties.keepAlive();
         final String keepAliveValue = keepAlive.equals(Duration.ofMinutes(keepAlive.toMinutes()))
                 ? keepAlive.toMinutes() + "m" : keepAlive.toMillis() + "ms";
-        return Map.of("model", properties.model(), "stream", false, "think", properties.think(),
+        return Map.of("model", properties.model(), "stream", false, "think", think,
                 "keep_alive", keepAliveValue, "options", Map.of("temperature", properties.temperature()),
-                "format", Map.of("type", "object", "properties", fields,
-                        "required", List.of("cold_weight", "hot_weight", "recent_window", "reason")),
+                "format", Map.of("type", "object", "properties", fields, "required", required),
                 "messages", List.of(Map.of("role", "user", "content", prompt)));
     }
 

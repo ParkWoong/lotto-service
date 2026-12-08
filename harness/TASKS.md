@@ -420,3 +420,9 @@
 
 - **번역:** 전략 설명(`reason`, 한국어)을 만든 직후 같은 Ollama(4b)로 ja · en 번역 → `strategy`에 저장(Flyway 새 버전). 실패하면 비워두고 다음 배치에서 다시 시도. 화면은 번역이 있으면 그 언어로, 없으면 지금처럼 숫자로 만든 문장.
 - **수동 배치:** `POST /api/admin/batch` (기존 관리자 토큰). 수집 → 집계 → 다음 회차 전략 준비. 이미 있는 다음 회차 전략은 가중치 · 번호는 그대로 두고 **설명문과 번역만 새로 만든다**(사용자 결정). Cloudflare 응답 제한(100초) 때문에 비동기 202, 실행 중이면 409. 21:00 배치와 겹치지 않게 한다.
+
+### T-023 결과 — DONE (2026-12-08)
+
+- **Codex 구현:** V4(`reason_ja` · `reason_en` VARCHAR(600)), `OllamaClient#translate` · `#explain`(JSON 스키마 강제, 실패 시 빈 값), `prompts/translate.txt` · `explain.txt`, `StrategyService#prepareNext(game, refreshExplanation)` — 트랜잭션 밖에서 호출 후 설명 필드만 갱신, `LottoBatchService` 실행 가드(`AtomicBoolean`) 하나로 정기 · 수동 공유, `POST /api/admin/batch` 202 / 409, 추천 API `reasonJa` · `reasonEn`, 화면은 번역 있으면 사용.
+- **확인:** `./gradlew build` **102/102**. 로컬 DB V4 적용. 미니 PC 4b로 수동 배치: 토큰 없음 401 · 첫 호출 202 · 중복 409, AI 호출 27번 실패 0, **전체 14분 26초(호출당 약 30초)**. 다음 회차 전략 10개 모두 ja · en 저장, `/ja` · `/en` · `/ko` 화면에 각 언어 설명 표시.
+- **남은 점:** 4b 설명이 가끔 사실과 다른 문장을 만든다(예: "추가번호는 최근 10회 패턴으로 선택"), 일본어는 본번호를 `当選番号`로 옮기기도 함 → 프롬프트 다듬기 후보.
