@@ -400,3 +400,11 @@
 - **Claude 리뷰 · 수정:** compose 프로젝트 이름 `lotto-prod` 고정. DEPLOY.md 불일치 3건은 문서 커밋에서 정리. `.gitignore`에 `*.sql.gz` · `deploy/.last-tag`.
 - **확인한 것:** `./gradlew build` **97/97**, `tsc` · `lint` · `next build`(standalone `server.js` 생성), `docker compose config` 통과, **운영 이미지 2개 Docker 빌드 성공**(확인 뒤 삭제).
 - **안 한 것 (사용자 결정 "맥에서는 운영을 띄우지 않아도 괜찮아"):** 맥에서 compose 기동 · health · 번호 생성 · 채팅 IP 제한 · `backup.ps1` → 빈 DB `restore.ps1`. 맥에 pwsh 없음. → **DEPLOY §10 4~5단계에서 미니 PC로 처음 확인**한다 (README 절차대로).
+
+### T-021 결과 — DONE (2026-12-08): 미니 PC 첫 운영 배포
+
+- **배포:** `deploy.ps1` → `d2408cb` 이미지 빌드, mysql · backend · frontend · cloudflared 모두 healthy. `deploy/.last-tag` 기록.
+- **복원:** 백엔드가 처음 뜨며 만든 행(Flyway 3 · `ai_status` 1)이 있어 `restore.ps1`이 거부 → 백업과 Flyway V1~V3 체크섬 일치 확인 후 사용자 승인으로 `lotto` DB를 비우고 `restore.ps1` 실행. 결과: loto6 2,161 · loto7 706 · lotto645 1,253 · MM 2,563 · PB 2,034 · 호주 5게임 각 10, pick 147 · strategy 11. 백엔드 Flyway 검증 통과.
+- **외부 확인:** `/ko` · `/ja` · `/en` · `robots.txt` · `sitemap.xml` 200, `/api/games` · `/api/korea/lotto645/draws/latest`(1253회) 정상, `/ws/chat`은 프론트로(백엔드 미노출), `/api/actuator` · `/api/v3/api-docs` 404.
+- **보안 점검:** 호스트에 열린 앱 포트는 `127.0.0.1:3000` · `127.0.0.1:8080`뿐, MySQL은 호스트 포트 없음, 응답 헤더에 원본 IP 없음(`Server: cloudflare`). 단 **Ollama가 `0.0.0.0:11434`에 떠 있고 Windows 방화벽에 `ollama.exe` 공용 프로필 전체 허용 규칙 2개** → 같은 Wi-Fi에서 인증 없이 접근 가능. 'Ollama - Tailscale only' 규칙만 남길 것.
+- **남은 것 (DEPLOY §7-4 · §10):** WAF `/api/admin` 차단(현재 외부에서 401 — 토큰만으로 보호), Rate limiting, Always Use HTTPS(현재 http 200), Ollama 방화벽 정리, 재부팅 시험, 21:00 배치 확인, `BACKUP_DIR`을 Google Drive 경로로.

@@ -13,7 +13,7 @@ flowchart LR
 
     subgraph PC[미니 PC · Windows 11 · N100 · 16GB]
         subgraph D[Docker Desktop · WSL2]
-            CFD[cloudflared] -->|/api · /ws| BE[backend :8080]
+            CFD[cloudflared] -->|/api| BE[backend :8080]
             CFD -->|그 외| FE[frontend :3000]
             FE -->|서버 렌더링| BE
             BE --> DB[(mysql 8.4)]
@@ -161,9 +161,10 @@ AI 추천 · 전략(`strategy`, AI `pick`)은 영구 보관 데이터라 다시 
 3. Public Hostname (위에서부터 매칭):
    | 호스트 | 경로 | 서비스 |
    |---|---|---|
-   | `<도메인>` | `^/(api\|ws)/` | `http://backend:8080` |
+   | `<도메인>` | `/api/*` | `http://backend:8080` |
    | `<도메인>` | (나머지) | `http://frontend:3000` |
-   WebSocket은 Tunnel이 그대로 지원한다. 브라우저 채팅 주소는 `wss://<도메인>/ws/chat`.
+   **`/ws`는 열지 않는다 (U-14).** 채팅은 화면에서 빠져 있어 백엔드 채팅 엔드포인트를 외부에 노출하지 않는다. `/ws/*`는 나머지 규칙을 타고 프론트로 가 404. 채팅을 되살릴 때만 `/ws/*` → `http://backend:8080`을 `/api/*` 바로 아래에 추가한다(Tunnel은 WebSocket을 그대로 지원).
+   운영 도메인은 `www.everylottoai.com` (2026-12-08 연결).
 4. 보안 규칙 (무료 플랜 범위):
    - **WAF 사용자 규칙:** 경로가 `/api/admin`으로 시작하면 **차단**. 관리자 API는 미니 PC 안(`localhost`) 또는 Tailscale 원격 접속으로만 쓴다 (백엔드 `ADMIN_TOKEN` 검사는 그대로 유지).
    - **Rate limiting 규칙 1개:** 번호 생성 API에 IP당 10초 30회 등.
@@ -195,11 +196,11 @@ AI 추천 · 전략(`strategy`, AI `pick`)은 영구 보관 데이터라 다시 
 
 ## 10. 작업 순서 (체크리스트)
 
-1. [x] §9 코드 변경 (T-021). 맥에서는 이미지 빌드까지만 확인 — 실행 확인은 4~5단계에서 미니 PC로
+1. [x] §9 코드 변경 (T-021). 맥에서는 이미지 빌드까지만 확인 — 실행 확인은 2026-12-08 미니 PC에서 완료
 2. [ ] 미니 PC 기본 설정 §3, Ollama 상시 실행 §3-1
 3. [x] `dev` → `main` 병합 · push (사용자 승인, 2026-12-07 `2c8ef9e`) → 미니 PC에서 clone (`main`)
-4. [ ] `deploy/.env.secret` 준비 (Taildrop으로 받은 파일에 운영용 `DB_PASSWORD` · `MYSQL_ROOT_PASSWORD` · `ADMIN_TOKEN`을 새로 채움) → `docker compose up -d mysql` → `backup.ps1` 작업 스케줄러 등록 → Google Drive에 올라갔는지 확인 → `restore.ps1`로 복원 시험
-5. [ ] backend · frontend 올리기 → 미니 PC에서 `http://localhost:3000` 확인 → 관리자 수집으로 과거 회차 적재
-6. [ ] Cloudflare Tunnel · WAF §7 → LTE로 외부 확인
+4. [x] `deploy/.env.secret` 준비 (Taildrop으로 받은 파일에 운영용 `DB_PASSWORD` · `MYSQL_ROOT_PASSWORD` · `ADMIN_TOKEN`을 새로 채움) → `docker compose up -d mysql` → `backup.ps1` 작업 스케줄러 등록 → Google Drive에 올라갔는지 확인 → `restore.ps1`로 복원 시험
+5. [x] backend · frontend 올리기 → 미니 PC에서 `http://localhost:3000` 확인 → 관리자 수집으로 과거 회차 적재
+6. [ ] Cloudflare Tunnel · WAF §7 — Tunnel(`/api` · 나머지) 연결 · 외부 접속 확인 완료(2026-12-08). **WAF(`/api/admin` 차단) · Rate limiting · Always Use HTTPS는 미설정** → LTE로 외부 확인
 7. [ ] 재부팅 시험: 미니 PC를 껐다 켜서 **손대지 않고** 모든 것이 다시 뜨는지 (Ollama · Docker · 사이트 · 채팅)
 8. [ ] 다음 회차 배치(21:00)가 실제로 돌고 AI 추천이 저장되는지 확인

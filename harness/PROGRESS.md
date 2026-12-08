@@ -126,3 +126,9 @@
 
 - Dockerfile · compose · 배포/백업/복원 스크립트 · 채팅 실제 IP 완료. 97/97, 이미지 빌드 성공.
 - 실행 확인(health · 채팅 IP · 백업 → 복원)은 사용자 결정으로 맥에서 생략 → 미니 PC 첫 배포 때 확인.
+
+## T-021 운영 배포 — DONE (2026-12-08)
+
+- 미니 PC `deploy.ps1` 성공(`d2408cb`), 컨테이너 4개 healthy. 백업 복원(사용자 승인, 빈 DB 재생성 후 `restore.ps1`).
+- 외부 `https://www.everylottoai.com` 정상. Tunnel `/api` → backend:8080, 나머지 → frontend:3000 (U-14).
+- 미완: WAF · Rate limiting · Always Use HTTPS · Ollama 방화벽 정리 · 재부팅 시험 · 배치 확인.
