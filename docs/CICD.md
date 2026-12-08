@@ -21,7 +21,7 @@ GitHub main 병합
 | 2 | `pwsh -NoProfile -File C:\lotto-service\deploy\deploy.ps1` | 아래 §3 |
 
 - **1이 실패하면 2를 실행하지 않는다** (백업 없이 배포 금지).
-- **git pull은 Jenkins가 하지 않는다.** `deploy.ps1`이 운영 저장소 폴더(`C:\lotto-service`)에서 `git pull --ff-only origin main`을 직접 한다. Jenkins 작업은 소스 체크아웃 없이(또는 체크아웃을 쓰지 않고) 위 스크립트만 부른다.
+- **배포에 쓰는 git pull은 Jenkins가 아니라 `deploy.ps1`이 한다.** 운영 저장소 폴더(`C:\lotto-service`)에서 `git pull --ff-only origin main`. Jenkins 작업 공간에 받는 체크아웃은 **변경 감지(폴링)용**일 뿐 배포에 쓰지 않는다.
   - 이유: `deploy/.env.secret` · `deploy/.last-tag` · `.env.prod`가 운영 저장소 폴더에만 있다. Jenkins 작업 공간(`workspace/…`)에 따로 받은 소스로는 배포할 수 없다.
 - **실행되는 스크립트는 미니 PC 로컬 파일**이다 (`C:\lotto-service\deploy\*.ps1`). 단 PowerShell은 시작할 때 파일을 읽으므로, 이번 커밋에서 `deploy.ps1` 자체가 바뀌었다면 **바뀐 내용은 다음 배포부터** 적용된다.
 - 저장소 경로가 다르면 위 경로만 바꾼다.
@@ -71,17 +71,22 @@ GitHub main 병합
 ```groovy
 pipeline {
     agent any
-    options { disableConcurrentBuilds(); skipDefaultCheckout() }   // 체크아웃은 deploy.ps1이 한다
-    triggers { githubPush() }                                       // 폴링이면 pollSCM('H/5 * * * *')
+    options { disableConcurrentBuilds() }
+    triggers { pollSCM('H/5 * * * *') }   // 권장: 폴링. 웹훅이면 githubPush()
     stages {
-        stage('Backup') { steps { pwsh 'pwsh -NoProfile -File C:\\lotto-service\\deploy\\backup.ps1' } }
-        stage('Deploy') { steps { pwsh 'pwsh -NoProfile -File C:\\lotto-service\\deploy\\deploy.ps1' } }
+        // 변경 감지용 체크아웃 (작업 공간). 배포는 C:\lotto-service에서 deploy.ps1이 한다.
+        stage('Detect') { steps { git branch: 'main', url: 'https://github.com/ParkWoong/lotto-service.git' } }
+        stage('Backup') { steps { bat 'pwsh -NoProfile -File C:\\lotto-service\\deploy\\backup.ps1' } }
+        stage('Deploy') { steps { bat 'pwsh -NoProfile -File C:\\lotto-service\\deploy\\deploy.ps1' } }
     }
 }
 ```
 
-- `pwsh` 스텝은 PowerShell 플러그인 필요. 없으면 `bat 'pwsh -NoProfile -File ...'`.
-- `githubPush()`/`pollSCM`이 저장소를 알아야 하므로 작업의 SCM에는 저장소 URL과 `main`을 등록하되, `skipDefaultCheckout()`으로 작업 공간 체크아웃은 쓰지 않는다.
+- 작업 종류는 **Pipeline**, 정의는 **"Pipeline script"**(위 내용을 그대로 붙여넣기). 저장소에 Jenkinsfile을 두지 않는다.
+- 폴링 · 웹훅 모두 작업이 `git` 단계로 받은 저장소를 기준으로 변경을 감지한다. 그래서 `Detect` 단계를 빼거나 `skipDefaultCheckout()`만 두면 감지할 대상이 없어 배포가 시작되지 않는다. 작업 공간에 받은 소스는 감지용일 뿐이다.
+- **폴링 등록은 첫 실행 후부터** 동작한다 → 처음 한 번은 "지금 빌드"로 수동 실행한다 (이때 실제 배포가 된다).
+- 폴링(`H/5 * * * *`): 5분마다 main 최신 커밋 해시만 확인(`git ls-remote`), 바뀌었을 때만 실행. 미니 PC에 들어오는 포트를 열 필요가 없다. 반영은 최대 5분 늦다.
+- `bat`으로 `pwsh`를 부르므로 PowerShell 플러그인이 필요 없다. 스크립트가 실패하면 `pwsh`가 0이 아닌 코드로 끝나 다음 단계가 실행되지 않는다.
 
 ## 7. 아직 확인하지 않은 것
 
