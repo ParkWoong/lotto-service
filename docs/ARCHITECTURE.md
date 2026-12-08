@@ -485,3 +485,5 @@ sequenceDiagram
 | 2026-12-07 | T-021 | §15 · DEPLOY §9 | 채팅 신뢰 프록시 IP(`CF-Connecting-IP`), 채팅 주소 현재 호스트 기준, Docker · compose · 배포/백업/복원 스크립트 |
 | 2026-12-07 | U-14 | §6-3 · DEPLOY §1 · §2 | 번역 프로젝트 종료 → 미니 PC Ollama는 로또 전용, 9B도 메모리 예산 안 |
 | 2026-12-08 | U-14 · T-021 | §15 · DEPLOY §7 | 미니 PC 첫 운영 배포(`www.everylottoai.com`). 모델 `qwen3.5:4b` 확정, 백업 복원으로 DB 시작, Tunnel은 `/api`만(`/ws` 닫음) |
+| 2026-12-08 | U-15 · T-022 · T-023 | §11 · §6-3 · API_CONTRACT | 메인 한 줄 표시 · 게임 탭 원어, `strategy.reason_ja/en`(V4) · 추천 API `reasonJa/En`, `POST /api/admin/batch`(202/409, 설명만 재생성) |
+| 2026-12-08 | U-16 · T-024 | §9 알림 | 배치 끝 Slack 요약(수집 · 전략 · 문제) |

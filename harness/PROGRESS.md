@@ -132,3 +132,8 @@
 - 미니 PC `deploy.ps1` 성공(`d2408cb`), 컨테이너 4개 healthy. 백업 복원(사용자 승인, 빈 DB 재생성 후 `restore.ps1`).
 - 외부 `https://www.everylottoai.com` 정상. Tunnel `/api` → backend:8080, 나머지 → frontend:3000 (U-14).
 - 미완: WAF · Rate limiting · Always Use HTTPS · Ollama 방화벽 정리 · 재부팅 시험 · 배치 확인.
+
+## T-022 ~ T-024 — DONE (2026-12-08)
+
+- T-022 화면(Claude 직접, 디자인 담당), T-023 번역 · 수동 배치(Codex), T-024 Slack 요약(Codex + 리뷰 수정). 백엔드 107/107.
+- 운영 미반영: push → 미니 PC `deploy.ps1`(Flyway V4) → 수동 배치. `SLACK_WEBHOOK_URL` 확인.
