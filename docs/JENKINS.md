@@ -10,7 +10,7 @@
 |---|---|---|
 | 계정 | 로컬 계정 `Park Woong`, `docker-users` · `Administrators` 그룹 | Jenkins 서비스를 이 계정으로 실행 (§2) |
 | 포트 8080 | **운영 backend가 `127.0.0.1:8080` 사용 중** | Jenkins는 **8090** (§2) |
-| PowerShell 7 | Microsoft Store판(`WindowsApps\…\pwsh.exe`)만 있음 | **MSI판 설치** — Store판은 서비스에서 실행되지 않을 수 있다 (§1) |
+| PowerShell 7 | Microsoft Store판(`WindowsApps\…\pwsh.exe`)만 있음 | **ZIP판을 `C:\Program Files\PowerShell\7`에 설치** — Store판은 서비스에서 실행되지 않을 수 있다 (§1) |
 | Java | 없음 | JDK 21 설치 (§1) |
 | Git · Docker Desktop | 설치됨 | — |
 | `BACKUP_DIR` | `.env.prod`는 `./backups`지만 **사용자 환경 변수 `BACKUP_DIR=C:\lotto-backup`이 우선**한다 (`Get-LottoSetting`은 환경 변수를 먼저 본다). 폴더는 비어 있음 | §3 점검에서 Jenkins 서비스도 같은 경로를 보는지 확인. Google Drive로 바꿀 때 §6-3 |
@@ -18,10 +18,24 @@
 
 ## 1. 사전 설치
 
-1. **JDK 21** — Eclipse Temurin 21 LTS MSI(`adoptium.net`). 설치 옵션에서 `Set JAVA_HOME` · `Add to PATH`를 켠다.
+1. **JDK 21** (Jenkins 실행 전용 — 백엔드 빌드는 Docker 안에서 하므로 프로젝트의 Java 17과 맞출 필요 없음). 관리자 PowerShell:
+   ```powershell
+   winget install --id EclipseAdoptium.Temurin.21.JDK -e --source winget `
+     --override "/quiet ADDLOCAL=FeatureMain,FeatureEnvironment,FeatureJarFileRunWith,FeatureJavaHome"
+   ```
    - Jenkins가 지원하는 Java 버전은 설치 전에 jenkins.io의 "Java Support Policy"에서 확인한다 (21은 지원 대상).
-2. **PowerShell 7 MSI** — GitHub `PowerShell/PowerShell` Releases의 `PowerShell-7.x-win-x64.msi`. 설치 후 경로 `C:\Program Files\PowerShell\7\pwsh.exe` 확인.
-   - Store판은 그대로 둬도 된다. Pipeline은 MSI판 **전체 경로**를 쓴다.
+2. **PowerShell 7 ZIP** — 7.7부터 MSI가 없고(zip · msixbundle만), `winget install Microsoft.PowerShell`은 Store판을 같은 패키지로 보고 "업그레이드 없음"으로 끝난다 (2026-12-09 확인). 그래서 zip을 고정 경로에 푼다. 관리자 PowerShell:
+   ```powershell
+   $ver = '7.7.1'
+   $zip = "$env:TEMP\PowerShell-$ver-win-x64.zip"
+   Invoke-WebRequest "https://github.com/PowerShell/PowerShell/releases/download/v$ver/PowerShell-$ver-win-x64.zip" -OutFile $zip
+   # 해시는 GitHub 릴리스 API의 asset digest (버전을 바꾸면 같이 바꾼다)
+   $expected = '8F4C3878C8DA9A5A599C23294FD585AB3C4269A4EC140CF18B7904CDCA132A48'
+   if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw '해시 불일치' }
+   Expand-Archive $zip -DestinationPath 'C:\Program Files\PowerShell\7' -Force
+   ```
+   - Store판은 그대로 둬도 된다. Pipeline은 ZIP판 **전체 경로**를 쓴다 (PATH 추가 불필요).
+   - 자동 업데이트가 없다. 올릴 때는 버전 · 해시만 바꿔 같은 명령으로 덮어쓴다 (빌드 중이 아닐 때).
 3. 확인 (새 PowerShell 창):
    ```powershell
    java -version                                   # 21.x
@@ -96,7 +110,7 @@ whoami
 | 줄 | 기대값 | 다르면 |
 |---|---|---|
 | `whoami` | `win-beq89vq2qeo\park woong` | §2 서비스 계정 |
-| PowerShell 버전 | `7.x` | §1-2 MSI 설치 |
+| PowerShell 버전 | `7.x` | §1-2 ZIP 설치 |
 | `docker …` | 서버 버전 출력 | Docker Desktop 실행 중인지, 계정이 `docker-users`인지 |
 | git 상태 | `## main...origin/main`, **그 아래 다른 줄 없음** | 운영 폴더에 변경 · 새 파일이 있으면 `git pull --ff-only`가 실패할 수 있다. 정리한다 |
 | `True` | `.env.secret`을 읽을 수 있음 | 파일 권한 |
@@ -275,7 +289,7 @@ Remove-Item Env:IMAGE_TAG
 
 ## 8. 확인 상태
 
-- [ ] §1 JDK 21 · PowerShell 7 MSI 설치
+- [ ] §1 JDK 21 · PowerShell 7 ZIP 설치
 - [ ] §2 Jenkins 설치(8090, `Park Woong` 계정) · localhost 묶기
 - [ ] §3 `lotto-preflight` 통과
 - [ ] §4 직접 실행 → 이미지 태그 2개만 남는지 (T-026)

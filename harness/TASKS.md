@@ -459,6 +459,6 @@
 
 ## T-028 Jenkins 설치 · 폴링 · 운영 매뉴얼 (U-17) — PARTIAL (2026-12-09, Claude 직접)
 
-- `docs/JENKINS.md`: 미니 PC(Windows) 사전 설치(JDK 21 · PowerShell 7 MSI), Jenkins 서비스(`Park Woong` 계정, **8090** — 8080은 backend, `127.0.0.1`만), 점검 작업 `lotto-preflight`, 배포 작업 `lotto-deploy` 최종 Pipeline, 폴링 등록 확인, 실패 대응 · 수동 복귀. `docs/CICD.md`는 최종본을 JENKINS.md로 참조. 문서만이라 Claude 직접 작성.
+- `docs/JENKINS.md`: 미니 PC(Windows) 사전 설치(JDK 21 · PowerShell 7 ZIP — 7.7부터 MSI 없음), Jenkins 서비스(`Park Woong` 계정, **8090** — 8080은 backend, `127.0.0.1`만), 점검 작업 `lotto-preflight`, 배포 작업 `lotto-deploy` 최종 Pipeline, 폴링 등록 확인, 실패 대응 · 수동 복귀. `docs/CICD.md`는 최종본을 JENKINS.md로 참조. 문서만이라 Claude 직접 작성.
 - 미니 PC에서 확인한 것: 8080 사용 중(backend), `pwsh`는 Store판만, Java 없음, `BACKUP_DIR`은 사용자 환경 변수 `C:\lotto-backup`(비어 있음)이 `.env.prod`보다 우선, **04:30 백업 작업 미등록**. 점검 작업의 `bat` 명령은 같은 계정의 cmd에서 실행해 출력 확인(Jenkins 밖).
 - **미확인:** Jenkins 설치 · 서비스 계정에서의 실행 · 폴링 등록 · 다음 실행 시각 — 설치하며 JENKINS.md §8 체크리스트로 확인.
