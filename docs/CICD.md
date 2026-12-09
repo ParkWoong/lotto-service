@@ -2,6 +2,7 @@
 
 > 결정 (2026-12-08, U-17): **main에 병합되면** 미니 PC의 Jenkins가 폴링으로 감지 → 운영 배포. 테스트 단계는 두지 않는다.
 > 미니 PC에서 작업하는 Claude는 이 문서와 `deploy/README.md` · `docs/DEPLOY.md`를 함께 읽는다.
+> **Jenkins 설치 · 폴링 등록 · 운영 매뉴얼과 최종 Pipeline 스크립트는 [JENKINS.md](JENKINS.md)** (T-028). 이 PC는 8080을 backend가 쓰므로 Jenkins는 **8090**.
 
 ## 1. 전체 흐름
 
@@ -65,6 +66,8 @@ GitHub main 병합
 - [ ] 처음 한 번은 Jenkins 없이 같은 계정으로 `backup.ps1` → `deploy.ps1`을 직접 실행해 확인한 뒤 Jenkins에 건다.
 
 ## 6. Jenkins 작업 예 (Pipeline)
+
+> 아래는 구조 설명용이다. **실제로 붙여넣는 최종본은 [JENKINS.md §5](JENKINS.md)** (`pwsh` 전체 경로 · timeout · 한글 출력 포함).
 
 ```groovy
 pipeline {
