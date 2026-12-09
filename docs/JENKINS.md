@@ -14,7 +14,7 @@
 | Java | 없음 | JDK 21 설치 (§1) |
 | Git · Docker Desktop | 설치됨 | — |
 | `BACKUP_DIR` | `.env.prod`는 `./backups`지만 **사용자 환경 변수 `BACKUP_DIR=C:\lotto-backup`이 우선**한다 (`Get-LottoSetting`은 환경 변수를 먼저 본다). 폴더는 비어 있음 | §3 점검에서 Jenkins 서비스도 같은 경로를 보는지 확인. Google Drive로 바꿀 때 §6-3 |
-| 04:30 백업 작업 | **작업 스케줄러에 등록돼 있지 않음** (deploy/README "백업 등록") | Jenkins와 별개로 등록 필요 |
+| 04:30 백업 작업 | 2026-12-09 등록: 작업 스케줄러 `lotto-backup`, ZIP판 pwsh, **S4U**(로그인 없이 · 비밀번호 저장 없이), 놓치면 켜질 때 실행. 첫 실행 `lotto-20261209-1129.sql.gz` 확인 | S4U는 네트워크 · Google Drive 가상 드라이브에 못 닿는다 → Google Drive로 바꿀 때 §6-3 |
 
 ## 1. 사전 설치
 
@@ -134,7 +134,7 @@ docker image ls lotto-frontend
 New Item → 이름 **`lotto-deploy`** → **Pipeline** → 설정:
 
 - General: Description `main 병합 → 매일 08시대 폴링 → backup.ps1 → deploy.ps1 (docs/JENKINS.md)`
-- Build Triggers: **비워 둔다** — 아래 스크립트의 `triggers`가 첫 실행 때 등록한다 (화면에서 체크하면 다음 실행 때 스크립트 값으로 덮인다).
+- Build Triggers: 스크립트의 `triggers`는 **첫 실행 뒤에야** 등록된다. 화면에서 **Poll SCM**을 체크하고 같은 일정(`TZ=Asia/Seoul` 줄 + `H(0-15) 8 * * *`)을 넣어 두면 바로 등록된다 (미니 PC는 작업 설정 파일에 미리 넣어 만들었다, 2026-12-09).
 - Pipeline → Definition **Pipeline script** → 아래를 그대로 붙여넣기. **Use Groovy Sandbox**는 켠 채로 둔다.
 
 ```groovy
@@ -146,6 +146,10 @@ pipeline {
         buildDiscarder(logRotator(numToKeepStr: '60'))  // 빌드 기록 60개만
         timeout(time: 90, unit: 'MINUTES')              // 멈춘 빌드 방지 (정상 배포는 이보다 훨씬 짧다)
         timestamps()
+    }
+    // 체크하면 main 커밋만 기록하고 백업 · 배포는 건너뛴다 (폴링 기준점 만들기용). 폴링 실행은 기본값(false).
+    parameters {
+        booleanParam(name: 'DETECT_ONLY', defaultValue: false, description: '체크: main 커밋만 기록, 백업 · 배포 안 함')
     }
     // 하루 한 번, 한국 시간 08:00~08:15 중 고정된 한 시각에 main 변경 확인 → 바뀌었으면 실행
     triggers {
@@ -165,6 +169,7 @@ H(0-15) 8 * * *''')
         }
         // 실패하면 Deploy는 실행되지 않는다 (백업 없이 배포 금지).
         stage('Backup') {
+            when { expression { !params.DETECT_ONLY } }
             steps {
                 bat '''chcp 65001 >nul
 "%PWSH%" -NoProfile -File "%REPO%\\deploy\\backup.ps1"'''
@@ -172,6 +177,7 @@ H(0-15) 8 * * *''')
         }
         // pull → 빌드 → 교체 → health → .last-tag → 오래된 이미지 정리. 실패 시 직전 태그 복귀 + Slack.
         stage('Deploy') {
+            when { expression { !params.DETECT_ONLY } }
             steps {
                 bat '''chcp 65001 >nul
 "%PWSH%" -NoProfile -File "%REPO%\\deploy\\deploy.ps1"'''
@@ -181,10 +187,14 @@ H(0-15) 8 * * *''')
 }
 ```
 
-**저장 → "지금 빌드" 한 번** (= 실제 배포). 이 첫 실행이 폴링을 등록한다.
+**저장 → 첫 빌드는 "Build with Parameters"에서 `DETECT_ONLY` 체크** → main 커밋만 기록되고 서비스는 그대로다.
+
+- 왜 첫 빌드가 필요한가: 폴링은 **직전 빌드가 받은 main 커밋**과 비교한다. 빌드 기록이 없으면 첫 폴링(다음 날 08시대)이 무조건 빌드 = 실제 배포를 한다. `DETECT_ONLY` 빌드로 기준점을 만들어 두면 그 뒤로는 main이 바뀌었을 때만 배포된다.
+- 폴링이 시작한 빌드는 매개변수 기본값(`DETECT_ONLY=false`)으로 돈다 → 정상 배포.
 
 | 줄 | 뜻 |
 |---|---|
+| `DETECT_ONLY` | 체크하면 `Detect`만 실행, `Backup` · `Deploy`는 `when`으로 건너뜀(화면에 회색). 첫 기준점, 또는 폴링 기준만 최신으로 맞추고 싶을 때 |
 | `disableConcurrentBuilds()` | 실행 중에 또 시작되면 기다린다. 스크립트 잠금(`.operation.lock`)과 이중 안전장치 |
 | `timeout(90분)` | 시간을 넘기면 Jenkins가 `pwsh`를 강제로 끝낸다 → **복귀 로직도 실행되지 않는다.** 그래서 넉넉히 둔다. 강제 종료가 났으면 §6-2 수동 확인 |
 | `git branch: 'main'` | 이 단계가 있어야 폴링이 "무엇을 볼지" 안다. 빼면 폴링이 동작하지 않는다 (CICD §6) |
@@ -195,7 +205,7 @@ H(0-15) 8 * * *''')
 
 ### 6-1. 등록 확인
 
-첫 실행이 끝난 뒤:
+작업을 만든 뒤 (일정을 화면 · 설정 파일에 넣었다면 첫 실행 전에도 보인다):
 
 1. `lotto-deploy` → **Configure** → Build Triggers에 **Poll SCM**이 체크되고 일정이 들어가 있다.
 2. 일정 칸 아래 안내 문구 `Would last have run at … ; would next run at …`이 **한국 시간 08:00~08:15**인지 확인 (CICD §6의 "미확인" 항목). 이 화면에서 저장하지 않고 나간다.
@@ -289,11 +299,11 @@ Remove-Item Env:IMAGE_TAG
 
 ## 8. 확인 상태
 
-- [ ] §1 JDK 21 · PowerShell 7 ZIP 설치
-- [ ] §2 Jenkins 설치(8090, `Park Woong` 계정) · localhost 묶기
-- [ ] §3 `lotto-preflight` 통과
-- [ ] §4 직접 실행 → 이미지 태그 2개만 남는지 (T-026)
-- [ ] §5 `lotto-deploy` 생성 · 첫 실행
+- [x] §1 JDK 21 · PowerShell 7 ZIP 설치 (2026-12-09, Temurin 21.0.13 · pwsh 7.7.1)
+- [x] §2 Jenkins 설치(8090, `Park Woong` 계정) · localhost 묶기 (2026-12-09, LTS 2.580.3, JENKINS_HOME `%LocalAppData%\Jenkins\.jenkins` 확인)
+- [x] §3 `lotto-preflight` 통과 (2026-12-09 #1 SUCCESS, 모든 항목 기대값)
+- [ ] §4 직접 실행 — 생략(점검 작업으로 같은 계정 · 경로 확인). 이미지 태그 2개 확인(T-026)은 `Remove-LottoOldImages`가 main에 병합된 뒤 첫 배포에서
+- [ ] §5 `lotto-deploy` 생성(2026-12-09, 폴링 일정 · `DETECT_ONLY` 포함) · 첫 `DETECT_ONLY` 빌드
 - [ ] §6-1 다음 실행 시각 08시대 확인, 다음 날 Git Polling Log 확인
 
 이 문서의 Jenkins 화면 이름 · 기본 경로는 설치 전 기준으로 적었고 **미니 PC에서 아직 실행하지 않았다.** 설치하면서 다른 점은 이 문서를 고친다.
