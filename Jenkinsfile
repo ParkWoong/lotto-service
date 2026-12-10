@@ -23,14 +23,11 @@ def colorTag(String c) {
 }
 
 // proxy 연결 대상 파일을 쓰고 Caddy를 다시 읽힌다 (컨테이너를 다시 만들지 않아 연결이 끊기지 않는다).
-def writeProxyTarget(String c) {
+def switchProxy(String c) {
     writeFile file: "${env.DEPLOY}\\proxy\\active.caddy", encoding: 'UTF-8',
               text: "# Jenkins lotto-deploy가 만든다. 직접 고치지 않는다 (T-029). 운영 색: ${c}\n" +
                     "(backend_upstream) {\n\treverse_proxy backend-${c}:8080\n}\n" +
                     "(frontend_upstream) {\n\treverse_proxy frontend-${c}:3000\n}\n"
-}
-def switchProxy(String c) {
-    writeProxyTarget(c)
     dc('exec -T proxy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile')
     echo "proxy → ${c}"
 }
@@ -119,8 +116,8 @@ pipeline {
     }
     parameters {
         // 폴링이 시작한 빌드는 첫 값(DEPLOY)으로 돈다.
-        choice(name: 'ACTION', choices: ['DEPLOY', 'ROLLBACK', 'DETECT_ONLY'],
-               description: 'DEPLOY: 백업 → 블루-그린 배포 / ROLLBACK: 멈춰 둔 직전 색으로 복귀(빌드 없음) / DETECT_ONLY: main 커밋만 기록(폴링 기준점)')
+        choice(name: 'ACTION', choices: ['DEPLOY', 'ROLLBACK'],
+               description: 'DEPLOY: 백업 → 블루-그린 배포 / ROLLBACK: 멈춰 둔 직전 색으로 복귀(빌드 없음)')
     }
     // 하루 한 번, 한국 시간 08:00~08:15 중 고정된 한 시각에 main 변경 확인 → 바뀌었으면 실행
     triggers {
@@ -131,14 +128,12 @@ H(0-15) 8 * * *''')
         PWSH = 'C:\\Program Files\\PowerShell\\7\\pwsh.exe'
         REPO = 'C:\\lotto-service'
         DEPLOY = 'C:\\lotto-service\\deploy'
-        PROJECT = 'lotto-prod'
         // 두 색 profile을 항상 켠다. 색 서비스는 항상 이름을 지정해 다룬다.
         DC = 'docker compose --project-directory C:\\lotto-service\\deploy --env-file C:\\lotto-service\\deploy\\.env.prod --env-file C:\\lotto-service\\deploy\\.env.secret -f C:\\lotto-service\\deploy\\compose.prod.yml --profile blue --profile green'
     }
     stages {
         // 운영 폴더를 main 최신으로 (compose · Caddyfile · backup.ps1이 이번 커밋 기준이 된다).
         stage('Sync') {
-            when { expression { params.ACTION != 'DETECT_ONLY' } }
             steps {
                 script {
                     env.LAST_STAGE = env.STAGE_NAME
@@ -152,23 +147,22 @@ git -C "%REPO%" pull --ff-only origin main'''
         }
         // 배포 금지 시간 · 진행 중인 작업 확인, 운영 색 · 새 색 · 커밋 결정.
         stage('Plan') {
-            when { expression { params.ACTION != 'DETECT_ONLY' } }
             steps {
                 script {
                     env.LAST_STAGE = env.STAGE_NAME
                     assertDeployWindow()
                     assertNoOperation()
-                    env.ACTIVE = readState('.active-color')          // '' = 블루-그린 전 구성(backend · frontend)
+                    env.ACTIVE = readState('.active-color')
+                    if (!env.ACTIVE) { error('운영 색 기록(deploy/.active-color)이 없습니다.') }
                     if (params.ACTION == 'ROLLBACK') {
-                        if (!env.ACTIVE) { error('블루-그린 배포 기록(deploy/.active-color)이 없어 복귀할 색이 없습니다.') }
                         env.TARGET = otherColor(env.ACTIVE)
                         env.REVISION = colorTag(env.TARGET)
                         if (!env.REVISION) { error("복귀할 ${env.TARGET} 컨테이너가 없습니다.") }
                     } else {
-                        env.TARGET = otherColor(env.ACTIVE ?: 'green')   // 첫 전환은 blue
+                        env.TARGET = otherColor(env.ACTIVE)
                         env.REVISION = bat(returnStdout: true, script: '@git -C "%REPO%" rev-parse HEAD').trim()
                     }
-                    env.SUMMARY = "${env.ACTIVE ?: '이전 구성'} → ${env.TARGET} (${env.REVISION.substring(0, 7)})"
+                    env.SUMMARY = "${env.ACTIVE} → ${env.TARGET} (${env.REVISION.substring(0, 7)})"
                     echo "${params.ACTION}: ${env.SUMMARY}"
                 }
             }
@@ -198,7 +192,6 @@ git -C "%REPO%" pull --ff-only origin main'''
         // 백엔드가 뜨면서 Flyway가 스키마를 바꾼다 (Backup 단계가 먼저 백업).
         // ROLLBACK은 멈춰 둔 컨테이너를 같은 태그로 다시 켠다 (다시 만들지 않음).
         stage('Start') {
-            when { expression { params.ACTION in ['DEPLOY', 'ROLLBACK'] } }
             steps {
                 script {
                     env.LAST_STAGE = env.STAGE_NAME
@@ -214,46 +207,28 @@ git -C "%REPO%" pull --ff-only origin main'''
         }
         // proxy를 새 색으로 → proxy를 거쳐 확인. 확인 실패면 post가 기존 색으로 되돌린다.
         stage('Switch') {
-            when { expression { params.ACTION in ['DEPLOY', 'ROLLBACK'] } }
             steps {
                 script {
                     env.LAST_STAGE = env.STAGE_NAME
-                    if (env.ACTIVE) {
-                        startEntry()   // 입구가 떠 있는지 (설정이 바뀌었으면 다시 만든다)
-                        env.SWITCHED = 'true'
-                        switchProxy(env.TARGET)
-                    } else {
-                        // 첫 블루-그린: 이전 구성(backend · frontend)이 127.0.0.1:8080 · 3000을 잡고 있어 proxy보다 먼저 지운다 (약 1.5초 끊김, 한 번뿐).
-                        writeProxyTarget(env.TARGET)
-                        def project = env.COMPOSE_PROJECT_NAME ?: env.PROJECT
-                        def legacy = []
-                        for (svc in ['backend', 'frontend']) {
-                            for (id in bat(returnStdout: true, script: "@docker ps --all --quiet --filter label=com.docker.compose.project=${project} --filter label=com.docker.compose.service=${svc}").trim().split('\r?\n')) {
-                                if (id.trim()) { legacy.add(id.trim()) }
-                            }
-                        }
-                        env.SWITCHED = 'true'
-                        env.LEGACY_REMOVED = legacy ? 'true' : ''
-                        if (legacy) { bat "@docker rm --force ${legacy.join(' ')}" }
-                        startEntry()
-                    }
+                    startEntry()   // 입구가 떠 있는지 (설정이 바뀌었으면 다시 만든다)
+                    env.SWITCHED = 'true'
+                    switchProxy(env.TARGET)
                     verifyThroughProxy()
                 }
             }
         }
         // 기록 → 기존 색은 지우지 않고 멈춰 둔다(복귀용) → 오래된 이미지 정리.
         stage('Finish') {
-            when { expression { params.ACTION in ['DEPLOY', 'ROLLBACK'] } }
             steps {
                 script {
                     env.LAST_STAGE = env.STAGE_NAME
                     writeState(env.TARGET, env.REVISION)
                     env.FINISHED = 'true'
-                    if (env.ACTIVE && dcStatus("stop ${colorServices(env.ACTIVE)}") != 0) {
+                    if (dcStatus("stop ${colorServices(env.ACTIVE)}") != 0) {
                         echo "경고: ${env.ACTIVE} 정지 실패 (운영은 ${env.TARGET})"
                     }
                     if (params.ACTION == 'DEPLOY') {
-                        removeOldImages([env.REVISION, env.ACTIVE ? colorTag(env.ACTIVE) : ''])
+                        removeOldImages([env.REVISION, colorTag(env.ACTIVE)])
                     }
                     echo "완료: ${env.SUMMARY}"
                 }
@@ -267,17 +242,15 @@ git -C "%REPO%" pull --ff-only origin main'''
                 def state = ''
                 // 실패 · 중단(timeout): 새 색으로 끝까지 가지 못했으면 운영을 기존 색으로 돌려놓는다.
                 if (result != 'SUCCESS' && env.TARGET_STARTED && !env.FINISHED) {
-                    if (env.SWITCHED && env.ACTIVE) {
+                    if (env.SWITCHED) {
                         try { switchProxy(env.ACTIVE) } catch (e) { echo "proxy 되돌리기 실패: ${e}" }
                     }
-                    if (env.LEGACY_REMOVED) {
-                        state = '첫 블루-그린 전환 중 실패 — 이전 구성을 지운 뒤라 서비스가 끊겼을 수 있음. 수동 확인 (JENKINS §7-3)'
-                    } else if (params.ACTION == 'DEPLOY') {
+                    if (params.ACTION == 'DEPLOY') {
                         echo "── ${env.TARGET} 마지막 로그 (삭제 전) ──"
                         dcStatus("logs --no-color --tail 80 ${colorServices(env.TARGET)}")
                         // 대기 색으로 남기지 않는다: ROLLBACK이 고장 난 버전으로 되돌리게 된다.
                         dcStatus("rm --stop --force ${colorServices(env.TARGET)}")
-                        state = "운영은 기존 버전 그대로 (${env.ACTIVE ?: '이전 구성'})"
+                        state = "운영은 기존 버전 그대로 (${env.ACTIVE})"
                     } else {
                         dcStatus("stop ${colorServices(env.TARGET)}")
                         state = "운영 색 그대로 (${env.ACTIVE})"
