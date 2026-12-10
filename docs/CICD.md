@@ -107,7 +107,7 @@ GitHub main 병합
 - [x] Jenkins 서비스를 **Docker Desktop을 쓰는 Windows 사용자 계정**(`Park Woong`)으로 실행 (JENKINS §2).
 - [x] PowerShell 7 ZIP판 전체 경로 사용 (Backup 단계 · Slack 알림).
 - [x] 트리거: **SCM 폴링** 매일 08시대. Jenkins를 외부에 열지 않는다 — 웹훅 · Tunnel 경로 추가 금지.
-- [ ] 작업 정의를 "Pipeline script from SCM"(main · `Jenkinsfile`)으로 전환 — main 병합 때 (§5).
+- [x] 작업 정의를 "Pipeline script from SCM"(main · `Jenkinsfile`)으로 전환 — 2026-12-10, 빌드 #2로 첫 블루-그린 전환 성공.
 - [x] Slack 알림 — `post` 단계 (2026-12-10 화면 스크립트에 먼저 적용, `Jenkinsfile`에서 실제 전송 확인).
 - [x] 수동 빌드 금지 시간 — 파이프라인 Plan 단계가 막는다(`DEPLOY_BLOCKED_WINDOWS`).
 
@@ -120,6 +120,5 @@ GitHub main 병합
 
 ## 8. 아직 확인하지 않은 것
 
-- 운영(`lotto-prod`)에서의 첫 블루-그린 전환 (§5) — 시험은 별도 프로젝트에서만.
-- `lotto-deploy`를 SCM(`Jenkinsfile`)으로 읽는 실제 빌드. 시험은 같은 내용을 화면 스크립트(경로 · 프로젝트만 테스트용으로 바꿈)로 돌렸다 — Sandbox 승인 요구는 없었다.
+- ~~운영 첫 블루-그린 전환 · SCM 빌드~~ → 2026-12-10 빌드 #2 SUCCESS (이전 구성 → blue `6b6c516`, 측정 끊김 내부 · 외부 각 1회 ≈ 1초 이내, Sandbox 승인 요구 없음).
 - Cloudflare 경로 `http://proxy:80` 전환 후 외부 확인.

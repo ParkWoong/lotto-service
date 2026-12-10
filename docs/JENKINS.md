@@ -288,7 +288,7 @@ docker @c up -d --no-build mysql proxy cloudflared  # 입구가 없으면
 - [ ] §4 직접 실행 — 생략(점검 작업으로 같은 계정 · 경로 확인). 이미지 정리(T-026 · T-029)는 블루-그린이 main에 병합된 뒤 첫 배포에서 `docker image ls lotto-backend`로 확인
 - [x] §5 `lotto-deploy` 생성(2026-12-09, 폴링 일정 · `DETECT_ONLY` 포함). 첫 기준점 빌드 없이 2026-12-10 08:10 첫 폴링이 실제 배포를 시도 → Docker Desktop이 꺼져 Backup 실패(#1)
 - [x] Slack `post` 알림 — 2026-12-10 화면 스크립트에 적용(설정 백업 `config.xml.bak-20261210`), 실제 빌드로는 미확인
-- [ ] §5 `Jenkinsfile`(SCM)로 전환 · `ACTION=DETECT_ONLY` 빌드 — main 병합 때 (CICD §5)
+- [x] §5 `Jenkinsfile`(SCM)로 전환 — 2026-12-10 작업 설정 직접 수정(백업 `config.xml.bak-20261210-inline`), 빌드 #2(DEPLOY) SUCCESS · Slack 전송. 이후 매개변수 `ACTION` · 폴링 트리거는 `Jenkinsfile` 기준
 - [ ] §6-1 다음 실행 시각 08시대 확인, 다음 날 Git Polling Log 확인
 
 이 문서의 Jenkins 화면 이름 · 기본 경로는 설치 전 기준으로 적었고 **미니 PC에서 아직 실행하지 않았다.** 설치하면서 다른 점은 이 문서를 고친다.

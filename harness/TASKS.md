@@ -464,7 +464,7 @@
 - 미니 PC에서 확인한 것: 8080 사용 중(backend), `pwsh`는 Store판만, Java 없음, `BACKUP_DIR`은 사용자 환경 변수 `C:\lotto-backup`(비어 있음)이 `.env.prod`보다 우선, **04:30 백업 작업 미등록**. 점검 작업의 `bat` 명령은 같은 계정의 cmd에서 실행해 출력 확인(Jenkins 밖).
 - **미확인:** Jenkins 설치 · 서비스 계정에서의 실행 · 폴링 등록 · 다음 실행 시각 — 설치하며 JENKINS.md §8 체크리스트로 확인.
 
-## T-029 블루-그린 무중단 배포 + Caddy proxy + Jenkinsfile (U-18) — PARTIAL (2026-12-10, Claude 직접)
+## T-029 블루-그린 무중단 배포 + Caddy proxy + Jenkinsfile (U-18) — PARTIAL (2026-12-10, Claude 직접, 운영 반영됨 · Cloudflare 경로 남음)
 
 - **요구 (사용자):** 배포는 Jenkins로. `deploy.ps1` · `Jenkinsfile`은 git에서 받는다(예비). 기존 컨테이너를 살려 둔 채 새 컨테이너를 띄워 문제가 없으면 기존을 내리고, 문제가 있으면 새 것을 내린다(무중단). Java 코드가 필요한 것(ShedLock · 마이그레이션 규칙 자동화)은 나중에 개발 서버에서 먼저.
 - **Claude 직접 수정 이유:** 사용자가 Claude 구현을 요청. 배포 스크립트 · compose · Caddy · Jenkinsfile만이고(애플리케이션 코드 없음), Codex 샌드박스는 Docker · pwsh 실행이 막혀 검증할 수 없다.
@@ -478,4 +478,5 @@
   - 문서: CICD(전면) · JENKINS §5 · §7 · §8 · DEPLOY §5 · §6 · §7 · deploy/README.
 - **확인 (미니 PC, 별도 프로젝트 `lotto-bgtest`, 운영과 네트워크 · 포트 · DB 분리, Tunnel · Slack 없음):** pwsh 문법 0 오류. 이전 구성 → blue 전환 1.5초 끊김(한 번뿐). blue → green 배포 83회 · 복귀 71회 · 프론트 healthy 실패 353회 요청 모두 실패 0, 실패 때 운영 색 그대로 · 종료 코드 1. `:80` `/api/admin` 403 · `/ws` 404 · `/api/games` 200. 별칭 `backend:8080` · `frontend:3000` 동작. `backup.ps1` 완료 · `restore.ps1` 거부 후 운영 색 재시작. 처음 시험에서 Caddy 지시어 순서 때문에 `/api/admin` 차단이 안 되던 것을 `route`로 고침.
 - **확인 2 — 실제 Jenkins (2026-12-10):** 사용자 지적(로컬 스크립트가 아니라 파이프라인이 컨테이너까지)에 따라 `Jenkinsfile`을 docker compose 직접 방식으로 다시 씀. 같은 내용을 테스트 작업 `lotto-bgtest-deploy`(경로 `C:\lotto-bgtest` · 프로젝트만 바꾼 화면 스크립트, 시각 트리거)로 실행: 이전 구성 → blue SUCCESS(약 3초 끊김), blue → green SUCCESS(요청 271회 실패 0), ROLLBACK SUCCESS(192회 실패 0), 프론트 healthy 실패 FAILURE → 새 색 로그 출력 · 삭제, 운영 그대로(355회 실패 0), Slack 전송. Sandbox 승인 요구 없음. 시험 뒤 테스트 작업 · 스택 · 이미지 · 폴더 삭제. 발견: 빌드 중 `build.xml`을 다른 프로세스가 열면 Jenkins가 저장 못 해 빌드 실패(Windows 잠금).
-- **미확인 / 남은 것:** 운영 `lotto-prod` 첫 전환, `lotto-deploy`를 SCM(`Jenkinsfile`)으로 읽는 실제 빌드, Cloudflare 경로 `http://proxy:80` 전환(사용자), Jenkins 작업 SCM 전환(main 병합 때, CICD §5). ShedLock · 마이그레이션 규칙 → Q-06.
+- **운영 반영 (2026-12-10 15:44, 사용자 승인):** dev → main fast-forward(`c5a0078..6b6c516`) → `lotto-deploy`를 SCM(`Jenkinsfile`, main)으로 전환(이전 설정 `config.xml.bak-20261210-inline`) → 빌드 #2 SUCCESS: 이전 구성 → blue(`6b6c516`), Flyway V4 적용, Slack 전송. 0.5초 간격 측정에서 내부 요청 1회(000) · 외부 1회(502)만 실패 — 첫 전환 끊김 약 1초 이내. cloudflared는 다시 만들어지지 않음. 외부 `/api/admin`은 아직 401(Cloudflare 경로가 이전 경로라 proxy `:80` 차단을 안 거침). 이전 이미지 `d2408cb`는 정리로 삭제됨(대기 색 없음 → 다음 배포 전까지 ROLLBACK 불가). 시각 트리거로 첫 빌드를 시작했고 첫 실행에서 `Jenkinsfile` 트리거(폴링)로 교체됨을 확인.
+- **남은 것:** Cloudflare 경로 `http://proxy:80` 전환(사용자), Jenkins 작업 SCM 전환(main 병합 때, CICD §5). ShedLock · 마이그레이션 규칙 → Q-06.
