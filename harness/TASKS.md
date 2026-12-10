@@ -453,12 +453,29 @@
 - `deploy.ps1` `Remove-LottoOldImages`: 배포 성공 후 `lotto-backend` · `lotto-frontend`에서 이번 · 직전 태그만 남기고 삭제, 7일 지난 빌드 캐시 삭제, 실패는 경고만. Claude 직접 수정 — 배포 스크립트 15줄, Codex 샌드박스 · 맥 모두 pwsh 실행 불가라 위임 이득 없음.
 - 확인: Docker의 PowerShell로 `deploy.ps1` · `backup.ps1` · `common.ps1` 문법 검사 0 오류. **실제 삭제 동작은 미확인**(맥 에뮬레이션에서 pwsh 충돌) → 미니 PC 첫 배포 때 확인.
 
-## T-027 Jenkins 배포 단계를 Groovy로 옮길지 — 대기 (2026-12-08, 사용자 검토 중)
+## T-027 Jenkins 배포 단계를 Groovy로 옮길지 — DONE (2026-12-10 결정 → T-029)
 
 - 선택지: ① 지금처럼 `deploy.ps1` 하나 호출 ② Jenkins 단계로 분리(Pull · Build · Switch · Health · Record, `post failure` 복귀). 장단점은 `docs/CICD.md` §7. 결정 전에는 손대지 않는다.
+- **결정 (2026-12-10, U-18):** **Jenkins 파이프라인이 컨테이너까지 직접 만든다**(로컬 스크립트 호출 아님, 사용자 명시). `deploy.ps1` · `Jenkinsfile` 모두 git, `deploy.ps1`은 예비. 복귀 로직은 블루-그린으로 다시 만든다 → T-029.
 
 ## T-028 Jenkins 설치 · 폴링 · 운영 매뉴얼 (U-17) — PARTIAL (2026-12-09, Claude 직접)
 
 - `docs/JENKINS.md`: 미니 PC(Windows) 사전 설치(JDK 21 · PowerShell 7 ZIP — 7.7부터 MSI 없음), Jenkins 서비스(`Park Woong` 계정, **8090** — 8080은 backend, `127.0.0.1`만), 점검 작업 `lotto-preflight`, 배포 작업 `lotto-deploy` 최종 Pipeline, 폴링 등록 확인, 실패 대응 · 수동 복귀. `docs/CICD.md`는 최종본을 JENKINS.md로 참조. 문서만이라 Claude 직접 작성.
 - 미니 PC에서 확인한 것: 8080 사용 중(backend), `pwsh`는 Store판만, Java 없음, `BACKUP_DIR`은 사용자 환경 변수 `C:\lotto-backup`(비어 있음)이 `.env.prod`보다 우선, **04:30 백업 작업 미등록**. 점검 작업의 `bat` 명령은 같은 계정의 cmd에서 실행해 출력 확인(Jenkins 밖).
 - **미확인:** Jenkins 설치 · 서비스 계정에서의 실행 · 폴링 등록 · 다음 실행 시각 — 설치하며 JENKINS.md §8 체크리스트로 확인.
+
+## T-029 블루-그린 무중단 배포 + Caddy proxy + Jenkinsfile (U-18) — PARTIAL (2026-12-10, Claude 직접)
+
+- **요구 (사용자):** 배포는 Jenkins로. `deploy.ps1` · `Jenkinsfile`은 git에서 받는다(예비). 기존 컨테이너를 살려 둔 채 새 컨테이너를 띄워 문제가 없으면 기존을 내리고, 문제가 있으면 새 것을 내린다(무중단). Java 코드가 필요한 것(ShedLock · 마이그레이션 규칙 자동화)은 나중에 개발 서버에서 먼저.
+- **Claude 직접 수정 이유:** 사용자가 Claude 구현을 요청. 배포 스크립트 · compose · Caddy · Jenkinsfile만이고(애플리케이션 코드 없음), Codex 샌드박스는 Docker · pwsh 실행이 막혀 검증할 수 없다.
+- **구현:**
+  - `deploy/compose.prod.yml`: `backend-blue/green` · `frontend-blue/green`(profiles), 프론트는 같은 색 백엔드에 직접(`BACKEND_URL`), `proxy`(Caddy, `PROXY_IP`, 127.0.0.1:8080 · 3000, 별칭 `backend` · `frontend`), cloudflared는 proxy healthy 뒤. `CHAT_TRUSTED_PROXIES`에 proxy IP 추가.
+  - `deploy/proxy/Caddyfile`: `:80`(Tunnel) `/api/admin` 403 · `/ws` 404 · `/api/*` → 백엔드 · 나머지 → 프론트, `:8080` · `:3000`. 운영 색은 `active.caddy`(git 제외) → `caddy reload`로 전환.
+  - `deploy/deploy.ps1`: 쉬는 색 빌드 · 기동 · healthy → proxy 전환 → proxy 경유 확인(실패 시 즉시 되돌림) → 기록 → 기존 색 정지. 전환 전 실패는 새 색 로그 출력 후 삭제(운영 영향 없음) + Slack. `-Rollback`. 배포 금지 시간 `DEPLOY_BLOCKED_WINDOWS`. 이전 구성(backend · frontend) → 블루-그린 자동 전환. 이미지 정리는 운영 · 대기 · 사용 중 태그 유지.
+  - `deploy/common.ps1`: 색 · proxy · 시간대 함수, `$compose`에 두 profile. `restore.ps1`: 운영 색 백엔드.
+  - `Jenkinsfile` (**배포 본체**, 사용자: 로컬 스크립트 실행이 아니라 파이프라인이 컨테이너까지): `ACTION`(DEPLOY · ROLLBACK · DETECT_ONLY), Sync · Plan · Backup · Build · Start · Switch · Finish · Slack. docker compose를 직접 부르고(`up --wait`), proxy 파일은 `writeFile`, post에서 실패 · 중단 정리(proxy 되돌림 · 새 색 로그 · 삭제) 후 Slack(웹훅은 `.env.secret`). 실행 잠금은 Plan에서 확인 + 금지 시간 `03:50-04:40`(04:30 백업).
+  - `deploy.ps1`: 같은 흐름의 예비(Jenkins 고장 시).
+  - 문서: CICD(전면) · JENKINS §5 · §7 · §8 · DEPLOY §5 · §6 · §7 · deploy/README.
+- **확인 (미니 PC, 별도 프로젝트 `lotto-bgtest`, 운영과 네트워크 · 포트 · DB 분리, Tunnel · Slack 없음):** pwsh 문법 0 오류. 이전 구성 → blue 전환 1.5초 끊김(한 번뿐). blue → green 배포 83회 · 복귀 71회 · 프론트 healthy 실패 353회 요청 모두 실패 0, 실패 때 운영 색 그대로 · 종료 코드 1. `:80` `/api/admin` 403 · `/ws` 404 · `/api/games` 200. 별칭 `backend:8080` · `frontend:3000` 동작. `backup.ps1` 완료 · `restore.ps1` 거부 후 운영 색 재시작. 처음 시험에서 Caddy 지시어 순서 때문에 `/api/admin` 차단이 안 되던 것을 `route`로 고침.
+- **확인 2 — 실제 Jenkins (2026-12-10):** 사용자 지적(로컬 스크립트가 아니라 파이프라인이 컨테이너까지)에 따라 `Jenkinsfile`을 docker compose 직접 방식으로 다시 씀. 같은 내용을 테스트 작업 `lotto-bgtest-deploy`(경로 `C:\lotto-bgtest` · 프로젝트만 바꾼 화면 스크립트, 시각 트리거)로 실행: 이전 구성 → blue SUCCESS(약 3초 끊김), blue → green SUCCESS(요청 271회 실패 0), ROLLBACK SUCCESS(192회 실패 0), 프론트 healthy 실패 FAILURE → 새 색 로그 출력 · 삭제, 운영 그대로(355회 실패 0), Slack 전송. Sandbox 승인 요구 없음. 시험 뒤 테스트 작업 · 스택 · 이미지 · 폴더 삭제. 발견: 빌드 중 `build.xml`을 다른 프로세스가 열면 Jenkins가 저장 못 해 빌드 실패(Windows 잠금).
+- **미확인 / 남은 것:** 운영 `lotto-prod` 첫 전환, `lotto-deploy`를 SCM(`Jenkinsfile`)으로 읽는 실제 빌드, Cloudflare 경로 `http://proxy:80` 전환(사용자), Jenkins 작업 SCM 전환(main 병합 때, CICD §5). ShedLock · 마이그레이션 규칙 → Q-06.

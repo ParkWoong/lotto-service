@@ -1,3 +1,8 @@
 /.operation.lock
 /backups/
 /.last-tag.tmp
+# 블루-그린 상태 (T-029): 운영 색 · proxy 연결 대상은 미니 PC에서 deploy.ps1이 만든다
+/.active-color
+/.active-color.tmp
+/proxy/active.caddy
+/proxy/active.caddy.tmp

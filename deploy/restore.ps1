@@ -5,6 +5,8 @@ param([string]$BackupFile)
 . (Join-Path $PSScriptRoot 'common.ps1')
 
 $lock = Enter-LottoOperation
+# 블루-그린(T-029)이면 운영 색 백엔드(backend-blue · backend-green), 전이면 backend
+$backend = Get-LottoBackendService
 $remote = $null
 $resumeBackend = $false
 try {
@@ -24,11 +26,11 @@ try {
     & docker @compose exec -T mysql gzip -t -- $remote
     if ($LASTEXITCODE -ne 0) { throw 'gzip 백업 검증에 실패했습니다.' }
 
-    $running = & docker @compose ps --status running --services backend
+    $running = & docker @compose ps --status running --services $backend
     if ($LASTEXITCODE -ne 0) { throw '백엔드 상태를 확인하지 못했습니다.' }
-    & docker @compose stop backend
+    & docker @compose stop $backend
     if ($LASTEXITCODE -ne 0) { throw '백엔드 정지에 실패했습니다.' }
-    $resumeBackend = 'backend' -in $running
+    $resumeBackend = $backend -in $running
 
     $queries = @'
 SELECT CONCAT('SELECT COUNT(*) FROM ', CHAR(96), REPLACE(TABLE_NAME, CHAR(96), CONCAT(CHAR(96), CHAR(96))), CHAR(96), ';')
@@ -50,20 +52,23 @@ WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE';
     }
 
     # compose start는 새 태그를 사용해 기존 백엔드를 재생성하지 않는다.
-    $existing = & docker @compose ps --all --services backend
+    $existing = & docker @compose ps --all --services $backend
     if ($LASTEXITCODE -ne 0) { throw '백엔드 컨테이너를 확인하지 못했습니다.' }
-    if ('backend' -in $existing) {
-        & docker @compose start backend
+    if ($backend -in $existing) {
+        & docker @compose start $backend
     } else {
-        & docker @compose up -d --no-build backend
+        # 컨테이너가 없으면 deploy/.last-tag(운영 커밋)의 이미지로 만든다.
+        $tag = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '.last-tag') -Raw).Trim()
+        Set-Item "Env:IMAGE_TAG_$($backend.Split('-')[1].ToUpper())" $tag
+        & docker @compose up -d --no-build --no-deps $backend
     }
     if ($LASTEXITCODE -ne 0) { throw '복원 후 백엔드 시작에 실패했습니다.' }
-    Wait-LottoHealth @('backend')
+    Wait-LottoHealth @($backend)
     Write-Output "복원 완료 ($($archive.FullName))"
 } finally {
     try {
         if ($resumeBackend) {
-            & docker @compose start backend
+            & docker @compose start $backend
             if ($LASTEXITCODE -ne 0) { Write-Warning '기존 백엔드를 다시 시작하지 못했습니다.' }
         }
         if ($remote) { & docker @compose exec -T mysql rm -f -- $remote 2>$null | Out-Null }

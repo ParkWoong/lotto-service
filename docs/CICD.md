@@ -1,103 +1,125 @@
-# CI/CD — main 병합 → Jenkins → 미니 PC 배포
+# CI/CD — main 병합 → Jenkins 파이프라인 → 미니 PC 블루-그린 배포
 
 > 결정 (2026-12-08, U-17): **main에 병합되면** 미니 PC의 Jenkins가 폴링으로 감지 → 운영 배포. 테스트 단계는 두지 않는다.
+> 변경 (2026-12-10, U-18 · T-029): **배포는 Jenkins 파이프라인(저장소 `Jenkinsfile`)이 docker compose로 직접 한다** — 빌드 · 컨테이너 생성 · proxy 전환 · 복귀까지. 블루-그린(무중단) + Caddy proxy. `deploy/deploy.ps1`은 Jenkins가 고장 났을 때 쓰는 예비 수단(같은 흐름)이고 Jenkins는 부르지 않는다.
 > 미니 PC에서 작업하는 Claude는 이 문서와 `deploy/README.md` · `docs/DEPLOY.md`를 함께 읽는다.
-> **Jenkins 설치 · 폴링 등록 · 운영 매뉴얼과 최종 Pipeline 스크립트는 [JENKINS.md](JENKINS.md)** (T-028). 이 PC는 8080을 backend가 쓰므로 Jenkins는 **8090**.
+> **Jenkins 설치 · 폴링 등록 · 운영 매뉴얼은 [JENKINS.md](JENKINS.md)** (T-028). 이 PC는 8080을 proxy(이전에는 backend)가 쓰므로 Jenkins는 **8090**.
 
 ## 1. 전체 흐름
 
 ```
 GitHub main 병합
-  └─ 폴링(매일 08시대) ─▶ Jenkins (미니 PC)
-              ├─ 1) pwsh deploy/backup.ps1   DB 백업 (Google Drive 동기화 폴더)
-              └─ 2) pwsh deploy/deploy.ps1   pull → 이미지 빌드 → 컨테이너 교체 → health → 태그 기록 → 오래된 이미지 정리
-                                             실패 시 직전 태그로 복귀 + Slack 알림
+  └─ 폴링(매일 08시대) ─▶ Jenkins lotto-deploy (파이프라인 = main의 Jenkinsfile)
+        Sync    git pull (운영 폴더 C:\lotto-service) — compose · Caddyfile이 이번 커밋 기준
+        Plan    배포 금지 시간 · 진행 중 작업 확인, 운영 색 → 새 색 · 커밋 결정
+        Backup  backup.ps1 (DB 덤프, 실패하면 아래 단계 안 함)
+        Build   docker compose build backend-<새 색> frontend-<새 색>          ← 운영 그대로
+        Start   docker compose up --wait backend-<새 색> → frontend-<새 색>    ← 운영 그대로
+        Switch  active.caddy 쓰기 → caddy reload → proxy 경유 확인
+        Finish  .active-color · .last-tag 기록 → 기존 색 정지(복귀용) → 이미지 정리
+        post    실패 · 중단이면 proxy 되돌림 + 새 색 로그 출력 후 삭제 → Slack 알림
 ```
 
-## 2. Jenkins가 하는 일 — 스크립트 두 개 호출뿐
+```
+               Cloudflare Tunnel
+                      │
+                 cloudflared
+                      │  http://proxy:80
+                ┌─────▼─────┐   /api/admin → 403, /ws → 404
+                │   proxy   │   /api/*    → backend-<운영 색>:8080
+                │  (Caddy)  │   나머지     → frontend-<운영 색>:3000
+                └──┬─────┬──┘   127.0.0.1:8080 · 3000 (미니 PC 안)
+         운영 색   │     │  대기 색 (멈춰 둠 → 복귀용)
+   backend-blue ◀──┘     └──▶ backend-green
+   frontend-blue              frontend-green
+                      │
+                    mysql (하나를 같이 쓴다)
+```
 
-| 순서 | 명령 | 하는 일 |
+## 2. `Jenkinsfile` 단계
+
+| 단계 | `ACTION` | 하는 일 |
 |---|---|---|
-| 1 | `pwsh -NoProfile -File C:\lotto-service\deploy\backup.ps1` | `mysqldump` → gzip → `BACKUP_DIR`. Flyway가 스키마를 바꾸기 전에 되돌릴 지점을 만든다 |
-| 2 | `pwsh -NoProfile -File C:\lotto-service\deploy\deploy.ps1` | 아래 §3 |
+| Sync | DEPLOY · ROLLBACK | 운영 폴더가 `main`인지 확인 → `git pull --ff-only origin main` |
+| Plan | DEPLOY · ROLLBACK | `DEPLOY_BLOCKED_WINDOWS` 안이면 멈춤. `.operation.lock`이 잡혀 있으면(백업 · 복원 중) 멈춤. `.active-color`로 운영 색, 새 색 = 다른 색(첫 전환은 blue). DEPLOY는 커밋 해시, ROLLBACK은 멈춰 둔 색의 이미지 태그 |
+| Backup | DEPLOY | `backup.ps1` → `BACKUP_DIR`. Flyway가 스키마를 바꾸기 전 되돌릴 지점 |
+| Build | DEPLOY | `IMAGE_TAG_<색>=<커밋>`으로 새 색 이미지 빌드 |
+| Start | DEPLOY · ROLLBACK | `up -d --no-deps --wait --wait-timeout 180` 백엔드 → 프론트. DEPLOY는 `--force-recreate`(새로 만든다), ROLLBACK은 멈춰 둔 컨테이너를 같은 태그로 다시 켠다 |
+| Switch | DEPLOY · ROLLBACK | `deploy/proxy/active.caddy`를 새 색으로 → `caddy reload` → proxy를 거쳐 `:8080/actuator/health` · `:3000/` · `:80/` 확인(각 5번) |
+| Finish | DEPLOY · ROLLBACK | `.active-color` · `.last-tag` 기록 → 기존 색 `stop`(지우지 않음) → (DEPLOY) 이미지 정리 |
+| post | 전부 | 성공 못 한 채 새 색까지 띄웠으면: proxy를 기존 색으로 되돌림 → 새 색 마지막 로그 80줄 출력 → 새 색 삭제(ROLLBACK은 다시 정지). 그다음 Slack |
 
-- **1이 실패하면 2를 실행하지 않는다** (백업 없이 배포 금지).
-- **배포에 쓰는 git pull은 Jenkins가 아니라 `deploy.ps1`이 한다.** 운영 저장소 폴더(`C:\lotto-service`)에서 `git pull --ff-only origin main`. Jenkins 작업 공간에 받는 체크아웃은 **변경 감지(폴링)용**일 뿐 배포에 쓰지 않는다.
-  - 이유: `deploy/.env.secret` · `deploy/.last-tag` · `.env.prod`가 운영 저장소 폴더에만 있다. Jenkins 작업 공간(`workspace/…`)에 따로 받은 소스로는 배포할 수 없다.
-- **실행되는 스크립트는 미니 PC 로컬 파일**이다 (`C:\lotto-service\deploy\*.ps1`). 단 PowerShell은 시작할 때 파일을 읽으므로, 이번 커밋에서 `deploy.ps1` 자체가 바뀌었다면 **바뀐 내용은 다음 배포부터** 적용된다.
-- 저장소 경로가 다르면 위 경로만 바꾼다.
+- `ACTION` 기본값은 `DEPLOY` → 폴링 빌드는 배포. `DETECT_ONLY`는 main 커밋만 기록(폴링 기준점).
+- 실패한 새 색을 대기 색으로 남기지 않는 이유: ROLLBACK이 고장 난 버전으로 되돌리게 된다. 대신 대기 색이 없어지므로 다음 성공 배포 전까지 ROLLBACK은 할 수 없다.
+- Jenkins 작업 정의는 "Pipeline script from SCM"(main · `Jenkinsfile`) → 파이프라인 변경도 git 기록이 남는다. 설정은 [JENKINS.md §5](JENKINS.md).
+- 비밀값은 Jenkins 자격 증명에 넣지 않는다. Slack 웹훅도 `deploy/.env.secret`에서 pwsh가 읽는다.
+- **실행 잠금:** `backup.ps1` · `restore.ps1` · `deploy.ps1`은 `.operation.lock`을 잡는다. 파이프라인은 여러 단계에 걸쳐 한 프로세스로 잠금을 쥘 수 없어서, Plan에서 비어 있는지만 확인하고 04:30 백업 시간을 금지 시간(`03:50-04:40`)에 넣었다. 복원은 사람이 하는 작업이라 Jenkins 배포와 동시에 하지 않는다.
 
-## 3. `deploy.ps1` 안에서 일어나는 일
+## 3. 블루-그린 규칙
 
-1. 실행 잠금(`Enter-LottoOperation`) — 백업 · 복원 · 배포가 겹치지 않게 한다.
-2. 현재 브랜치가 `main`인지 확인, `deploy/.last-tag`(직전 정상 커밋 해시) 읽기.
-3. `git pull --ff-only origin main` → 새 커밋 해시 = **이미지 태그**.
-4. `docker compose build backend frontend` — **빌드는 미니 PC 호스트가 아니라 Docker 빌드 단계 안에서** 한다 (멀티 스테이지 Dockerfile). 호스트에 JDK · Node가 없어도 된다.
+운영 색은 `deploy/.active-color`(`blue` · `green`), 운영 커밋은 `deploy/.last-tag`, proxy 연결 대상은 `deploy/proxy/active.caddy` — 셋 다 파이프라인(또는 `deploy.ps1`)이 만들고 git에는 올리지 않는다.
 
-   | 이미지 | 빌드 단계 결과물 | 실행 단계 |
-   |---|---|---|
-   | `lotto-backend:<커밋>` | `gradlew bootJar -x test` → `build/libs/*.jar` 하나 | JRE 17 + `app.jar`, `java -jar app.jar` |
-   | `lotto-frontend:<커밋>` | `npm run build` (`output: "standalone"`) → **폴더**: `.next/standalone/`(`server.js` + 필요한 `node_modules`만) + `.next/static` + `public` | Node 24 + 위 폴더, `node server.js` |
+- **Start까지 실패 = 서비스 영향 없음.** 운영 색은 그대로, post가 새 색을 지운다.
+- **Switch 확인 실패 = 곧바로 기존 색으로.** post가 proxy를 되돌리고 새 색을 지운다.
+- **복귀(`ACTION=ROLLBACK`):** 멈춰 둔 색을 켜고 proxy를 되돌린다. 빌드 없음, 약 1분, 무중단. 한 단계 전까지만 (대기 색은 하나).
+- `timeout(90분)`으로 중단돼도 post가 같은 정리를 한다.
 
-5. `docker compose up -d --no-build` — 이미지가 바뀐 서비스만 내리고 새로 올린다. **백엔드가 뜨는 수십 초 동안 서비스가 끊긴다** (Compose는 무중단 교체를 하지 않는다). 백엔드 시작 시 Flyway 마이그레이션 자동 적용.
-6. 네 서비스(mysql · backend · frontend · cloudflared)가 모두 `healthy`가 될 때까지 대기.
-7. 성공 → 커밋 해시를 `deploy/.last-tag`에 기록 → **오래된 이미지 정리** (§4).
-8. 실패 → 컨테이너를 바꾼 뒤였다면 `.last-tag`의 직전 이미지로 복귀, Slack에 배포 실패 알림. 이미지는 되돌려도 **Flyway가 바꾼 스키마는 남는다** → 그래서 1단계 백업이 필요하다.
+**미니 PC 시험 (2026-12-10, 별도 프로젝트 `lotto-bgtest`, 0.5초마다 프론트 · 백엔드 요청):**
+
+| 상황 | Jenkins 파이프라인 (실제 Jenkins 빌드) | `deploy.ps1` (예비) |
+|---|---|---|
+| 이전 구성 → 첫 블루-그린 | 성공, **약 3초 끊김** (한 번뿐, §5) | 약 1.5초 |
+| blue → green 배포 | 성공, 요청 271회 실패 0 | 83회 실패 0 |
+| green → blue 복귀 | 성공, 192회 실패 0, blue는 같은 태그로 다시 켜짐 | 71회 실패 0 |
+| 새 색 프론트 healthy 실패 | FAILURE, 새 색 로그 출력 후 삭제, 운영 색 그대로 · 355회 실패 0, Slack 전송 | 353회 실패 0 |
+| `:80/api/admin/...` · `/ws/...` · `/api/games` | — | 403 · 404 · 200 |
+| `backup.ps1` · `restore.ps1`(데이터 있는 DB) | Backup 단계 통과 | 백업 완료 · 복원 거부 후 운영 색 백엔드 재시작 |
+
+- 시험 중 발견: Caddy는 `handle`을 `respond`보다 먼저 실행 → `route`로 순서 고정(`/api/admin` 차단). 빌드 진행 중 `builds\N\build.xml`을 다른 프로세스가 열고 있으면 Jenkins가 저장하지 못해 빌드가 실패한다(Windows 파일 잠금) — 빌드를 지켜볼 때는 화면이나 `log` 파일만 본다.
+
+**같이 떠 있는 몇 분 동안 주의할 점 (Java 쪽 대응은 개발 서버에서 먼저, Q-06):**
+- 두 색 모두 `SCHEDULER_ENABLED=true` → 배포 중 21:00 · 04:00이 겹치면 배치가 두 번 돈다. 그래서 그 시간대는 배포 금지. 수동 배치(`POST /api/admin/batch`, 약 15분) 중에도 배포하지 않는다.
+- DB는 하나. 새 색의 Flyway가 바꾼 스키마로 기존 색도 몇 분 돌아야 하고, 복귀해도 스키마는 되돌아가지 않는다 → **칸 추가는 괜찮고, 칸 삭제 · 이름 변경은 두 번에 나눠 배포**한다(추가 → 다음 배포에서 삭제).
 
 ## 4. 버전 관리 = 이미지 태그
 
-- 쿠버네티스가 아니므로 pod는 없다. **컨테이너는 버전을 관리하지 않는다** (매번 지우고 새로 만드는 일회용, 데이터는 MySQL 볼륨에 남는다).
-- 버전은 **이미지 태그 = git 커밋 해시** 하나로 관리한다. 어느 커밋이 운영 중인지는 `deploy/.last-tag`.
-- 서버가 한 대라 레지스트리(Docker Hub 등)는 쓰지 않는다. 이미지는 미니 PC 로컬에만 있다.
-- **정리 (`Remove-LottoOldImages`, 배포 성공 후 자동):**
-  - `lotto-backend` · `lotto-frontend` 이미지 중 **이번 태그와 직전 태그(복귀용)만 남기고** 삭제.
-  - `docker builder prune -f --filter until=168h` — 7일 지난 빌드 캐시 삭제 (미니 PC 전체 빌드 캐시 대상).
-  - 정리 실패는 경고만 남기고 배포는 성공으로 둔다.
-- 수동 복귀: `$env:IMAGE_TAG='<남아 있는 태그>'; docker compose -p lotto-prod ... up -d --no-build` — 정리 때문에 **직전 버전 하나까지만** 되돌릴 수 있다.
+- 버전은 **이미지 태그 = git 커밋 해시** 하나로 관리한다 (손으로 올리는 버전 번호는 두지 않는다). 운영 커밋은 `deploy/.last-tag`.
+- 서버가 한 대라 레지스트리는 쓰지 않는다. 이미지는 미니 PC 로컬에만 있다.
+- **정리 (Finish, DEPLOY 성공 후):** `lotto-backend` · `lotto-frontend` 중 **이번 태그 · 대기 색 태그 · 컨테이너가 쓰는 태그**만 남기고 삭제. `docker builder prune --filter until=168h`(7일 지난 빌드 캐시). 정리 실패는 경고만.
 
-## 5. Jenkins 설정 체크리스트 (미니 PC)
+## 5. 처음 한 번 — 이전 구성에서 블루-그린으로
 
-- [ ] Jenkins 서비스를 **Docker Desktop을 쓰는 Windows 사용자 계정으로 실행**. 기본값(Local System)은 Docker Desktop 엔진 · Google Drive 폴더에 접근하지 못할 수 있다.
-- [ ] PowerShell 7(`pwsh`)이 그 계정의 PATH에 있는지.
-- [ ] 트리거: **SCM 폴링**(§6 일정). Jenkins를 외부에 열지 않는다 — 웹훅 · Tunnel 경로 추가 금지.
-- [ ] 폴링 대상 브랜치는 `main`만 (§6 `Detect` 단계).
-- [ ] 비밀값(`deploy/.env.secret`)은 Jenkins 자격 증명이나 git에 넣지 않는다. 미니 PC 파일만 쓴다.
-- [ ] **수동 "지금 빌드"는 21:00 ~ 21:20 배치 시간대에 하지 않는다** — 배포 중 백엔드가 재시작되면 그날 배치가 끊긴다 (자동 배포는 08시대라 겹치지 않는다).
-- [ ] 처음 한 번은 Jenkins 없이 같은 계정으로 `backup.ps1` → `deploy.ps1`을 직접 실행해 확인한 뒤 Jenkins에 건다.
+지금 운영(`d2408cb`)은 서비스 이름 `backend` · `frontend`의 이전 구성이다. 이 변경이 main에 병합된 뒤 첫 배포가 자동으로 옮긴다.
 
-## 6. Jenkins 작업 예 (Pipeline)
+1. 새 색(blue)을 띄워 healthy 확인 (이전 구성은 계속 서비스).
+2. 이전 `backend` · `frontend` 컨테이너 삭제 → proxy healthy · cloudflared 시작 (**약 3초 끊김**).
+3. proxy는 네트워크 별칭 `backend` · `frontend`도 가진다 → **Cloudflare 경로를 바꾸기 전에도** 기존 Tunnel 경로(`backend:8080` · `frontend:3000`)가 그대로 동작한다. `backend` 별칭은 프론트 이미지의 Next.js rewrites(빌드 때 `http://backend:8080` 고정)도 쓰므로 계속 둔다.
+4. 그다음 사용자가 Cloudflare Tunnel 경로를 **`http://proxy:80` 하나**로 바꾼다 (DEPLOY §7). 그래야 `/api/admin` 차단(403)이 proxy에서 걸린다.
 
-> 아래는 구조 설명용이다. **실제로 붙여넣는 최종본은 [JENKINS.md §5](JENKINS.md)** (`pwsh` 전체 경로 · timeout · 한글 출력 포함).
+**순서 (main 병합 때):**
+1. Jenkins `lotto-deploy`를 "Pipeline script from SCM"으로 바꾼다 (JENKINS §5). 지금 작업 설정(화면 스크립트)은 예전 `deploy.ps1`을 부르므로 **새 compose로 빌드하려다 실패**한다(운영은 그대로지만 배포 안 됨, 같은 커밋이라 다음 폴링도 다시 안 함).
+2. main 병합 · push.
+3. 08시 폴링을 기다리지 말고 `ACTION=DEPLOY`로 수동 빌드 (금지 시간 제외) → Slack · `docker compose -p lotto-prod ps --all` 확인.
+4. Cloudflare 경로 변경 → LTE로 외부 확인 · `/api/admin` 403.
 
-```groovy
-pipeline {
-    agent any
-    options { disableConcurrentBuilds() }
-    // 하루 한 번, 한국 시간 08:00~08:15 사이에 main 변경 확인 → 바뀌었으면 배포
-    triggers { pollSCM('''TZ=Asia/Seoul
-H(0-15) 8 * * *''') }
-    stages {
-        // 변경 감지용 체크아웃 (작업 공간). 배포는 C:\lotto-service에서 deploy.ps1이 한다.
-        stage('Detect') { steps { git branch: 'main', url: 'https://github.com/ParkWoong/lotto-service.git' } }
-        stage('Backup') { steps { bat 'pwsh -NoProfile -File C:\\lotto-service\\deploy\\backup.ps1' } }
-        stage('Deploy') { steps { bat 'pwsh -NoProfile -File C:\\lotto-service\\deploy\\deploy.ps1' } }
-    }
-}
-```
+## 6. Jenkins 설정 체크리스트 (미니 PC)
 
-- 작업 종류는 **Pipeline**, 정의는 **"Pipeline script"**(위 내용을 그대로 붙여넣기). 저장소에 Jenkinsfile을 두지 않는다.
-- 폴링 · 웹훅 모두 작업이 `git` 단계로 받은 저장소를 기준으로 변경을 감지한다. 그래서 `Detect` 단계를 빼거나 `skipDefaultCheckout()`만 두면 감지할 대상이 없어 배포가 시작되지 않는다. 작업 공간에 받은 소스는 감지용일 뿐이다.
-- **폴링 등록은 첫 실행 후부터** 동작한다 → 처음 한 번은 "지금 빌드"로 수동 실행한다 (이때 실제 배포가 된다).
-- 폴링: **하루 한 번 08:00대**에 main 최신 커밋 해시만 확인(`git ls-remote`), 바뀌었을 때만 실행. 미니 PC에 들어오는 포트를 열 필요가 없다(웹훅은 GitHub → 미니 PC로 들어오는 입구가 필요해 쓰지 않는다). **낮 · 밤에 병합한 것은 다음 날 아침 08시대에 배포**된다. 급하면 Jenkins "지금 빌드"로 바로 실행한다.
-- 일정은 cron(`분 시 일 월 요일`, `H(0-15)` = 0~15분 중 하나로 고정). 08시는 21:00 배치 · 04:00 정리 · 04:30 백업과 겹치지 않고, 접속이 적은 시간이다. **설정 화면의 "다음 실행 시각" 표시로 확인한다** (미확인).
-- self-hosted runner(즉시 반영)는 public 저장소라 남의 코드가 미니 PC에서 실행될 위험이 있어 쓰지 않는다.
-- `bat`으로 `pwsh`를 부르므로 PowerShell 플러그인이 필요 없다. 스크립트가 실패하면 `pwsh`가 0이 아닌 코드로 끝나 다음 단계가 실행되지 않는다.
+- [x] Jenkins 서비스를 **Docker Desktop을 쓰는 Windows 사용자 계정**(`Park Woong`)으로 실행 (JENKINS §2).
+- [x] PowerShell 7 ZIP판 전체 경로 사용 (Backup 단계 · Slack 알림).
+- [x] 트리거: **SCM 폴링** 매일 08시대. Jenkins를 외부에 열지 않는다 — 웹훅 · Tunnel 경로 추가 금지.
+- [ ] 작업 정의를 "Pipeline script from SCM"(main · `Jenkinsfile`)으로 전환 — main 병합 때 (§5).
+- [x] Slack 알림 — `post` 단계 (2026-12-10 화면 스크립트에 먼저 적용, `Jenkinsfile`에서 실제 전송 확인).
+- [x] 수동 빌드 금지 시간 — 파이프라인 Plan 단계가 막는다(`DEPLOY_BLOCKED_WINDOWS`).
 
-## 7. 보류 중인 결정
+## 7. 폴링
 
-- Jenkins 배포 단계를 지금처럼 `deploy.ps1` 하나로 부를지, Groovy 단계(Pull · Build · Switch · Health · Record, 실패 시 복귀)로 옮길지 — **사용자 검토 중 (T-027 대기)**. 옮기면 Jenkins 없이 배포 불가, 복귀 로직 재작성, 백업 · 복원과의 실행 잠금 상실, Jenkins 화면 스크립트는 git 기록 없음(Jenkinsfile로 두면 해결)을 감수해야 한다.
+- **하루 한 번 08:00대**에 main 최신 커밋 해시만 확인(`git ls-remote`), **직전 빌드가 받은 커밋과 다를 때만** 빌드. 미니 PC에 들어오는 포트가 필요 없다.
+- 직전 빌드가 실패해도 그 빌드가 받은 커밋이 기준이다 → **실패한 배포는 자동으로 다시 시도하지 않는다.** 원인을 고친 뒤 수동 빌드하거나 새 커밋을 병합한다.
+- `Jenkinsfile`의 `pollSCM` 일정은 cron(`분 시 일 월 요일`, `H(0-15)` = 0~15분 중 하나로 고정, `TZ=Asia/Seoul`).
+- self-hosted runner(즉시 반영)는 public 저장소라 남의 코드가 미니 PC에서 실행될 위험이 있어 쓰지 않는다. 같은 이유로 **main에 병합할 수 있는 사람 = 미니 PC에서 실행될 파이프라인을 정하는 사람**이다.
 
 ## 8. 아직 확인하지 않은 것
 
-- `Remove-LottoOldImages`는 맥에서 PowerShell 문법 검사만 통과했다. **미니 PC에서 첫 배포 때 실제 삭제 동작을 확인한다** (`docker image ls lotto-backend`로 태그 2개만 남는지).
-- Jenkins 설치 · 계정 · 트리거 설정은 미니 PC에서 진행한다 (이 문서는 저장소 스크립트 기준).
+- 운영(`lotto-prod`)에서의 첫 블루-그린 전환 (§5) — 시험은 별도 프로젝트에서만.
+- `lotto-deploy`를 SCM(`Jenkinsfile`)으로 읽는 실제 빌드. 시험은 같은 내용을 화면 스크립트(경로 · 프로젝트만 테스트용으로 바꿈)로 돌렸다 — Sandbox 승인 요구는 없었다.
+- Cloudflare 경로 `http://proxy:80` 전환 후 외부 확인.

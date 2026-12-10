@@ -1,0 +1,41 @@
+# 로또 서비스 입구 (T-029, U-18). 운영 색(blue · green)은 active.caddy가 정한다 — deploy.ps1이 쓰고 `caddy reload`한다.
+{
+	auto_https off
+	admin localhost:2019
+	servers {
+		# cloudflared가 붙인 X-Forwarded-* (https 등)를 그대로 넘긴다. 내부망에서만 받는다.
+		trusted_proxies static private_ranges
+	}
+}
+
+import /etc/caddy/active.caddy
+
+# Cloudflare Tunnel 입구 (경로: 전부 → http://proxy:80)
+:80 {
+	@admin path /api/admin /api/admin/*
+	@ws path /ws /ws/*
+
+	# route: 적힌 순서대로 실행한다 (Caddy 기본 순서는 handle이 respond보다 먼저라 차단이 무시된다).
+	route {
+		# 관리자 API는 밖에서 막는다. 미니 PC 안에서는 127.0.0.1:8080으로 쓴다 (DEPLOY §7).
+		respond @admin 403
+		# 채팅은 닫혀 있다 (U-14).
+		respond @ws 404
+		handle /api/* {
+			import backend_upstream
+		}
+		handle {
+			import frontend_upstream
+		}
+	}
+}
+
+# 미니 PC 안(127.0.0.1:8080)과 이전 Tunnel 경로(backend:8080)
+:8080 {
+	import backend_upstream
+}
+
+# 미니 PC 안(127.0.0.1:3000)과 이전 Tunnel 경로(frontend:3000)
+:3000 {
+	import frontend_upstream
+}

@@ -490,3 +490,4 @@ sequenceDiagram
 | 2026-12-08 | U-16 | §9 알림 | Slack 배치 요약에서 다음 회차 전략 제외(수집 · 문제만). main 대비 dev 차이 문서 `docs/DEV_CHANGES.md` |
 | 2026-12-08 | U-17 · T-026 | §15 · DEPLOY | main 병합 → Jenkins → backup · deploy 자동 배포(`docs/CICD.md`), 배포 성공 후 이미지 정리(이번 · 직전 태그만) |
 | 2026-12-09 | T-028 · U-17 | §15 · JENKINS | 미니 PC Jenkins 설치 · 폴링 · 운영 매뉴얼과 최종 Pipeline(`docs/JENKINS.md`), Jenkins 포트 8090 · localhost 전용 |
+| 2026-12-10 | U-18 · T-029 · T-027 · D-07 | §15 · DEPLOY §6 · §7 · CICD · JENKINS | 블루-그린 무중단 배포(backend · frontend blue/green + Caddy proxy, `caddy reload` 전환, `-Rollback`), 배포는 저장소 `Jenkinsfile` 파이프라인이 docker compose로 직접(Sync · Plan · Backup · Build · Start · Switch · Finish · Slack, `deploy.ps1`은 예비), Tunnel 경로는 `http://proxy:80` 하나, 배포 금지 시간 |

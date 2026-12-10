@@ -137,3 +137,8 @@
 
 - T-022 화면(Claude 직접, 디자인 담당), T-023 번역 · 수동 배치(Codex), T-024 Slack 요약(Codex + 리뷰 수정). 백엔드 107/107.
 - 운영 미반영: push → 미니 PC `deploy.ps1`(Flyway V4) → 수동 배치. `SLACK_WEBHOOK_URL` 확인.
+
+## T-029 블루-그린 + Jenkinsfile — PARTIAL (2026-12-10)
+
+- U-18. Claude 직접(사용자 요청, 배포 파일만). `Jenkinsfile`이 docker compose로 직접 배포(`deploy.ps1`은 예비). 실제 Jenkins 테스트 작업으로 배포 · 복귀 · 실패 모두 요청 실패 0, 첫 전환만 약 3초. Slack 전송 확인.
+- dev push. 운영 미반영: Jenkins SCM 전환 → main 병합 → 수동 DEPLOY → Cloudflare `http://proxy:80` (CICD §5).

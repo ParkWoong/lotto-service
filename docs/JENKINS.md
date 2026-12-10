@@ -2,14 +2,14 @@
 
 > 2026-12-09 작성 (T-028, U-17). 흐름과 결정은 [CI/CD](CICD.md), 스크립트 동작은 [deploy/README](../deploy/README.md)를 따른다.
 > 이 문서는 **미니 PC에 Jenkins를 처음 설치하고, 폴링 배포 작업을 만들고, 평소 운영하는 절차**다.
-> 아래 Pipeline 스크립트가 원본이다. Jenkins 화면에서 고치면 이 문서도 같이 고친다 (Jenkins 화면에는 git 기록이 없다).
+> 파이프라인 원본은 저장소 루트 `Jenkinsfile`이다 (2026-12-10, T-029 — 이전에는 이 문서 §5의 화면 스크립트). 배포 방식(블루-그린)은 [CI/CD §3](CICD.md).
 
 ## 0. 미니 PC 현재 상태 (2026-12-09 확인)
 
 | 항목 | 상태 | 이 문서에서 할 일 |
 |---|---|---|
 | 계정 | 로컬 계정 `Park Woong`, `docker-users` · `Administrators` 그룹 | Jenkins 서비스를 이 계정으로 실행 (§2) |
-| 포트 8080 | **운영 backend가 `127.0.0.1:8080` 사용 중** | Jenkins는 **8090** (§2) |
+| 포트 8080 | **운영 backend가 `127.0.0.1:8080` 사용 중** (블루-그린 뒤에는 proxy가 같은 포트로 백엔드를 연결, T-029) | Jenkins는 **8090** (§2) |
 | PowerShell 7 | Microsoft Store판(`WindowsApps\…\pwsh.exe`)만 있음 | **ZIP판을 `C:\Program Files\PowerShell\7`에 설치** — Store판은 서비스에서 실행되지 않을 수 있다 (§1) |
 | Java | 없음 | JDK 21 설치 (§1) |
 | Git · Docker Desktop | 설치됨 | — |
@@ -129,77 +129,48 @@ docker image ls lotto-backend      # 이번 · 직전 태그 2개만 남았는�
 docker image ls lotto-frontend
 ```
 
-## 5. 배포 작업 (Pipeline)
+## 5. 배포 작업 (Pipeline) — 저장소 `Jenkinsfile`
 
-New Item → 이름 **`lotto-deploy`** → **Pipeline** → 설정:
+> 2026-12-10 변경 (T-029, U-18): 파이프라인 원본은 **저장소 루트 `Jenkinsfile`**이다. Jenkins 화면에 스크립트를 붙여넣지 않는다. 아래는 작업 설정과 각 줄의 뜻.
 
-- General: Description `main 병합 → 매일 08시대 폴링 → backup.ps1 → deploy.ps1 (docs/JENKINS.md)`
-- Build Triggers: 스크립트의 `triggers`는 **첫 실행 뒤에야** 등록된다. 화면에서 **Poll SCM**을 체크하고 같은 일정(`TZ=Asia/Seoul` 줄 + `H(0-15) 8 * * *`)을 넣어 두면 바로 등록된다 (미니 PC는 작업 설정 파일에 미리 넣어 만들었다, 2026-12-09).
-- Pipeline → Definition **Pipeline script** → 아래를 그대로 붙여넣기. **Use Groovy Sandbox**는 켠 채로 둔다.
+New Item → 이름 **`lotto-deploy`** → **Pipeline** (이미 있으면 Configure) → 설정:
 
-```groovy
-// 원본: docs/JENKINS.md §5 — 바꾸면 문서도 같이 고친다.
-pipeline {
-    agent any
-    options {
-        disableConcurrentBuilds()                       // 배포 두 개가 겹치지 않게
-        buildDiscarder(logRotator(numToKeepStr: '60'))  // 빌드 기록 60개만
-        timeout(time: 90, unit: 'MINUTES')              // 멈춘 빌드 방지 (정상 배포는 이보다 훨씬 짧다)
-        timestamps()
-    }
-    // 체크하면 main 커밋만 기록하고 백업 · 배포는 건너뛴다 (폴링 기준점 만들기용). 폴링 실행은 기본값(false).
-    parameters {
-        booleanParam(name: 'DETECT_ONLY', defaultValue: false, description: '체크: main 커밋만 기록, 백업 · 배포 안 함')
-    }
-    // 하루 한 번, 한국 시간 08:00~08:15 중 고정된 한 시각에 main 변경 확인 → 바뀌었으면 실행
-    triggers {
-        pollSCM('''TZ=Asia/Seoul
-H(0-15) 8 * * *''')
-    }
-    environment {
-        PWSH = 'C:\\Program Files\\PowerShell\\7\\pwsh.exe'
-        REPO = 'C:\\lotto-service'
-    }
-    stages {
-        // 변경 감지용 체크아웃 (Jenkins 작업 공간). 배포는 운영 폴더에서 deploy.ps1이 한다.
-        stage('Detect') {
-            steps {
-                git branch: 'main', url: 'https://github.com/ParkWoong/lotto-service.git'
-            }
-        }
-        // 실패하면 Deploy는 실행되지 않는다 (백업 없이 배포 금지).
-        stage('Backup') {
-            when { expression { !params.DETECT_ONLY } }
-            steps {
-                bat '''chcp 65001 >nul
-"%PWSH%" -NoProfile -File "%REPO%\\deploy\\backup.ps1"'''
-            }
-        }
-        // pull → 빌드 → 교체 → health → .last-tag → 오래된 이미지 정리. 실패 시 직전 태그 복귀 + Slack.
-        stage('Deploy') {
-            when { expression { !params.DETECT_ONLY } }
-            steps {
-                bat '''chcp 65001 >nul
-"%PWSH%" -NoProfile -File "%REPO%\\deploy\\deploy.ps1"'''
-            }
-        }
-    }
-}
+- General: Description `main 병합 → 매일 08시대 폴링 → Sync · Plan · Backup · Build · Start · Switch · Finish · Slack (Jenkinsfile, docs/JENKINS.md)`
+- Build Triggers: **Poll SCM** 체크, 일정 `TZ=Asia/Seoul` 줄 + `H(0-15) 8 * * *` (Jenkinsfile의 `triggers`와 같은 값 — 첫 실행 전에도 등록되게 화면에도 넣는다).
+- Pipeline → Definition **Pipeline script from SCM**
+  - SCM **Git**, Repository URL `https://github.com/ParkWoong/lotto-service.git` (public이라 자격 증명 없음)
+  - Branch Specifier `*/main`
+  - Script Path `Jenkinsfile`
+  - **Lightweight checkout** 끄기 — 폴링이 작업 공간 체크아웃을 기준으로 변경을 본다.
+- 저장 → **Build with Parameters**에서 `ACTION=DETECT_ONLY`로 한 번 → 매개변수 화면이 `Jenkinsfile` 기준으로 바뀐다(`ACTION` 선택). Groovy Sandbox가 승인을 요구하면 Manage Jenkins → In-process Script Approval에서 내용을 보고 승인한다.
+
+**`Jenkinsfile` 요약** (전체는 저장소 파일):
+
+| 부분 | 뜻 |
+|---|---|
+| `ACTION` (DEPLOY · ROLLBACK · DETECT_ONLY) | 폴링 빌드는 첫 값 DEPLOY. ROLLBACK은 멈춰 둔 직전 색으로 복귀(빌드 없음). DETECT_ONLY는 main 커밋만 기록(폴링 기준점) |
+| `Sync` | `git -C C:\lotto-service pull --ff-only origin main` → 아래 단계가 **이번 커밋의 스크립트**로 돈다 |
+| `Backup` | `backup.ps1`. 실패하면 Deploy를 안 한다 |
+| `Plan` | 금지 시간 · 진행 중 작업(`.operation.lock`) 확인, 운영 색 → 새 색 · 커밋 |
+| `Build` · `Start` · `Switch` · `Finish` | docker compose로 직접: 새 색 빌드 → `up --wait` → `caddy reload` 전환 · 확인 → 기록 · 기존 색 정지 · 이미지 정리 (CICD §2). ROLLBACK은 Build 없이 멈춰 둔 색을 다시 켠다 |
+| `post { always }` | Slack 알림. 웹훅은 `deploy/.env.secret`의 `SLACK_WEBHOOK_URL`을 pwsh가 읽는다 — Jenkins 설정 · 로그에 주소가 남지 않는다. 전송 실패는 빌드 결과를 바꾸지 않는다 |
+| `disableConcurrentBuilds()` | 실행 중에 또 시작되면 기다린다. 스크립트 잠금(`.operation.lock`)과 이중 안전장치 |
+| `timeout(90분)` | 시간을 넘기면 Jenkins가 `pwsh`를 강제로 끝낸다. 블루-그린이라 전환 전이면 운영 색은 그대로다. 강제 종료가 났으면 §7-3 |
+| `bat` + `chcp 65001` | `bat`은 cmd.exe로 실행(리눅스의 `sh`에 해당). PowerShell 플러그인 없이 `pwsh`를 부르고, 출력 한글을 UTF-8로 |
+| 백슬래시 `\\` | Groovy 문자열 안이라 두 번 쓴다 → 실제 명령은 `\` 하나 |
+
+Slack 알림 예:
+
+```
+✅ [lotto] Jenkins lotto-deploy #2 SUCCESS
+• DEPLOY · 폴링 · main ab12cd3 · 6 min 12 sec
+
+❌ [lotto] Jenkins lotto-deploy #3 FAILURE
+• DEPLOY · 수동 · main ab12cd3 · 3.1 sec
+• 멈춘 단계: Backup (로그: http://127.0.0.1:8090/job/lotto-deploy/3/console)
 ```
 
-**저장 → 첫 빌드는 "Build with Parameters"에서 `DETECT_ONLY` 체크** → main 커밋만 기록되고 서비스는 그대로다.
-
-- 왜 첫 빌드가 필요한가: 폴링은 **직전 빌드가 받은 main 커밋**과 비교한다. 빌드 기록이 없으면 첫 폴링(다음 날 08시대)이 무조건 빌드 = 실제 배포를 한다. `DETECT_ONLY` 빌드로 기준점을 만들어 두면 그 뒤로는 main이 바뀌었을 때만 배포된다.
-- 폴링이 시작한 빌드는 매개변수 기본값(`DETECT_ONLY=false`)으로 돈다 → 정상 배포.
-
-| 줄 | 뜻 |
-|---|---|
-| `DETECT_ONLY` | 체크하면 `Detect`만 실행, `Backup` · `Deploy`는 `when`으로 건너뜀(화면에 회색). 첫 기준점, 또는 폴링 기준만 최신으로 맞추고 싶을 때 |
-| `disableConcurrentBuilds()` | 실행 중에 또 시작되면 기다린다. 스크립트 잠금(`.operation.lock`)과 이중 안전장치 |
-| `timeout(90분)` | 시간을 넘기면 Jenkins가 `pwsh`를 강제로 끝낸다 → **복귀 로직도 실행되지 않는다.** 그래서 넉넉히 둔다. 강제 종료가 났으면 §6-2 수동 확인 |
-| `git branch: 'main'` | 이 단계가 있어야 폴링이 "무엇을 볼지" 안다. 빼면 폴링이 동작하지 않는다 (CICD §6) |
-| `bat` + `chcp 65001` | PowerShell 플러그인 없이 `pwsh`를 부르고, 출력 한글을 UTF-8로 |
-| 백슬래시 `\\` | Groovy 문자열 안이라 두 번 쓴다 → 실제 명령은 `\` 하나 |
+실패면 멈춘 단계와 운영 상태(`운영은 기존 버전 그대로` 등)가 같이 간다.
 
 ## 6. 폴링
 
@@ -234,29 +205,36 @@ Google Drive 데스크톱의 `G:` 같은 **가상 드라이브 문자는 서비�
 | 언제 | 무엇이 일어나나 | 사람이 할 일 |
 |---|---|---|
 | main 병합 | 아무 일 없음 | — |
-| 다음 날 08:00~08:15 | 폴링 → 변경 있으면 Backup → Deploy (백엔드 재시작 중 수십 초 끊김) | — |
-| 배포 실패 | `deploy.ps1`이 Slack 알림 (복귀 결과 포함) | §7-3 |
-| **백업 실패** | Deploy 안 함. **Slack 알림 없음** (Jenkins 빌드만 빨간색) | 아침에 Jenkins를 한 번 본다 |
+| 다음 날 08:00~08:15 | 폴링 → 변경 있으면 Sync · Plan · Backup · Build · Start · Switch · Finish · Slack (**끊김 없음**) → Slack | Slack 확인 |
+| 배포 실패 | 전환 전 실패면 운영 색 그대로. Slack 한 통(멈춘 단계 · 운영 상태) | §7-3 |
+| 백업 실패 | Deploy 안 함. Slack(Jenkins) | §7-3 |
 
 배포 결과 확인:
 
 ```powershell
-Get-Content C:\lotto-service\deploy\.last-tag     # 운영 중인 커밋
-git -C C:\lotto-service log -1 --oneline
-docker compose -p lotto-prod ps                    # 네 서비스 healthy
+Get-Content C:\lotto-service\deploy\.active-color   # 운영 색 (blue · green)
+Get-Content C:\lotto-service\deploy\.last-tag       # 운영 커밋
+docker compose -p lotto-prod ps --all               # 운영 색 healthy, 대기 색 Exited(멈춰 둠)
 ```
 
-### 7-2. 지금 바로 배포 (수동)
+### 7-2. 지금 바로 배포 · 복귀 (수동)
 
-`lotto-deploy` → **지금 빌드**. main 변경이 없어도 실행된다 (같은 커밋 재빌드 → 이 경우 복귀할 별도 태그가 없다).
+- 배포: `lotto-deploy` → **Build with Parameters** → `ACTION=DEPLOY`. main 변경이 없어도 실행된다 (같은 커밋을 쉬는 색에 다시 띄운다).
+- 복귀: `ACTION=ROLLBACK`. 멈춰 둔 직전 색을 켜고 proxy를 되돌린다. 빌드 없음, 약 1분, 무중단. **한 단계 전까지만** (대기 색은 하나).
+- Jenkins가 고장 났을 때(예비): 같은 계정의 PowerShell 7에서
+  ```powershell
+  & 'C:\Program Files\PowerShell\7\pwsh.exe' -NoProfile -File C:\lotto-service\deploy\backup.ps1
+  & 'C:\Program Files\PowerShell\7\pwsh.exe' -NoProfile -File C:\lotto-service\deploy\deploy.ps1            # 배포
+  & 'C:\Program Files\PowerShell\7\pwsh.exe' -NoProfile -File C:\lotto-service\deploy\deploy.ps1 -Rollback  # 복귀
+  ```
 
 **하면 안 되는 시간:**
 
 | 시간 | 이유 |
 |---|---|
-| 21:00 ~ 21:20 | 정기 배치 중 백엔드가 재시작되면 그날 배치가 끊긴다 |
-| 04:30 전후 | 백업 작업과 잠금이 겹치면 Backup이 "다른 작업 진행 중"으로 실패한다 (배포는 안 됨, 다시 실행하면 된다) |
-| 관리자 수동 배치(`POST /api/admin/batch`) 실행 중 | 약 15분 걸린다. 끝난 뒤에 |
+| 20:50 ~ 21:20 · 03:50 ~ 04:40 | 정기 배치 · 정리가 두 색에서 두 번 돌 수 있고, 04:30 백업과 겹친다. **Plan 단계가 거부한다** (`DEPLOY_BLOCKED_WINDOWS`) |
+| 04:30 전후 | 백업 작업과 잠금이 겹치면 "다른 작업 진행 중"으로 실패한다 (운영 영향 없음, 다시 실행) |
+| 관리자 수동 배치(`POST /api/admin/batch`) 실행 중 | 약 15분. 끝난 뒤에 |
 
 ### 7-3. 실패했을 때
 
@@ -264,46 +242,53 @@ Console Output 마지막 줄 메시지로 찾는다.
 
 | 메시지 | 상태 | 할 일 |
 |---|---|---|
+| `배포 금지 시간입니다` | 아무것도 안 바뀜 | 시간이 지난 뒤 다시 빌드 |
 | `다른 배포, 백업 또는 복원 작업이 진행 중…` | 아무것도 안 바뀜 | 다른 작업이 끝난 뒤 다시 빌드 |
 | `BACKUP_DIR를 설정하세요` · 덤프 · 복사 실패 | 백업 실패, 배포 안 함 | mysql 컨테이너 상태 · 백업 폴더 확인 |
 | `운영 배포는 main 브랜치에서만…` | 배포 안 함 | `C:\lotto-service`가 main인지 (`git -C C:\lotto-service switch main`) |
-| `git pull에 실패했습니다` | 배포 안 함 | 운영 폴더에 변경 · 새 파일이 있는지 `git status`. **운영 폴더에서는 수정 · 커밋하지 않는다** (DEPLOY §6) |
-| `이미지 빌드에 실패했습니다` | 운영은 그대로 (교체 전) | Console의 Docker 빌드 오류 확인, 고친 커밋을 main에 병합 |
-| `… 직전 정상 이미지로 복귀 완료` | 직전 버전으로 운영 중 | 원인 확인. **Flyway 스키마는 바뀐 채**일 수 있다 → 필요하면 Backup 단계 파일로 복원 (deploy/README "복원") |
-| `… 복귀 실패` · `복귀할 별도 이미지 태그가 없습니다` | 서비스 장애 가능 | 아래 수동 복귀 |
-| Jenkins `Timeout has been exceeded` | 중간에 끊김, 복귀 안 함 | `docker compose -p lotto-prod ps`로 상태 확인 → 필요하면 수동 복귀 |
+| Sync · `git pull에 실패했습니다` | 배포 안 함 | 운영 폴더에 변경 · 새 파일이 있는지 `git status`. **운영 폴더에서는 수정 · 커밋하지 않는다** (DEPLOY §6) |
+| `이미지 빌드에 실패했습니다` | 운영 그대로 | Console의 Docker 빌드 오류 확인, 고친 커밋을 main에 병합 |
+| Start 단계 `container … is unhealthy` · `dependency failed` + Slack `운영은 기존 버전 그대로` | 운영 그대로, 새 색 삭제됨 (대기 색이 없어져 고칠 때까지 ROLLBACK 불가) | Console의 `── <색> 마지막 로그 (삭제 전) ──` 아래에서 원인 확인. **Flyway가 스키마를 바꿨을 수 있다** → 운영 버전이 정상인지 확인 |
+| `proxy를 거친 확인 실패` | 기존 색으로 되돌림, 새 색 삭제 | proxy 로그 `docker compose -p lotto-prod logs proxy` |
+| `첫 블루-그린 전환 중 실패 — 이전 구성 컨테이너를 지운 뒤…` | **서비스 끊김 가능** | 아래 수동 확인 |
+| Jenkins `Timeout has been exceeded` | 중간에 끊김 | `docker compose -p lotto-prod ps --all`, `.active-color`와 실제 proxy 대상(`deploy/proxy/active.caddy`)이 같은지 확인 |
 
-수동 복귀 (남아 있는 태그는 이번 · 직전 두 개뿐, CICD §4):
+수동 확인 · 복구:
 
 ```powershell
-docker image ls lotto-backend                       # 남은 태그 확인
 cd C:\lotto-service\deploy
-$env:IMAGE_TAG = '<돌아갈 커밋 해시>'
-docker compose --env-file .env.prod --env-file .env.secret -f compose.prod.yml up -d --no-build
-Set-Content .last-tag $env:IMAGE_TAG               # 다음 배포의 복귀 기준을 맞춘다
-Remove-Item Env:IMAGE_TAG
+$c = @('compose','--env-file','.env.prod','--env-file','.env.secret','-f','compose.prod.yml','--profile','blue','--profile','green')
+docker @c ps --all                                  # 색별 상태 · 이미지 태그
+Get-Content .active-color, proxy\active.caddy       # 운영 색 · proxy 대상
+docker @c start backend-blue frontend-blue          # 예: 멈춰 둔 blue를 켠다 (다시 만들지 않음)
+docker @c up -d --no-build mysql proxy cloudflared  # 입구가 없으면
+& 'C:\Program Files\PowerShell\7\pwsh.exe' -NoProfile -File .\deploy.ps1 -Rollback   # 기록이 맞으면 이게 가장 쉽다
 ```
+
+- 서비스 이름 없는 `docker compose up -d`에 두 색 profile을 켜면 **두 색이 모두 뜬다**. 색 서비스는 항상 이름을 지정한다.
 
 ### 7-4. 한글이 깨질 때
 
-1. Pipeline의 `chcp 65001 >nul` 줄이 있는지.
+1. `Jenkinsfile`의 `chcp 65001 >nul` 줄이 있는지.
 2. 그래도 깨지면 `C:\Program Files\Jenkins\jenkins.xml`의 `<arguments>`에서 `-jar` 앞(java 옵션 자리)에 `-Dfile.encoding=UTF-8 -Dsun.stdout.encoding=UTF-8` 추가 → `Restart-Service jenkins`.
 
 ### 7-5. Jenkins 자체 관리
 
 - **업데이트**(Jenkins · 플러그인): 08시 · 21시를 피한 낮에, 한 번에 하나씩. 업데이트 후 `lotto-preflight` 한 번.
-- **재부팅 후:** Jenkins 서비스는 자동 시작. 단 Docker Desktop은 Windows 자동 로그인 뒤에 뜬다 (DEPLOY §3). 08시 전에 재부팅됐다면 Docker가 떠 있는지 확인.
-- **Jenkins 설정 백업:** 작업 설정은 `JENKINS_HOME\jobs\lotto-deploy\config.xml`에만 있다. 잃어버려도 이 문서 §5로 다시 만들 수 있다.
+- **재부팅 후:** Jenkins 서비스는 자동 시작. 단 Docker Desktop은 Windows 자동 로그인 뒤에 뜬다 (DEPLOY §3). 2026-12-10에는 Docker Desktop이 꺼져 있어 서비스가 내려갔고, 08:10 폴링 배포도 Backup 단계에서 실패했다 → Docker Desktop "로그인 시 시작"을 켠다.
+- **Jenkins 설정 백업:** 파이프라인은 `Jenkinsfile`(git). 작업 설정(SCM · 폴링)은 `JENKINS_HOME\jobs\lotto-deploy\config.xml` — 잃어버려도 §5로 다시 만든다.
 - **디스크:** 작업 공간(`JENKINS_HOME\workspace\lotto-deploy`)은 저장소 사본 하나(수 MB). 빌드 기록은 60개로 제한.
-- **비밀값:** Jenkins 자격 증명에 아무것도 넣지 않는다. 비밀값은 `deploy/.env.secret` 파일만 (CICD §5).
+- **비밀값:** Jenkins 자격 증명에 아무것도 넣지 않는다. 비밀값은 `deploy/.env.secret` 파일만 (CICD §2).
 
 ## 8. 확인 상태
 
 - [x] §1 JDK 21 · PowerShell 7 ZIP 설치 (2026-12-09, Temurin 21.0.13 · pwsh 7.7.1)
 - [x] §2 Jenkins 설치(8090, `Park Woong` 계정) · localhost 묶기 (2026-12-09, LTS 2.580.3, JENKINS_HOME `%LocalAppData%\Jenkins\.jenkins` 확인)
 - [x] §3 `lotto-preflight` 통과 (2026-12-09 #1 SUCCESS, 모든 항목 기대값)
-- [ ] §4 직접 실행 — 생략(점검 작업으로 같은 계정 · 경로 확인). 이미지 태그 2개 확인(T-026)은 `Remove-LottoOldImages`가 main에 병합된 뒤 첫 배포에서
-- [ ] §5 `lotto-deploy` 생성(2026-12-09, 폴링 일정 · `DETECT_ONLY` 포함) · 첫 `DETECT_ONLY` 빌드
+- [ ] §4 직접 실행 — 생략(점검 작업으로 같은 계정 · 경로 확인). 이미지 정리(T-026 · T-029)는 블루-그린이 main에 병합된 뒤 첫 배포에서 `docker image ls lotto-backend`로 확인
+- [x] §5 `lotto-deploy` 생성(2026-12-09, 폴링 일정 · `DETECT_ONLY` 포함). 첫 기준점 빌드 없이 2026-12-10 08:10 첫 폴링이 실제 배포를 시도 → Docker Desktop이 꺼져 Backup 실패(#1)
+- [x] Slack `post` 알림 — 2026-12-10 화면 스크립트에 적용(설정 백업 `config.xml.bak-20261210`), 실제 빌드로는 미확인
+- [ ] §5 `Jenkinsfile`(SCM)로 전환 · `ACTION=DETECT_ONLY` 빌드 — main 병합 때 (CICD §5)
 - [ ] §6-1 다음 실행 시각 08시대 확인, 다음 날 Git Polling Log 확인
 
 이 문서의 Jenkins 화면 이름 · 기본 경로는 설치 전 기준으로 적었고 **미니 PC에서 아직 실행하지 않았다.** 설치하면서 다른 점은 이 문서를 고친다.

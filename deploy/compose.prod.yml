@@ -1,5 +1,10 @@
 name: lotto-prod
 
+# 블루-그린 배포 (T-029, U-18). backend · frontend는 blue · green 두 벌이고 평소에는 한 색만 돈다.
+# 배포는 쉬고 있는 색에 새 버전을 띄워 검증한 뒤 proxy(Caddy)의 연결 대상을 바꾼다 → 실패해도 기존 색은 그대로.
+# 색 서비스는 profiles로 묶어 `docker compose up -d`만 실행하면 mysql · proxy · cloudflared만 뜬다.
+# 어느 색이 운영 중인지는 deploy/.active-color, 연결 대상은 deploy/proxy/active.caddy (deploy.ps1이 만든다).
+
 x-runtime: &runtime
   restart: unless-stopped
   logging:
@@ -12,6 +17,41 @@ x-health: &health
   interval: 5s
   timeout: 3s
   retries: 12
+
+x-backend: &backend
+  <<: *runtime
+  build:
+    context: ../lotto-service-backend
+  env_file:
+    - .env.prod
+    - .env.secret
+  depends_on:
+    mysql:
+      condition: service_healthy
+  healthcheck:
+    <<: *health
+    start_period: 30s
+    test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+
+x-backend-env: &backend-env
+  AI_ENABLED: ${AI_ENABLED}
+  SCHEDULER_ENABLED: ${SCHEDULER_ENABLED}
+  # 접속자 IP 헤더는 cloudflared(이전 경로)나 proxy를 거쳐 온 요청에서만 믿는다.
+  CHAT_TRUSTED_PROXIES: ${CLOUDFLARED_IP}/32,${PROXY_IP}/32
+  MYSQL_ROOT_PASSWORD: ""
+  CLOUDFLARE_TUNNEL_TOKEN: ""
+
+x-frontend: &frontend
+  <<: *runtime
+  build:
+    context: ../lotto-service-frontend
+    args:
+      BACKEND_URL: ${BACKEND_URL}
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
+  healthcheck:
+    <<: *health
+    start_period: 10s
+    test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/', { redirect: 'manual' }).then(r => { if (r.status >= 400) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
 
 services:
   mysql:
@@ -32,49 +72,62 @@ services:
       start_period: 30s
       test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=TCP -h 127.0.0.1 -u "$$MYSQL_USER" "$$MYSQL_DATABASE" -e "SELECT 1" >/dev/null 2>&1']
 
-  backend:
-    <<: *runtime
-    image: lotto-backend:${IMAGE_TAG:-local}
-    build:
-      context: ../lotto-service-backend
-    env_file:
-      - .env.prod
-      - .env.secret
+  backend-blue:
+    <<: *backend
+    profiles: [blue]
+    image: lotto-backend:${IMAGE_TAG_BLUE:-local}
     environment:
-      AI_ENABLED: ${AI_ENABLED}
-      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED}
-      CHAT_TRUSTED_PROXIES: ${CLOUDFLARED_IP}/32
-      MYSQL_ROOT_PASSWORD: ""
-      CLOUDFLARE_TUNNEL_TOKEN: ""
-    ports:
-      - "127.0.0.1:8080:8080"
-    depends_on:
-      mysql:
-        condition: service_healthy
-    healthcheck:
-      <<: *health
-      start_period: 30s
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+      <<: *backend-env
 
-  frontend:
-    <<: *runtime
-    image: lotto-frontend:${IMAGE_TAG:-local}
-    build:
-      context: ../lotto-service-frontend
-      args:
-        BACKEND_URL: ${BACKEND_URL}
-        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
+  backend-green:
+    <<: *backend
+    profiles: [green]
+    image: lotto-backend:${IMAGE_TAG_GREEN:-local}
     environment:
-      BACKEND_URL: ${BACKEND_URL}
-    ports:
-      - "127.0.0.1:3000:3000"
+      <<: *backend-env
+
+  # 프론트는 같은 색 백엔드에 직접 붙는다 → 전환 전 검증 때도 새 프론트 + 새 백엔드 조합을 본다.
+  frontend-blue:
+    <<: *frontend
+    profiles: [blue]
+    image: lotto-frontend:${IMAGE_TAG_BLUE:-local}
+    environment:
+      BACKEND_URL: http://backend-blue:8080
     depends_on:
-      backend:
+      backend-blue:
         condition: service_healthy
+
+  frontend-green:
+    <<: *frontend
+    profiles: [green]
+    image: lotto-frontend:${IMAGE_TAG_GREEN:-local}
+    environment:
+      BACKEND_URL: http://backend-green:8080
+    depends_on:
+      backend-green:
+        condition: service_healthy
+
+  # 입구. :80 = Cloudflare Tunnel, :8080 · :3000 = 미니 PC 안(127.0.0.1)과 이전 Tunnel 경로(backend:8080 · frontend:3000).
+  # 연결 대상 전환은 `caddy reload` — 컨테이너를 다시 만들지 않아 연결이 끊기지 않는다.
+  proxy:
+    <<: *runtime
+    image: caddy:2
+    volumes:
+      - ./proxy:/etc/caddy:ro
+    ports:
+      # 호스트 포트는 테스트 프로젝트에서만 바꾼다 (운영 8080 · 3000과 겹치지 않게)
+      - "127.0.0.1:${LOCAL_BACKEND_PORT:-8080}:8080"
+      - "127.0.0.1:${LOCAL_FRONTEND_PORT:-3000}:3000"
+    networks:
+      default:
+        ipv4_address: ${PROXY_IP}
+        # backend: 프론트 이미지의 Next.js rewrites가 빌드 때 http://backend:8080으로 고정된다 → 지우지 않는다.
+        # 둘 다: Cloudflare 경로를 proxy:80으로 바꾸기 전까지 기존 경로(backend:8080 · frontend:3000)도 proxy가 받는다.
+        aliases: [backend, frontend]
     healthcheck:
       <<: *health
-      start_period: 10s
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/', { redirect: 'manual' }).then(r => { if (r.status >= 400) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
+      start_period: 5s
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
 
   cloudflared:
     <<: *runtime
@@ -86,7 +139,7 @@ services:
       default:
         ipv4_address: ${CLOUDFLARED_IP}
     depends_on:
-      frontend:
+      proxy:
         condition: service_healthy
     healthcheck:
       <<: *health

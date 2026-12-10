@@ -33,3 +33,8 @@
 - **이유:** 이 설정은 `LocalDateTime`을 JVM 기본 시간대(KST)로 보고 UTC로 다시 바꿔서, 이미 UTC인 값이 9시간 앞당겨 저장됐다 (실제 수집에서 발견). API는 읽을 때 반대로 바꿔 정상처럼 보였지만 SQL 비교 · 보관 정리 기준이 틀어진다.
 - **추가 (T-006):** JDBC URL의 `serverTimezone=UTC`도 같은 이중 변환을 일으킨다 (Testcontainers URL에 붙여 재현: 32,400초 차이). URL에 넣지 않는다.
 - **대안:** 엔티티를 `Instant`로 바꾸고 설정 유지 (엔티티 6개 · 테스트 수정, 이득 같음), JVM 기본 시간대를 UTC로 고정 (실행 환경마다 설정 필요).
+
+## D-07 블루-그린은 Caddy proxy + 색별 Compose 서비스, 로직은 deploy.ps1 (2026-12-10, T-029)
+- **결정:** `backend` · `frontend`를 blue · green 두 벌(profiles)로 두고, 앞단 Caddy가 운영 색으로 연결한다. 전환은 `active.caddy`를 다시 쓰고 `caddy reload`. 배포(빌드 · 컨테이너 생성 · 전환 · 복귀)는 Jenkins `Jenkinsfile` 단계가 docker compose로 직접 한다(사용자 요구, U-18). `deploy.ps1`은 같은 흐름의 예비 수단.
+- **이유:** reload는 컨테이너를 다시 만들지 않아 연결이 끊기지 않는다(시험: 배포 · 복귀 요청 실패 0). Caddy는 설정 몇 줄 · 기성 이미지. 단계가 Jenkins 화면에 보이고 실패 지점 · 정리(post)가 파이프라인에 남는다. 대가: 여러 단계에 걸친 실행 잠금은 못 쥔다 → Plan에서 잠금이 비었는지 확인 + 04:30 백업 시간 금지. 대기 색을 멈춰 두면 복귀가 빌드 없이 약 1분.
+- **대안:** nginx(설정이 더 길다) · Traefik(라벨 기반, 구성 요소 증가) · Docker 네트워크 별칭만 바꾸기(DNS 캐시 · 두 컨테이너 동시 응답) · Cloudflare 경로를 배포마다 바꾸기(API 토큰 필요, 전파 지연) · 로직을 `deploy.ps1` 하나에 두고 Jenkins는 호출만(처음 구현안 — 사용자가 Jenkins 파이프라인이 컨테이너까지 직접 만드는 쪽을 택함).

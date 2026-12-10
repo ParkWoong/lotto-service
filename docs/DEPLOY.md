@@ -132,6 +132,8 @@ AI 추천 · 전략(`strategy`, AI `pick`)은 영구 보관 데이터라 다시 
 | `SLACK_WEBHOOK_URL` (`.env.secret`) | 개발 값 그대로 써도 됨 (운영 전용 채널 웹훅이면 더 좋음) |
 | `ADMIN_TOKEN` (`.env.secret`) | **운영용으로 새로 만든다** |
 | `CLOUDFLARE_TUNNEL_TOKEN` (`.env.secret`) | 미니 PC에서만 발급 · 보관 (§7) |
+| `PROXY_IP` (`.env.prod`) | proxy(Caddy) 고정 IP `172.28.10.11` — 서브넷 안, 동적 범위 밖 (T-029) |
+| `DEPLOY_BLOCKED_WINDOWS` (`.env.prod`) | 배포 · 복귀 거부 시간 `20:50-21:20,03:50-04:40` (T-029) |
 
 **비밀값 전달:** 맥 → 미니 PC는 Tailscale Taildrop(`tailscale file cp .env.secret <미니PC>:`)만 쓴다. Git(저장소가 PUBLIC) · 메신저 · 메일 · Google Drive 금지. 받은 파일은 `deploy/.env.secret`에 두고 본인 계정만 읽게 권한을 줄인다. 원본은 비밀번호 관리자에 보관 (백업 폴더에 넣지 않는다).
 
@@ -141,13 +143,17 @@ AI 추천 · 전략(`strategy`, AI `pick`)은 영구 보관 데이터라 다시 
 
 ```
 맥 (dev 작업) → 사용자 승인 → main 병합 → GitHub(PUBLIC) push
-   → 미니 PC: deploy/deploy.ps1
-        1. git pull (main만)
-        2. docker compose build   ← 이미지 태그 = 커밋 해시, 직전 태그 보관
-        3. docker compose up -d
-        4. health 확인 (최대 3분)
-        5. 실패하면 직전 태그로 되돌림 + Slack 알림
+   → 미니 PC Jenkins lotto-deploy (폴링 매일 08시대, 파이프라인 = Jenkinsfile)   ← T-029, U-18
+        1. Sync: git pull (main만)
+        2. Backup: backup.ps1
+        3. Build · Start · Switch · Finish: 파이프라인이 docker compose로 직접 — 블루-그린
+             쉬는 색(blue/green) 빌드 · 기동 · healthy (운영 그대로)
+             → proxy(Caddy) 전환 → 확인 → 기존 색 정지(복귀용으로 남김)
+             실패하면 새 색만 지움 = 운영 영향 없음 + Slack
+        4. Slack 알림 (Jenkins post)
 ```
+
+상세: [CI/CD §3](CICD.md). 이미지 태그 = 커밋 해시. 복귀는 Jenkins `ACTION=ROLLBACK`. Jenkins가 고장 났을 때의 예비는 `deploy.ps1`(같은 흐름).
 
 - `main` 병합과 push는 **사용자 승인 후** (MASTER_PROMPT §10). 첫 배포 전에 `dev`(T-011~T-020 + 배포 Task)를 `main`에 병합한다.
 - 저장소가 PUBLIC이므로 커밋 전 `.env.secret` · 덤프 파일 · 토큰이 들어가지 않았는지 확인한다.
@@ -161,12 +167,13 @@ AI 추천 · 전략(`strategy`, AI `pick`)은 영구 보관 데이터라 다시 
 3. Public Hostname (위에서부터 매칭):
    | 호스트 | 경로 | 서비스 |
    |---|---|---|
-   | `<도메인>` | `/api/*` | `http://backend:8080` |
-   | `<도메인>` | (나머지) | `http://frontend:3000` |
-   **`/ws`는 열지 않는다 (U-14).** 채팅은 화면에서 빠져 있어 백엔드 채팅 엔드포인트를 외부에 노출하지 않는다. `/ws/*`는 나머지 규칙을 타고 프론트로 가 404. 채팅을 되살릴 때만 `/ws/*` → `http://backend:8080`을 `/api/*` 바로 아래에 추가한다(Tunnel은 WebSocket을 그대로 지원).
+   | `<도메인>` | (전부) | `http://proxy:80` |
+
+   **2026-12-10 변경 (T-029):** 블루-그린 뒤에는 경로를 나누지 않고 전부 proxy(Caddy)로 보낸다. `/api/*` → 운영 색 backend, 나머지 → 운영 색 frontend는 `deploy/proxy/Caddyfile`이 나눈다. 이전 경로(`/api/*` → `http://backend:8080`, 나머지 → `http://frontend:3000`)도 proxy의 네트워크 별칭으로 계속 동작하지만, **`/api/admin` 차단(403)은 `proxy:80`으로 들어와야 걸린다.**
+   **`/ws`는 열지 않는다 (U-14).** proxy가 `/ws/*`에 404를 돌려준다. 채팅은 화면에서 빠져 있어 백엔드 채팅 엔드포인트를 외부에 노출하지 않는다. `/ws/*`는 나머지 규칙을 타고 프론트로 가 404. 채팅을 되살릴 때만 `/ws/*` → `http://backend:8080`을 `/api/*` 바로 아래에 추가한다(Tunnel은 WebSocket을 그대로 지원).
    운영 도메인은 `www.everylottoai.com` (2026-12-08 연결).
 4. 보안 규칙 (무료 플랜 범위):
-   - **WAF 사용자 규칙:** 경로가 `/api/admin`으로 시작하면 **차단**. 관리자 API는 미니 PC 안(`localhost`) 또는 Tailscale 원격 접속으로만 쓴다 (백엔드 `ADMIN_TOKEN` 검사는 그대로 유지).
+   - **WAF 사용자 규칙:** 경로가 `/api/admin`으로 시작하면 **차단**. (proxy `:80`도 403으로 막는다 — T-029. WAF는 앞단 이중 차단) 관리자 API는 미니 PC 안(`localhost`) 또는 Tailscale 원격 접속으로만 쓴다 (백엔드 `ADMIN_TOKEN` 검사는 그대로 유지).
    - **Rate limiting 규칙 1개:** 번호 생성 API에 IP당 10초 30회 등.
    - SSL/TLS 모드 **Full**, Always Use HTTPS, Bot Fight Mode 켬.
 5. 확인: 휴대폰 **LTE(와이파이 끔)**로 접속 → 메인 · 번호 생성 · 채팅 · `/api/admin/...` 차단(403).
