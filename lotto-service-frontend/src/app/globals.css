@@ -51,14 +51,17 @@
 .site-footer { border-top: 1px solid var(--color-line); background: var(--color-void-2); padding-block: var(--space-lg); }
 .site-footer p { font-weight: 500; color: var(--color-muted); }
 
-/* 좌우 광고: 본문 폭은 그대로 두고 바깥 여백에만. 1280 + (160 + 16) × 2 + 스크롤바가 들어가는 폭부터 보인다 */
+/* 좌우 광고: 창 폭 1280px부터 보이고, 본문을 (160 + 16) × 2 + 스크롤바 여유만큼 줄여 자리를 만든다 */
 .ad-rail { display: none; }
 .ad-rail ins { display: block; width: 160px; height: 600px; }
-@media (min-width: 1650px) {
-  .ad-rail { display: block; position: absolute; top: var(--space-3xl); }
+@media (min-width: 1280px) {
+  body:has(.ad-rail) { --shell: min(1280px, 100vw - 384px); }
+  .ad-rail { display: block; position: absolute; top: 80px; }
   .ad-rail-left { right: calc(50% + var(--shell) / 2 + var(--space-md)); }
   .ad-rail-right { left: calc(50% + var(--shell) / 2 + var(--space-md)); }
 }
+/* 오른쪽만 스크롤을 따라온다: AdSense는 따라오는 광고를 한 화면에 하나만 허용한다. 푸터를 가릴 만큼 낮은 창에서는 제자리에 둔다 */
+@media (min-width: 1280px) and (min-height: 760px) { .ad-rail-right { position: fixed; } }
 
 /* type helpers */
 h1 { font-size: var(--text-3xl); }

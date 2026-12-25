@@ -7,7 +7,7 @@ declare global {
   interface Window { adsbygoogle?: object[] }
 }
 
-// 본문(1280px) 바깥 좌우 광고 (A§10). 자리가 없는 폭에서는 CSS로 숨기고 광고도 요청하지 않는다.
+// 본문 바깥 좌우 광고 (A§10). 자리가 없는 폭에서는 CSS로 숨기고 광고도 요청하지 않는다.
 export default function AdRails({ label }: { label: string }) {
   return (
     <>

@@ -8,13 +8,13 @@ test("넓은 화면만 본문 밖 좌우에 광고를 한 번씩 요청", async 
   await page.route(/googlesyndication/, (route) => route.fulfill({ contentType: "text/javascript", body: "" }));
   const requests = () => page.evaluate(() => window.adsbygoogle?.length ?? 0);
 
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1279, height: 900 });
   await page.goto("/ko");
   await expect(page.locator("head script[src*='adsbygoogle.js']")).toHaveCount(1);
   await expect(page.locator(".ad-rail").first()).toBeHidden();
   expect(await requests()).toBe(0);
 
-  await page.setViewportSize({ width: 1650, height: 900 });
+  await page.setViewportSize({ width: 1280, height: 900 });
   await expect.poll(requests).toBe(2);
   const shell = (await page.locator(".topbar-inner").boundingBox())!;
   const left = (await page.locator(".ad-rail-left").boundingBox())!;
@@ -22,12 +22,40 @@ test("넓은 화면만 본문 밖 좌우에 광고를 한 번씩 요청", async 
   expect(left.x).toBeGreaterThanOrEqual(0);
   expect(left.x + left.width).toBeLessThan(shell.x);
   expect(right.x).toBeGreaterThan(shell.x + shell.width);
-  expect(right.x + right.width).toBeLessThanOrEqual(1650);
+  expect(right.x + right.width).toBeLessThanOrEqual(1280);
 
   await page.getByRole("navigation", { name: "나라 선택" }).getByRole("link", { name: "한국" }).click();
   await expect(page).toHaveURL(/\/ko\/korea$/);
   expect(await requests()).toBe(2);
 });
+
+for (const path of ["/ko", "/ja", "/en", "/ko/korea", "/ja/japan", "/en/usa", "/en/australia"]) {
+  test(`${path} 오른쪽 광고만 스크롤을 따라오고 본문 · 헤더 · 푸터를 가리지 않음`, async ({ page }) => {
+    await page.route(/googlesyndication/, (route) => route.fulfill({ contentType: "text/javascript", body: "" }));
+    await page.setViewportSize({ width: 1280, height: 760 });
+    await page.goto(path);
+    await expect(page.locator(".panel").first()).toBeVisible();
+    for (const side of ["left", "right"]) {
+      const rail = page.locator(`.ad-rail-${side}`);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const before = (await rail.boundingBox())!;
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      const after = (await rail.boundingBox())!;
+      if (side === "right") {
+        expect(after.y).toBe(before.y);
+        expect(after.y + after.height).toBeLessThanOrEqual((await page.locator(".site-footer").boundingBox())!.y);
+      } else {
+        expect(after.y).toBeLessThan(before.y);
+      }
+      const header = (await page.locator(".topbar").boundingBox())!;
+      expect(before.y).toBeGreaterThanOrEqual(header.height);
+      const shell = (await page.locator("main .shell.page").boundingBox())!;
+      expect(side === "left" ? before.x + before.width <= shell.x : before.x >= shell.x + shell.width).toBe(true);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+}
 
 test("ads.txt", async ({ request }) => {
   const response = await request.get("/ads.txt");
