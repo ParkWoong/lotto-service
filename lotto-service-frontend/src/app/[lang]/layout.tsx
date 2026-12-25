@@ -3,12 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { lang } from "next/root-params";
 import { Suspense } from "react";
-import AdRails from "@/components/ad-rails";
+import AdSlot from "@/components/ad-slot";
 import CountryTabs from "@/components/country-tabs";
 import LanguageSwitch from "@/components/language-switch";
 import { isLang, langs } from "@/messages";
 import { serverMessages } from "@/messages/server";
-import { adClient, adRailSlot, adScriptUrl, routes, siteUrl } from "@/settings";
+import { adClient, adSlot, adScriptUrl, routes, siteUrl } from "@/settings";
 import "../globals.css";
 
 export function generateStaticParams() {
@@ -31,6 +31,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     notFound();
   }
   const messages = await serverMessages();
+  const ads = adClient && adSlot;
   return (
     <html lang={value}>
       <body>
@@ -43,8 +44,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Suspense><LanguageSwitch /></Suspense>
           </div>
         </header>
-        {adClient && adRailSlot && <AdRails label={messages.ad} />}
+        {ads && <AdSlot className="ad-rail ad-rail-left" label={messages.ad} />}
+        {ads && <AdSlot className="ad-rail ad-rail-right" label={messages.ad} />}
         {children}
+        {ads && <AdSlot className="ad-bottom" label={messages.ad} />}
         <footer className="site-footer">
           <div className="shell">
             <p>{messages.probability}</p>

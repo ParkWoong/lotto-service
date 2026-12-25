@@ -32,9 +32,9 @@ export const routes = {
 // 검색엔진에 알리는 절대 주소의 기준. 배포 때 NEXT_PUBLIC_SITE_URL로 정한다.
 export const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
-// AdSense (A§10). 클라이언트 ID가 없으면 스크립트를, 슬롯 ID가 없으면 좌우 광고 칸을 넣지 않는다.
+// AdSense (A§10). 클라이언트 ID가 없으면 스크립트를, 슬롯 ID가 없으면 광고 칸을 넣지 않는다.
 export const adClient = process.env.NEXT_PUBLIC_ADSENSE_CLIENT;
-export const adRailSlot = process.env.NEXT_PUBLIC_ADSENSE_RAIL_SLOT;
+export const adSlot = process.env.NEXT_PUBLIC_ADSENSE_SLOT;
 export const adScriptUrl = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adClient}`;
 
 const gameApi = ({ country, game }: Pick<Game, "country" | "game">) => `/api/${country}/${game}`;

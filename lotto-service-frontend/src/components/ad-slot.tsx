@@ -1,23 +1,14 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { adClient, adRailSlot } from "@/settings";
+import { adClient, adSlot } from "@/settings";
 
 declare global {
   interface Window { adsbygoogle?: object[] }
 }
 
-// 본문 바깥 좌우 광고 (A§10). 자리가 없는 폭에서는 CSS로 숨기고 광고도 요청하지 않는다.
-export default function AdRails({ label }: { label: string }) {
-  return (
-    <>
-      <AdRail side="left" label={label} />
-      <AdRail side="right" label={label} />
-    </>
-  );
-}
-
-function AdRail({ side, label }: { side: "left" | "right"; label: string }) {
+// 광고 한 칸 (A§10). 위치와 크기는 className의 CSS가 정한다. 숨긴 칸은 광고도 요청하지 않는다.
+export default function AdSlot({ className, label }: { className: string; label: string }) {
   const ref = useRef<HTMLModElement>(null);
   const requested = useRef(false);
 
@@ -40,8 +31,8 @@ function AdRail({ side, label }: { side: "left" | "right"; label: string }) {
   }, []);
 
   return (
-    <aside className={`ad-rail ad-rail-${side}`} aria-label={label}>
-      <ins ref={ref} className="adsbygoogle" data-ad-client={adClient} data-ad-slot={adRailSlot} />
+    <aside className={className} aria-label={label}>
+      <ins ref={ref} className="adsbygoogle" data-ad-client={adClient} data-ad-slot={adSlot} />
     </aside>
   );
 }

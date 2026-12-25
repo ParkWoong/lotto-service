@@ -63,6 +63,12 @@
 /* 오른쪽만 스크롤을 따라온다: AdSense는 따라오는 광고를 한 화면에 하나만 허용한다. 푸터를 가릴 만큼 낮은 창에서는 제자리에 둔다 */
 @media (min-width: 1280px) and (min-height: 760px) { .ad-rail-right { position: fixed; } }
 
+/* 페이지 맨 아래 광고: 푸터 바로 위, 따라오지 않는다. 채팅 입력창 옆에는 두지 않는다 (A§10) */
+.ad-bottom { margin: 0 auto var(--space-xl); max-width: 100%; }
+.ad-bottom ins { display: block; width: 320px; max-width: 100%; height: 100px; }
+@media (min-width: 48rem) { .ad-bottom ins { width: 728px; height: 90px; } }
+body:has(.chat-page) .ad-bottom { display: none; }
+
 /* type helpers */
 h1 { font-size: var(--text-3xl); }
 h2 { font-size: var(--text-xl); }
