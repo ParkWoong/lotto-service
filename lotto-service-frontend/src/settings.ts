@@ -23,6 +23,7 @@ export const gameIcons: Partial<Record<GameKey, string>> = {
 export const routes = {
   home: (lang: string) => `/${lang}`,
   chat: (lang: string) => `/${lang}/chat`,
+  privacy: (lang: string) => `/${lang}/privacy`,
   country: (lang: string, country: string) => `/${lang}/${country}`,
   game: (lang: string, { country, game }: Pick<Game, "country" | "game">) => `/${lang}/${country}/${game}`,
   draw: (lang: string, { country, game }: Pick<Game, "country" | "game">, drawDate: string) =>

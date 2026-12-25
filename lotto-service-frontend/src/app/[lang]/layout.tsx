@@ -44,13 +44,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Suspense><LanguageSwitch /></Suspense>
           </div>
         </header>
-        {ads && <AdSlot className="ad-rail ad-rail-left" label={messages.ad} />}
-        {ads && <AdSlot className="ad-rail ad-rail-right" label={messages.ad} />}
+        {ads && <AdSlot className="ad-rail" label={messages.ad} />}
         {children}
         {ads && <AdSlot className="ad-bottom" label={messages.ad} />}
         <footer className="site-footer">
           <div className="shell">
             <p>{messages.probability}</p>
+            <p><Link href={routes.privacy(value)}>{messages.privacy.title}</Link></p>
           </div>
         </footer>
       </body>

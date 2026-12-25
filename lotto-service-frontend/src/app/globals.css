@@ -49,25 +49,25 @@
 .language-switch a[aria-current="true"] { color: var(--color-ink); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
 
 .site-footer { border-top: 1px solid var(--color-line); background: var(--color-void-2); padding-block: var(--space-lg); }
+.site-footer .shell { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-xs) var(--space-lg); }
 .site-footer p { font-weight: 500; color: var(--color-muted); }
 
-/* 좌우 광고: 창 폭 1280px부터 보이고, 본문을 (160 + 16) × 2 + 스크롤바 여유만큼 줄여 자리를 만든다 */
+/* 오른쪽 광고: 창 폭 1280px부터 보이고, 가운데 본문을 양쪽 (160 + 16) + 스크롤바 여유만큼 줄여 자리를 만든다 */
 .ad-rail { display: none; }
 .ad-rail ins { display: block; width: 160px; height: 600px; }
 @media (min-width: 1280px) {
   body:has(.ad-rail) { --shell: min(1280px, 100vw - 384px); }
-  .ad-rail { display: block; position: absolute; top: 80px; }
-  .ad-rail-left { right: calc(50% + var(--shell) / 2 + var(--space-md)); }
-  .ad-rail-right { left: calc(50% + var(--shell) / 2 + var(--space-md)); }
+  .ad-rail { display: block; position: absolute; top: 80px; left: calc(50% + var(--shell) / 2 + var(--space-md)); }
 }
-/* 오른쪽만 스크롤을 따라온다: AdSense는 따라오는 광고를 한 화면에 하나만 허용한다. 푸터를 가릴 만큼 낮은 창에서는 제자리에 둔다 */
-@media (min-width: 1280px) and (min-height: 760px) { .ad-rail-right { position: fixed; } }
+/* 스크롤을 따라온다 (AdSense는 따라오는 광고를 한 화면에 하나만 허용). 푸터를 가릴 만큼 낮은 창에서는 제자리에 둔다 */
+@media (min-width: 1280px) and (min-height: 760px) { .ad-rail { position: fixed; } }
 
 /* 페이지 맨 아래 광고: 푸터 바로 위, 따라오지 않는다. 채팅 입력창 옆에는 두지 않는다 (A§10) */
 .ad-bottom { margin: 0 auto var(--space-xl); max-width: 100%; }
 .ad-bottom ins { display: block; width: 320px; max-width: 100%; height: 100px; }
 @media (min-width: 48rem) { .ad-bottom ins { width: 728px; height: 90px; } }
-body:has(.chat-page) .ad-bottom { display: none; }
+/* Next는 떠난 페이지를 display: none으로 남겨 두므로 보이는 채팅만 고른다 */
+body:has(.chat-page:not([style*="display"])) .ad-bottom { display: none; }
 
 /* type helpers */
 h1 { font-size: var(--text-3xl); }
@@ -284,6 +284,11 @@ h4 { font-size: var(--text-sm); font-weight: 600; color: var(--color-muted); }
 .chat-form textarea { min-height: 72px; resize: vertical; }
 .chat-form .button { justify-self: end; }
 .chat-page { max-width: 640px; }
+
+/* 글만 있는 페이지 (개인정보처리방침) */
+.text-page > * { max-width: 72ch; }
+.text-page section { display: grid; gap: var(--space-sm); }
+.text-page section ul { margin: 0; padding-left: var(--space-lg); display: grid; gap: var(--space-xs); }
 
 @media (max-width: 40rem) {
   .shell { padding-inline: var(--space-md); }

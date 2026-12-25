@@ -21,6 +21,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   );
   return [
     ...entries(""),
+    ...entries("/privacy"),
     ...countries.flatMap((country) => entries(`/${country}`)),
     ...games.flatMap((game, index) => [
       ...entries(`/${game.country}/${game.game}`, dates[index]?.dates[0]),

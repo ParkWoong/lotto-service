@@ -2,6 +2,56 @@
   "title": "AI Lottery Generator",
   "tagline": "Check winning numbers from Korea, Japan, the US and Australia in one place, and make your own numbers.",
   "ad": "Advertisement",
+  "privacy": {
+    "title": "Privacy Policy",
+    "intro": "This site has no accounts and does not store information that identifies visitors. It does rely on outside services for advertising and for handling connections.",
+    "sections": [
+      {
+        "title": "Information this site handles",
+        "body": [
+          "A name entered to generate numbers is used only for that calculation and is not stored.",
+          "Generated numbers are kept for about three weeks to count prize results and are then deleted. Backup copies may remain for about 30 more days. We do not record who generated them.",
+          "This site does not set any cookies of its own."
+        ]
+      },
+      {
+        "title": "Advertising and cookies",
+        "body": [
+          "This site uses Google AdSense to show ads.",
+          "Third-party vendors, including Google, use cookies to serve ads based on your prior visits to this site or other sites.",
+          "As a result of ad serving, third parties may place and read cookies on your browser, or use web beacons or IP addresses to collect information.",
+          "You can turn off personalized ads in Google Ads Settings. You can opt out of other vendors' cookies for personalized ads at www.aboutads.info."
+        ]
+      },
+      {
+        "title": "Connections",
+        "body": [
+          "Traffic to this site passes through Cloudflare, which processes connection data such as IP addresses for delivery and security."
+        ]
+      },
+      {
+        "title": "Changes",
+        "body": [
+          "Any changes to this policy will be posted on this page."
+        ]
+      }
+    ],
+    "links": [
+      {
+        "label": "How Google uses information from partner sites",
+        "url": "https://policies.google.com/technologies/partner-sites"
+      },
+      {
+        "label": "Google Ads Settings",
+        "url": "https://adssettings.google.com"
+      },
+      {
+        "label": "Cloudflare Privacy Policy",
+        "url": "https://www.cloudflare.com/privacypolicy/"
+      }
+    ],
+    "effective": "Effective date: 2026-12-25"
+  },
   "countriesNav": "Choose a country",
   "countries": {
     "korea": "Korea",

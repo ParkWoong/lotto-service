@@ -481,9 +481,16 @@
 - **운영 반영 (2026-12-10 15:44, 사용자 승인):** dev → main fast-forward(`c5a0078..6b6c516`) → `lotto-deploy`를 SCM(`Jenkinsfile`, main)으로 전환(이전 설정 `config.xml.bak-20261210-inline`) → 빌드 #2 SUCCESS: 이전 구성 → blue(`6b6c516`), Flyway V4 적용, Slack 전송. 0.5초 간격 측정에서 내부 요청 1회(000) · 외부 1회(502)만 실패 — 첫 전환 끊김 약 1초 이내. cloudflared는 다시 만들어지지 않음. 외부 `/api/admin`은 아직 401(Cloudflare 경로가 이전 경로라 proxy `:80` 차단을 안 거침). 이전 이미지 `d2408cb`는 정리로 삭제됨(대기 색 없음 → 다음 배포 전까지 ROLLBACK 불가). 시각 트리거로 첫 빌드를 시작했고 첫 실행에서 `Jenkinsfile` 트리거(폴링)로 교체됨을 확인.
 - **남은 것:** Cloudflare 경로 `http://proxy:80` 전환(사용자), Jenkins 작업 SCM 전환(main 병합 때, CICD §5). ShedLock · 마이그레이션 규칙 → Q-06.
 
-## T-030 AdSense 스크립트 + 좌우 광고 칸 (U-19) — PARTIAL (2026-12-25, Claude 직접)
+## T-030 AdSense 스크립트 + 광고 칸 (U-19) — PARTIAL (2026-12-25, Claude 직접)
 
-- 화면 배치라 디자인 담당(Claude) 직접. 모든 페이지 `<head>`에 스크립트, `public/ads.txt`, 본문 밖 좌우 160×600 칸(창 폭 1280px 이상, 오른쪽만 스크롤을 따라옴) + 페이지 맨 아래 칸(모든 폭), 모두 `ad-slot.tsx`.
+- 화면 배치라 디자인 담당(Claude) 직접. 모든 페이지 `<head>`에 스크립트, `public/ads.txt`, 본문 밖 오른쪽 160×600 칸(창 폭 1280px 이상, 스크롤을 따라옴) + 페이지 맨 아래 칸(모든 폭), 모두 `ad-slot.tsx`.
 - 설정: `deploy/.env.prod` `NEXT_PUBLIC_ADSENSE_CLIENT` · `NEXT_PUBLIC_ADSENSE_SLOT`(빌드 인자). 비어 있으면 각각 스크립트 · 칸을 넣지 않는다.
 - 확인: `tsc` · `lint` · `next build`, `tests/ads.spec.ts` 12/12(ko · ja · en, 네 나라), 기존 테스트 중 읽기만 하는 3/3(운영 API). 슬롯 없는 운영 설정 이미지: 스크립트 · ads.txt 있음, 칸 없음. 번호 생성 테스트는 운영 DB에 쓰므로 실행 안 함. 실제 광고 노출은 미확인.
-- **남은 것:** 광고 단위 ID(사용자) → `NEXT_PUBLIC_ADSENSE_SLOT`, 개인정보처리방침 페이지(문의 이메일 필요), 쿠키 동의(CMP) (A§10).
+- **남은 것:** 광고 단위 ID(사용자) → `NEXT_PUBLIC_ADSENSE_SLOT`, 쿠키 동의(CMP) (A§10).
+
+## T-031 개인정보처리방침 페이지 (U-20) — DONE (2026-12-25, Claude 직접)
+
+- `/[lang]/privacy`(ko · ja · en), 푸터 링크, sitemap. 문구는 `messages/*.json` `privacy`.
+- 코드로 확인한 사실만 적음: 이름은 계산에만 쓰고 저장 · 로깅 안 함, 번호 21일 보관(`retention.pick-days`) · 백업 30일, 자체 쿠키 없음, 채팅은 운영에서 닫힘(`/ws` 404). **채팅을 다시 열거나 보관 기간 · 분석 도구를 바꾸면 방침도 고친다.**
+- 확인: `tests/privacy.spec.ts` 1/1, 광고 · 기존 읽기 테스트 15/15.
+- 남은 것: 문의 이메일(사용자), 나라별 법률 검토는 안 함.
