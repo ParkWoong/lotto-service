@@ -44,7 +44,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Suspense><LanguageSwitch /></Suspense>
           </div>
         </header>
-        {ads && <AdSlot className="ad-rail" label={messages.ad} />}
+        {/* 오른쪽 광고: AdSense 승인 뒤 주석을 푼다 (U-19). tests/ads.spec.ts의 test.skip도 같이 푼다.
+        {ads && <AdSlot className="ad-rail" label={messages.ad} />} */}
         {children}
         {ads && <AdSlot className="ad-bottom" label={messages.ad} />}
         <footer className="site-footer">

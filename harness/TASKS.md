@@ -486,7 +486,7 @@
 - 화면 배치라 디자인 담당(Claude) 직접. 모든 페이지 `<head>`에 스크립트, `public/ads.txt`, 본문 밖 오른쪽 160×600 칸(창 폭 1280px 이상, 스크롤을 따라옴) + 페이지 맨 아래 칸(모든 폭), 모두 `ad-slot.tsx`.
 - 설정: `deploy/.env.prod` `NEXT_PUBLIC_ADSENSE_CLIENT` · `NEXT_PUBLIC_ADSENSE_SLOT`(빌드 인자). 비어 있으면 각각 스크립트 · 칸을 넣지 않는다.
 - 확인: `tsc` · `lint` · `next build`, `tests/ads.spec.ts` 12/12(ko · ja · en, 네 나라), 기존 테스트 중 읽기만 하는 3/3(운영 API). 슬롯 없는 운영 설정 이미지: 스크립트 · ads.txt 있음, 칸 없음. 번호 생성 테스트는 운영 DB에 쓰므로 실행 안 함. 실제 광고 노출은 미확인.
-- **남은 것:** 광고 단위 ID(사용자) → `NEXT_PUBLIC_ADSENSE_SLOT`, 쿠키 동의(CMP) (A§10).
+- **남은 것:** 승인 뒤 오른쪽 칸 켜기(`layout.tsx` 주석 + `ads.spec.ts` `test.skip` 해제), 광고 단위 ID(사용자) → `NEXT_PUBLIC_ADSENSE_SLOT`, 쿠키 동의(CMP) (A§10).
 
 ## T-031 개인정보처리방침 페이지 (U-20) — DONE (2026-12-25, Claude 직접)
 

@@ -3,31 +3,24 @@ import { expect, test } from "@playwright/test";
 // NEXT_PUBLIC_ADSENSE_CLIENT · NEXT_PUBLIC_ADSENSE_SLOT을 넣고 빌드한 서버에서만 확인한다.
 test.skip(!process.env.NEXT_PUBLIC_ADSENSE_SLOT, "광고 설정 없음");
 
-test("좁은 화면은 아래 하나, 넓은 화면은 오른쪽까지 한 번씩 요청", async ({ page }) => {
+test("스크립트는 head에 한 번, 맨 아래 광고 하나만 요청", async ({ page }) => {
   // 실제 광고는 부르지 않는다 (테스트 노출 방지).
   await page.route(/googlesyndication/, (route) => route.fulfill({ contentType: "text/javascript", body: "" }));
   const requests = () => page.evaluate(() => window.adsbygoogle?.length ?? 0);
 
-  await page.setViewportSize({ width: 1279, height: 900 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/ko");
   await expect(page.locator("head script[src*='adsbygoogle.js']")).toHaveCount(1);
-  await expect(page.locator(".ad-rail").first()).toBeHidden();
   await expect.poll(requests).toBe(1);
-
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await expect.poll(requests).toBe(2);
-  const shell = (await page.locator(".topbar-inner").boundingBox())!;
-  const rail = (await page.locator(".ad-rail").boundingBox())!;
-  expect(rail.x).toBeGreaterThan(shell.x + shell.width);
-  expect(rail.x + rail.width).toBeLessThanOrEqual(1280);
 
   await page.getByRole("navigation", { name: "나라 선택" }).getByRole("link", { name: "한국" }).click();
   await expect(page).toHaveURL(/\/ko\/korea$/);
-  expect(await requests()).toBe(2);
+  expect(await requests()).toBe(1);
 });
 
+// 오른쪽 광고를 켤 때(layout.tsx 주석 해제) test.skip을 test로 바꾼다.
 for (const path of ["/ko", "/ja", "/en", "/ko/korea", "/ja/japan", "/en/usa", "/en/australia"]) {
-  test(`${path} 오른쪽 광고가 스크롤을 따라오고 본문 · 헤더 · 푸터를 가리지 않음`, async ({ page }) => {
+  test.skip(`${path} 오른쪽 광고가 스크롤을 따라오고 본문 · 헤더 · 푸터를 가리지 않음`, async ({ page }) => {
     await page.route(/googlesyndication/, (route) => route.fulfill({ contentType: "text/javascript", body: "" }));
     await page.setViewportSize({ width: 1280, height: 760 });
     await page.goto(path);
