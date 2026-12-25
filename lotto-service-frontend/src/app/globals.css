@@ -51,6 +51,15 @@
 .site-footer { border-top: 1px solid var(--color-line); background: var(--color-void-2); padding-block: var(--space-lg); }
 .site-footer p { font-weight: 500; color: var(--color-muted); }
 
+/* 좌우 광고: 본문 폭은 그대로 두고 바깥 여백에만. 1280 + (160 + 16) × 2 + 스크롤바가 들어가는 폭부터 보인다 */
+.ad-rail { display: none; }
+.ad-rail ins { display: block; width: 160px; height: 600px; }
+@media (min-width: 1650px) {
+  .ad-rail { display: block; position: absolute; top: var(--space-3xl); }
+  .ad-rail-left { right: calc(50% + var(--shell) / 2 + var(--space-md)); }
+  .ad-rail-right { left: calc(50% + var(--shell) / 2 + var(--space-md)); }
+}
+
 /* type helpers */
 h1 { font-size: var(--text-3xl); }
 h2 { font-size: var(--text-xl); }

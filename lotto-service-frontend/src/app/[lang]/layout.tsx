@@ -3,11 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { lang } from "next/root-params";
 import { Suspense } from "react";
+import AdRails from "@/components/ad-rails";
 import CountryTabs from "@/components/country-tabs";
 import LanguageSwitch from "@/components/language-switch";
 import { isLang, langs } from "@/messages";
 import { serverMessages } from "@/messages/server";
-import { routes, siteUrl } from "@/settings";
+import { adClient, adRailSlot, adScriptUrl, routes, siteUrl } from "@/settings";
 import "../globals.css";
 
 export function generateStaticParams() {
@@ -33,6 +34,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={value}>
       <body>
+        {/* next/script는 AdSense가 모르는 data-nscript 속성을 붙인다. React가 이 태그를 <head>로 올린다. */}
+        {adClient && <script async src={adScriptUrl} crossOrigin="anonymous" />}
         <header className="topbar">
           <div className="shell topbar-inner">
             <Link href={routes.home(value)} className="wordmark">{messages.title}</Link>
@@ -40,6 +43,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Suspense><LanguageSwitch /></Suspense>
           </div>
         </header>
+        {adClient && adRailSlot && <AdRails label={messages.ad} />}
         {children}
         <footer className="site-footer">
           <div className="shell">

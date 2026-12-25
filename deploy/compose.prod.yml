@@ -48,6 +48,8 @@ x-frontend: &frontend
     args:
       BACKEND_URL: ${BACKEND_URL}
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
+      NEXT_PUBLIC_ADSENSE_CLIENT: ${NEXT_PUBLIC_ADSENSE_CLIENT}
+      NEXT_PUBLIC_ADSENSE_RAIL_SLOT: ${NEXT_PUBLIC_ADSENSE_RAIL_SLOT}
   healthcheck:
     <<: *health
     start_period: 10s

@@ -390,7 +390,7 @@ sequenceDiagram
 ## 10. 광고 (Google AdSense, 2단계)
 - **위치:** 데스크톱은 **좌우 사이드바**(본문 폭을 줄이지 않는 고정 폭 레일), 모바일은 본문 중간 · 하단 한 곳.
 - **두지 않는 곳:** 번호 생성 버튼, 구매하러 가기 버튼, 채팅 입력창 바로 옆 (실수 클릭 유도 금지 정책).
-- **구현:** 프론트 `AdSlot` 컴포넌트. `NEXT_PUBLIC_ADS_ENABLED`, 클라이언트 ID, 슬롯 ID는 환경변수. 꺼져 있으면 스크립트를 로드하지 않음. 광고 자리는 미리 크기를 잡아 레이아웃 흔들림(CLS) 방지.
+- **구현:** 프론트 `AdRails` 컴포넌트. 클라이언트 ID(`NEXT_PUBLIC_ADSENSE_CLIENT`), 슬롯 ID(`NEXT_PUBLIC_ADSENSE_RAIL_SLOT`)는 환경변수. 클라이언트 ID가 비어 있으면 스크립트를, 슬롯 ID가 비어 있으면 칸을 넣지 않음. 광고 자리는 미리 크기를 잡아 레이아웃 흔들림(CLS) 방지.
 - **함께 필요한 것:** `ads.txt`, 개인정보처리방침 페이지, 쿠키 동의(CMP, 유럽 · 영국 방문자 대상), 채팅 모니터링(사용자 작성 콘텐츠도 광고 정책 대상).
 - **확인 필요:** 복권 관련 콘텐츠는 AdSense에서 제한 카테고리로 분류될 수 있어 광고가 적게 붙거나 승인이 늦을 수 있음. 신청 전 정책 확인.
 
@@ -491,3 +491,4 @@ sequenceDiagram
 | 2026-12-08 | U-17 · T-026 | §15 · DEPLOY | main 병합 → Jenkins → backup · deploy 자동 배포(`docs/CICD.md`), 배포 성공 후 이미지 정리(이번 · 직전 태그만) |
 | 2026-12-09 | T-028 · U-17 | §15 · JENKINS | 미니 PC Jenkins 설치 · 폴링 · 운영 매뉴얼과 최종 Pipeline(`docs/JENKINS.md`), Jenkins 포트 8090 · localhost 전용 |
 | 2026-12-10 | U-18 · T-029 · T-027 · D-07 | §15 · DEPLOY §6 · §7 · CICD · JENKINS | 블루-그린 무중단 배포(backend · frontend blue/green + Caddy proxy, `caddy reload` 전환, `-Rollback`), 배포는 저장소 `Jenkinsfile` 파이프라인이 docker compose로 직접(Sync · Plan · Backup · Build · Start · Switch · Finish · Slack, `deploy.ps1`은 예비), Tunnel 경로는 `http://proxy:80` 하나, 배포 금지 시간 |
+| 2026-12-25 | U-19 · T-030 | §10 | AdSense 스크립트 · `ads.txt` · 좌우 칸(1650px 이상). `NEXT_PUBLIC_ADS_ENABLED` 대신 클라이언트 · 슬롯 ID가 비어 있으면 꺼짐 |

@@ -1,6 +1,7 @@
 {
   "title": "AI Lottery Generator",
   "tagline": "Check winning numbers from Korea, Japan, the US and Australia in one place, and make your own numbers.",
+  "ad": "Advertisement",
   "countriesNav": "Choose a country",
   "countries": {
     "korea": "Korea",

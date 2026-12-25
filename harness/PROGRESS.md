@@ -143,3 +143,7 @@
 - U-18. Claude 직접(사용자 요청, 배포 파일만). `Jenkinsfile`이 docker compose로 직접 배포(`deploy.ps1`은 예비). 실제 Jenkins 테스트 작업으로 배포 · 복귀 · 실패 모두 요청 실패 0, 첫 전환만 약 3초. Slack 전송 확인.
 - dev push. 운영 미반영: Jenkins SCM 전환 → main 병합 → 수동 DEPLOY → Cloudflare `http://proxy:80` (CICD §5).
 - 운영 반영 (2026-12-10): main `6b6c516`, Jenkins SCM 빌드 #2 SUCCESS, 운영 색 blue, Flyway V4. 남은 것: Cloudflare 경로 `http://proxy:80`.
+
+## T-030 AdSense — PARTIAL (2026-12-25)
+
+- 스크립트 · ads.txt · 좌우 칸 구현, `dev` 커밋. 광고 단위 ID 대기, 운영 미반영.

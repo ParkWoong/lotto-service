@@ -480,3 +480,10 @@
 - **확인 2 — 실제 Jenkins (2026-12-10):** 사용자 지적(로컬 스크립트가 아니라 파이프라인이 컨테이너까지)에 따라 `Jenkinsfile`을 docker compose 직접 방식으로 다시 씀. 같은 내용을 테스트 작업 `lotto-bgtest-deploy`(경로 `C:\lotto-bgtest` · 프로젝트만 바꾼 화면 스크립트, 시각 트리거)로 실행: 이전 구성 → blue SUCCESS(약 3초 끊김), blue → green SUCCESS(요청 271회 실패 0), ROLLBACK SUCCESS(192회 실패 0), 프론트 healthy 실패 FAILURE → 새 색 로그 출력 · 삭제, 운영 그대로(355회 실패 0), Slack 전송. Sandbox 승인 요구 없음. 시험 뒤 테스트 작업 · 스택 · 이미지 · 폴더 삭제. 발견: 빌드 중 `build.xml`을 다른 프로세스가 열면 Jenkins가 저장 못 해 빌드 실패(Windows 잠금).
 - **운영 반영 (2026-12-10 15:44, 사용자 승인):** dev → main fast-forward(`c5a0078..6b6c516`) → `lotto-deploy`를 SCM(`Jenkinsfile`, main)으로 전환(이전 설정 `config.xml.bak-20261210-inline`) → 빌드 #2 SUCCESS: 이전 구성 → blue(`6b6c516`), Flyway V4 적용, Slack 전송. 0.5초 간격 측정에서 내부 요청 1회(000) · 외부 1회(502)만 실패 — 첫 전환 끊김 약 1초 이내. cloudflared는 다시 만들어지지 않음. 외부 `/api/admin`은 아직 401(Cloudflare 경로가 이전 경로라 proxy `:80` 차단을 안 거침). 이전 이미지 `d2408cb`는 정리로 삭제됨(대기 색 없음 → 다음 배포 전까지 ROLLBACK 불가). 시각 트리거로 첫 빌드를 시작했고 첫 실행에서 `Jenkinsfile` 트리거(폴링)로 교체됨을 확인.
 - **남은 것:** Cloudflare 경로 `http://proxy:80` 전환(사용자), Jenkins 작업 SCM 전환(main 병합 때, CICD §5). ShedLock · 마이그레이션 규칙 → Q-06.
+
+## T-030 AdSense 스크립트 + 좌우 광고 칸 (U-19) — PARTIAL (2026-12-25, Claude 직접)
+
+- 화면 배치라 디자인 담당(Claude) 직접. 모든 페이지 `<head>`에 스크립트, `public/ads.txt`, 본문 밖 좌우 160×600 칸(`ad-rails.tsx`, 창 폭 1650px 이상).
+- 설정: `deploy/.env.prod` `NEXT_PUBLIC_ADSENSE_CLIENT` · `NEXT_PUBLIC_ADSENSE_RAIL_SLOT`(빌드 인자). 비어 있으면 각각 스크립트 · 칸을 넣지 않는다.
+- 확인: `tsc` · `lint` · `next build`, `tests/ads.spec.ts` 2/2, 기존 테스트 중 읽기만 하는 3/3(운영 API). 슬롯 없는 운영 설정 이미지: 스크립트 · ads.txt 있음, 칸 없음. 번호 생성 테스트는 운영 DB에 쓰므로 실행 안 함. 실제 광고 노출은 미확인.
+- **남은 것:** 광고 단위 ID(사용자) → `RAIL_SLOT`, 개인정보처리방침 페이지, 쿠키 동의(CMP), 모바일 · 좁은 화면 광고 자리 (A§10).
